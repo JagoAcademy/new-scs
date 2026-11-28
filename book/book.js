@@ -2,39 +2,67 @@ import { supabaseClient } from '../src/supabase.js';
 
 let LINTASAN_MAX = 10; 
 let currentEventId = null;
+let currentEventData = null;
 let allFlattenedData = []; 
 let orderOfEvents = []; 
+let startEventNumber = 1; // 1 atau 101
+
+const SESI_OPTIONS = [
+    { value: 'Sesi Pagi', label: '🌅 Sesi Pagi' },
+    { value: 'Sesi Siang', label: '☀️ Sesi Siang' },
+    { value: 'Sesi Sore', label: '🌇 Sesi Sore' },
+    { value: 'Sesi Malam', label: '🌙 Sesi Malam' }
+];
+
+const TUTORIAL_STORAGE_KEY = 'scs_book_tutorial_seen_v2';
+
+window.bukaModalTutorial = function() {
+    const modal = document.getElementById('modalTutorialBuku');
+    if (!modal) return;
+    const chk = document.getElementById('chkHideTutorialAuto');
+    if (chk) chk.checked = localStorage.getItem(TUTORIAL_STORAGE_KEY) === 'true';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+};
+
+window.tutupModalTutorial = function() {
+    const modal = document.getElementById('modalTutorialBuku');
+    const chk = document.getElementById('chkHideTutorialAuto');
+    if (chk && chk.checked) {
+        localStorage.setItem(TUTORIAL_STORAGE_KEY, 'true');
+    } else if (chk && !chk.checked) {
+        localStorage.removeItem(TUTORIAL_STORAGE_KEY);
+    }
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+};
 
 document.addEventListener('DOMContentLoaded', async () => {
-    
     // ==========================================
     // LOGIKA TOGGLE VIEW DESKTOP/MOBILE
     // ==========================================
     const btnToggleView = document.getElementById('btnToggleView');
     const viewportMeta = document.getElementById('viewportMeta');
-    
     const iconDesktop = document.getElementById('iconDesktop');
     const iconMobile = document.getElementById('iconMobile');
 
-    // Cek di localStorage apakah user pernah ngeset mode desktop
     let isDesktopMode = localStorage.getItem('scs_desktop_mode') === 'true';
 
     function applyViewportMode() {
         if (!viewportMeta) return;
         if (isDesktopMode) {
             viewportMeta.setAttribute('content', 'width=1280');
-            // Ganti icon jadi Mobile (buat tombol balik)
-            if(iconDesktop) iconDesktop.classList.add('hidden');
-            if(iconMobile) iconMobile.classList.remove('hidden');
+            if (iconDesktop) iconDesktop.classList.add('hidden');
+            if (iconMobile) iconMobile.classList.remove('hidden');
         } else {
             viewportMeta.setAttribute('content', 'width=1280');
-            // Ganti icon jadi Desktop (buat tombol ngubah)
-            if(iconDesktop) iconDesktop.classList.remove('hidden');
-            if(iconMobile) iconMobile.classList.add('hidden');
+            if (iconDesktop) iconDesktop.classList.remove('hidden');
+            if (iconMobile) iconMobile.classList.add('hidden');
         }
     }
 
-    // Apply saat pertama kali load
     applyViewportMode();
 
     if (btnToggleView) {
@@ -45,13 +73,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
+    // Listener pilihan penomoran Event (#1 vs #101)
+    const selectStartNum = document.getElementById('selectStartEventNumber');
+    if (selectStartNum) {
+        selectStartNum.addEventListener('change', (e) => {
+            startEventNumber = parseInt(e.target.value, 10) || 1;
+            renderSidebarList();
+            renderKertasA4();
+        });
+    }
 
     const urlParams = new URLSearchParams(window.location.search);
     currentEventId = urlParams.get('id');
     
     const lanesParam = urlParams.get('lanes');
     if (lanesParam) {
-        LINTASAN_MAX = parseInt(lanesParam);
+        LINTASAN_MAX = parseInt(lanesParam, 10) || 10;
     }
     document.getElementById('infoLintasan').innerText = `${LINTASAN_MAX} Lintasan`;
 
@@ -61,27 +98,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     try {
-        // Ambil Data Event (Nama, Tanggal, Lokasi)
-        const { data: eventData } = await supabaseClient
+        // 1. Ambil Data Event lengkap (termasuk config_ku, config_gaya, config_estafet dari Settings Lomba)
+        const { data: eventData, error: evErr } = await supabaseClient
             .from('events')
             .select('*')
             .eq('id', currentEventId)
             .single();
 
+        if (evErr) throw evErr;
+        currentEventData = eventData;
+
         if (eventData) {
-            // 1. DYNAMIC BINDING: Judul Event
             document.getElementById('coverTitle').innerText = eventData.event_name || 'EVENT TANPA NAMA';
             document.getElementById('contentTitle').innerText = eventData.event_name || 'EVENT TANPA NAMA';
             
-            // 2. DYNAMIC BINDING & FORMATTER: Tanggal Event (Indonesian Locale)
             let formattedDate = 'Jadwal belum dikonfirmasi';
-            // Antisipasi nama kolom di DB (start_date / event_date / tanggal)
             const rawDate = eventData.start_date || eventData.event_date || eventData.tanggal; 
-            
             if (rawDate) {
                 try {
                     const dateObj = new Date(rawDate);
-                    // Pastikan format tanggal valid
                     if (!isNaN(dateObj.getTime())) {
                         formattedDate = dateObj.toLocaleDateString('id-ID', {
                             weekday: 'long', 
@@ -96,7 +131,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             document.getElementById('coverDate').innerText = formattedDate;
             
-            // 3. FIX DYNAMIC BINDING: Lokasi Event dengan Fallback (Nyontek dari event-public)
             const config = eventData.config || {};
             const namaKota = eventData.kota || '';
             const namaProvinsi = eventData.provinsi || '';
@@ -111,22 +145,16 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
 
             document.getElementById('coverLocation').innerText = teksLokasiLengkap || 'Lokasi belum dikonfirmasi';
-
-            
-            // 4. Render Sponsor VIP di Cover
             await renderCoverSponsors();
         }
 
-        // Tarik data atlet Lunas
-        const { data: peserta, error } = await supabaseClient
-            .from('event_registrations')
-            .select('*')
-            .eq('event_id', currentEventId)
-            .eq('status_pembayaran', 'Lunas');
+        // 2. Tarik data peserta Lunas & populate dropdown dari Settings Lomba JSON + peserta
+        await fetchAndSyncParticipants(false);
 
-        if (error) throw error;
-
-        prepareData(peserta || []);
+        // 3. Tampilkan Pop-up Tutorial otomatis jika belum pernah ditandai "Jangan tampilkan otomatis"
+        if (localStorage.getItem(TUTORIAL_STORAGE_KEY) !== 'true') {
+            window.bukaModalTutorial();
+        }
 
     } catch (err) {
         console.error(err);
@@ -135,7 +163,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 // ==========================================
-// RENDER SPONSOR VIP DI HALAMAN COVER (THE GRAND ENTRANCE)
+// RENDER SPONSOR VIP DI HALAMAN COVER
 // ==========================================
 async function renderCoverSponsors() {
     try {
@@ -162,9 +190,7 @@ async function renderCoverSponsors() {
             return;
         }
 
-        // FIX: Tarik SEMUA sponsor yang di-inject dari database (hapus limit slice)
         let spHtml = '';
-
         sponsors.forEach(sp => {
             spHtml += `
                 <img src="${sp.logo_url}" 
@@ -181,11 +207,110 @@ async function renderCoverSponsors() {
 }
 
 // ==========================================
-// CORE FUNGSI (TIDAK ADA YANG DIUBAH)
+// SINKRONISASI DATA PESERTA LUNAS & SETTINGS LOMBA JSON
 // ==========================================
+async function fetchAndSyncParticipants(showFeedback = false) {
+    const { data: peserta, error } = await supabaseClient
+        .from('event_registrations')
+        .select('*')
+        .eq('event_id', currentEventId)
+        .eq('status_pembayaran', 'Lunas');
+
+    if (error) throw error;
+
+    const rows = peserta || [];
+    prepareData(rows);
+
+    const badgeEl = document.getElementById('badgePesertaLunas');
+    if (badgeEl) {
+        badgeEl.innerText = `${rows.length} Atlet Lunas`;
+    }
+
+    if (showFeedback) {
+        renderSidebarList();
+        renderKertasA4();
+        alert(`✅ Data peserta berhasil diperbarui!\n\n• Total pendaftar Lunas: ${rows.length} atlet (${allFlattenedData.length} nomor lomba).\n• Urutan acara tetap terjaga. Klik "💾 Kunci Start List" untuk menyimpan hasil update ke database.`);
+    }
+}
+
+window.updatePesertaTerdaftar = async function() {
+    const btn = document.getElementById('btnUpdatePeserta');
+    if (!btn) return;
+    const oldHtml = btn.innerHTML;
+    btn.innerHTML = `<span>⏳</span> Mengupdate Peserta...`;
+    btn.disabled = true;
+
+    try {
+        await fetchAndSyncParticipants(true);
+    } catch (err) {
+        alert("Gagal memperbarui peserta terdaftar: " + err.message);
+    } finally {
+        btn.innerHTML = oldHtml;
+        btn.disabled = false;
+    }
+};
+
+function getMasterSettingsItems() {
+    const kuList = Array.isArray(currentEventData?.config_ku) ? currentEventData.config_ku : [];
+    const gayaList = Array.isArray(currentEventData?.config_gaya) ? currentEventData.config_gaya : [];
+    const estafetList = Array.isArray(currentEventData?.config_estafet) ? currentEventData.config_estafet : [];
+
+    const sortedKU = [...kuList].sort((a, b) => Number(b.tahunAkhir || 0) - Number(a.tahunAkhir || 0));
+    const nomorOptions = new Set();
+    const kuOptions = new Set();
+    const combinations = [];
+
+    sortedKU.forEach(ku => {
+        if (ku?.nama) kuOptions.add(ku.nama);
+    });
+
+    // 1. Nomor Lomba Individu dari config_gaya Settings Lomba
+    gayaList.forEach(gaya => {
+        (gaya.jarak || []).forEach(jrk => {
+            if (jrk.aktif === false) return;
+            const namaNomor = `${gaya.nama} ${jrk.nama}`.trim();
+            nomorOptions.add(namaNomor);
+
+            const blacklist = Array.isArray(jrk.blacklist_ku) ? jrk.blacklist_ku : [];
+            const eligibleKUs = sortedKU.filter(ku => !blacklist.includes(ku.nama));
+
+            eligibleKUs.forEach(ku => {
+                ['Putra', 'Putri'].forEach(gender => {
+                    combinations.push({
+                        nomor: namaNomor,
+                        ku: ku.nama,
+                        gender: gender,
+                        isEstafet: false
+                    });
+                });
+            });
+        });
+    });
+
+    // 2. Nomor Lomba Estafet dari config_estafet Settings Lomba
+    estafetList.forEach(estafet => {
+        const items = estafet.items || estafet.list || [];
+        items.forEach(item => {
+            const namaEstafet = `${estafet.nama} ${item.jarak} (${item.jenis})`.trim();
+            nomorOptions.add(namaEstafet);
+
+            sortedKU.forEach(ku => {
+                combinations.push({
+                    nomor: namaEstafet,
+                    ku: ku.nama,
+                    gender: item.jenis || 'Mix',
+                    isEstafet: true
+                });
+            });
+        });
+    });
+
+    return { nomorOptions, kuOptions, combinations };
+}
+
 function prepareData(rawRegistrations) {
-    let uniqueNomor = new Set();
-    let uniqueKU = new Set();
+    allFlattenedData = [];
+    const { nomorOptions, kuOptions } = getMasterSettingsItems();
 
     rawRegistrations.forEach(atlet => {
         if (!Array.isArray(atlet.nomor_lomba)) return;
@@ -201,8 +326,8 @@ function prepareData(rawRegistrations) {
                 namaLomba = nomor;
             }
 
-            uniqueNomor.add(namaLomba);
-            uniqueKU.add(atlet.kelompok_umur);
+            if (namaLomba) nomorOptions.add(namaLomba);
+            if (atlet.kelompok_umur) kuOptions.add(atlet.kelompok_umur);
             
             allFlattenedData.push({
                 id_pendaftaran: atlet.id,
@@ -220,22 +345,38 @@ function prepareData(rawRegistrations) {
     const selectNomor = document.getElementById('buildNomor');
     const selectKU = document.getElementById('buildKU');
     
+    const prevNomor = selectNomor.value;
+    const prevKU = selectKU.value;
+
     selectNomor.innerHTML = '';
     selectKU.innerHTML = '';
     
-    Array.from(uniqueNomor).sort().forEach(n => {
+    Array.from(nomorOptions).forEach(n => {
         selectNomor.innerHTML += `<option value="${n}">${n}</option>`;
     });
     
-    Array.from(uniqueKU).sort().forEach(ku => {
+    Array.from(kuOptions).forEach(ku => {
         selectKU.innerHTML += `<option value="${ku}">${ku}</option>`;
+    });
+
+    if (prevNomor && nomorOptions.has(prevNomor)) selectNomor.value = prevNomor;
+    if (prevKU && kuOptions.has(prevKU)) selectKU.value = prevKU;
+}
+
+function matchSwimmersForEvent(ev) {
+    return allFlattenedData.filter(s => {
+        if (s.nomor_lomba !== ev.nomor || s.ku !== ev.ku) return false;
+        if (s.gender === ev.gender) return true;
+        // Dukungan pendaftaran estafet yang disimpan dengan gender 'Regu/Tim'
+        if (s.gender === 'Regu/Tim' && (ev.isEstafet || ev.nomor.toLowerCase().includes('estafet'))) return true;
+        return false;
     });
 }
 
 window.loadUrutanTersimpan = async function() {
     try {
         const btn = document.getElementById('btnLoadDB');
-        btn.innerHTML = "Memuat... ⏳";
+        btn.innerHTML = "<span>⏳</span> Memuat...";
         
         const { data, error } = await supabaseClient
             .from('event_heats')
@@ -245,13 +386,13 @@ window.loadUrutanTersimpan = async function() {
 
         if (error) throw error;
         if (!data || data.length === 0) {
-            btn.innerHTML = "📥 Load Data Tersimpan";
+            btn.innerHTML = "<span>📥</span> Load Urutan Tersimpan";
             return alert("Belum ada jadwal yang tersimpan di database.");
         }
 
         if (orderOfEvents.length > 0) {
             if (!confirm("Peringatan: Me-load data tersimpan akan menimpa susunan di layar saat ini. Lanjutkan?")) {
-                btn.innerHTML = "📥 Load Data Tersimpan";
+                btn.innerHTML = "<span>📥</span> Load Urutan Tersimpan";
                 return;
             }
         }
@@ -265,68 +406,84 @@ window.loadUrutanTersimpan = async function() {
             }
         });
 
-        orderOfEvents = uniqueEvents.map(row => ({
-            id: Date.now() + row.event_number,
-            sesi: row.sesi,
+        // Otomatis deteksi apakah penomoran sebelumnya dimulai dari #101 atau #1
+        const firstNum = Number(uniqueEvents[0]?.event_number || 1);
+        startEventNumber = firstNum >= 101 ? 101 : 1;
+        const selectStartNum = document.getElementById('selectStartEventNumber');
+        if (selectStartNum) selectStartNum.value = String(startEventNumber);
+
+        orderOfEvents = uniqueEvents.map((row, idx) => ({
+            id: Date.now() + idx + Math.random(),
+            sesi: row.sesi || 'Sesi Pagi',
             nomor: row.nomor_lomba,
             ku: row.kelompok_umur,
-            gender: row.gender
+            gender: row.gender,
+            isEstafet: String(row.nomor_lomba || '').toLowerCase().includes('estafet')
         }));
 
         renderSidebarList();
         renderKertasA4();
         
-        btn.innerHTML = "📥 Load Data Tersimpan";
+        btn.innerHTML = "<span>📥</span> Load Urutan Tersimpan";
     } catch (err) {
         alert("Gagal memuat data tersimpan: " + err.message);
-        document.getElementById('btnLoadDB').innerHTML = "📥 Load Data Tersimpan";
+        document.getElementById('btnLoadDB').innerHTML = "<span>📥</span> Load Urutan Tersimpan";
     }
 };
 
 window.autoGenerateSemua = function() {
-    if (allFlattenedData.length === 0) return alert("Belum ada data pendaftar untuk event ini.");
-    if (orderOfEvents.length > 0) {
-        if (!confirm("Susunan acara saat ini akan ditimpa. Lanjutkan?")) return;
+    const { combinations } = getMasterSettingsItems();
+
+    if (combinations.length === 0 && allFlattenedData.length === 0) {
+        return alert("Master Nomor Lomba & KU di Settings Lomba masih kosong. Silakan atur nomor lomba di menu Settings Lomba terlebih dahulu.");
     }
 
-    orderOfEvents = []; 
-    let comboSet = new Set();
-    let uniqueCombos = [];
+    if (orderOfEvents.length > 0) {
+        if (!confirm("Susunan acara saat ini akan ditimpa dengan semua nomor lomba dari Settings Lomba. Lanjutkan?")) return;
+    }
 
-    allFlattenedData.forEach(s => {
-        let key = `${s.nomor_lomba}|${s.gender}|${s.ku}`;
-        if (!comboSet.has(key)) {
-            comboSet.add(key);
-            uniqueCombos.push({
-                nomor: s.nomor_lomba,
-                gender: s.gender,
-                ku: s.ku
+    orderOfEvents = [];
+
+    if (combinations.length > 0) {
+        combinations.forEach((c, idx) => {
+            orderOfEvents.push({
+                id: Date.now() + idx + Math.random(),
+                sesi: 'Sesi Pagi',
+                nomor: c.nomor,
+                ku: c.ku,
+                gender: c.gender,
+                isEstafet: c.isEstafet
             });
-        }
-    });
-
-    uniqueCombos.sort((a, b) => {
-        if (a.nomor !== b.nomor) return a.nomor.localeCompare(b.nomor);
-        if (a.gender !== b.gender) return a.gender.localeCompare(b.gender);
-        return a.ku.localeCompare(b.ku);
-    });
-
-    uniqueCombos.forEach((c, idx) => {
-        orderOfEvents.push({
-            id: Date.now() + idx,
-            sesi: 'Sesi Pagi', 
-            nomor: c.nomor,
-            ku: c.ku,
-            gender: c.gender
         });
-    });
+    } else {
+        // Fallback jika settings-lomba kosong namun ada data registrasi lama
+        let comboSet = new Set();
+        let uniqueCombos = [];
+        allFlattenedData.forEach(s => {
+            let key = `${s.nomor_lomba}|${s.gender}|${s.ku}`;
+            if (!comboSet.has(key)) {
+                comboSet.add(key);
+                uniqueCombos.push({ nomor: s.nomor_lomba, gender: s.gender, ku: s.ku });
+            }
+        });
+        uniqueCombos.forEach((c, idx) => {
+            orderOfEvents.push({
+                id: Date.now() + idx + Math.random(),
+                sesi: 'Sesi Pagi',
+                nomor: c.nomor,
+                ku: c.ku,
+                gender: c.gender,
+                isEstafet: false
+            });
+        });
+    }
 
     renderSidebarList();
     renderKertasA4();
 };
 
 window.kosongkanSemuaAcara = function() {
-    if(!confirm("Yakin ingin mereset seluruh daftar acara?")) return;
+    if (!confirm("Yakin ingin mereset seluruh daftar acara?")) return;
     orderOfEvents = [];
     renderSidebarList();
     renderKertasA4();
@@ -338,54 +495,106 @@ window.tambahkanEventLomba = function() {
     const ku = document.getElementById('buildKU').value;
     const gender = document.getElementById('buildGender').value;
 
+    if (!nomor || !ku) {
+        return alert("Pilih Nomor Lomba dan Kelompok Umur terlebih dahulu!");
+    }
+
     const isDuplicate = orderOfEvents.some(ev => ev.nomor === nomor && ev.ku === ku && ev.gender === gender);
     if (isDuplicate) {
         return alert(`Kombinasi Lomba ini (${nomor}, ${gender}, ${ku}) sudah ditambahkan ke daftar!`);
     }
 
     orderOfEvents.push({
-        id: Date.now(), 
+        id: Date.now() + Math.random(), 
         sesi: sesi,
         nomor: nomor,
         ku: ku,
-        gender: gender
+        gender: gender,
+        isEstafet: nomor.toLowerCase().includes('estafet')
     });
 
     renderSidebarList();
     renderKertasA4();
-}
+};
 
 window.hapusEventLomba = function(id) {
     orderOfEvents = orderOfEvents.filter(ev => ev.id !== id);
     renderSidebarList();
     renderKertasA4();
-}
+};
+
+window.geserUrutanAcara = function(index, delta) {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= orderOfEvents.length) return;
+    const temp = orderOfEvents[index];
+    orderOfEvents[index] = orderOfEvents[targetIdx];
+    orderOfEvents[targetIdx] = temp;
+    renderSidebarList();
+    renderKertasA4();
+};
+
+window.ubahSesiAcara = function(index, newSesi) {
+    if (!orderOfEvents[index]) return;
+    orderOfEvents[index].sesi = newSesi;
+    renderKertasA4();
+};
 
 function renderSidebarList() {
     const listContainer = document.getElementById('listOrderEvents');
+    const countTotalEl = document.getElementById('countTotalEvents');
+    if (countTotalEl) countTotalEl.innerText = orderOfEvents.length;
+
     listContainer.innerHTML = '';
 
-    if(orderOfEvents.length === 0) {
+    if (orderOfEvents.length === 0) {
         listContainer.innerHTML = `<li class="text-xs text-slate-400 text-center italic mt-10">Belum ada acara ditambahkan.</li>`;
         return;
     }
 
     orderOfEvents.forEach((ev, index) => {
+        const displayEventNum = startEventNumber + index;
+        const swimmerCount = matchSwimmersForEvent(ev).length;
+        const countBadgeClass = swimmerCount > 0
+            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+            : 'bg-slate-100 text-slate-500 border-slate-200';
+
+        const sesiSelectHtml = SESI_OPTIONS.map(opt =>
+            `<option value="${opt.value}" ${ev.sesi === opt.value ? 'selected' : ''}>${opt.label}</option>`
+        ).join('');
+
         listContainer.innerHTML += `
-        <li class="bg-white p-3 border border-slate-200 hover:bg-slate-50 hover:border-blue-200 flex justify-between items-center group mb-2 shadow-sm rounded-xl mx-1 transition-all">
-            <div class="flex items-center gap-3 overflow-hidden">
-                <div class="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center shrink-0 border border-slate-200 group-hover:bg-blue-100 group-hover:text-blue-700 transition-colors">
-                    <span class="text-[10px] font-black">${index + 1}</span>
+        <li class="bg-white p-2.5 border border-slate-200 hover:border-blue-300 shadow-sm rounded-xl transition-all space-y-2">
+            <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                    <div class="px-2 py-1 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center shrink-0 font-mono text-[10px] font-black">
+                        #${displayEventNum}
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-black text-slate-800 leading-snug truncate" title="${ev.nomor}">${ev.nomor}</p>
+                        <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <span class="text-[10px] text-slate-500 font-bold">${ev.ku} • ${ev.gender}</span>
+                            <span class="text-[9px] font-extrabold px-1.5 py-0.2 rounded border ${countBadgeClass}">👥 ${swimmerCount}</span>
+                        </div>
+                    </div>
                 </div>
-                <div class="truncate">
-                    <p class="text-xs font-black text-slate-800 leading-none mb-1 truncate">${ev.nomor}</p>
-                    <p class="text-[10px] text-slate-500 font-bold truncate">${ev.ku} • ${ev.gender}</p>
+                <button onclick="hapusEventLomba(${ev.id})" title="Hapus Acara" class="text-slate-400 hover:text-red-600 transition-colors p-1.5 shrink-0 bg-slate-50 hover:bg-red-50 rounded-lg border border-slate-200/70 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
+                <select onchange="ubahSesiAcara(${index}, this.value)" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-bold text-slate-700 outline-none focus:border-blue-400 cursor-pointer">
+                    ${sesiSelectHtml}
+                </select>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="geserUrutanAcara(${index}, -1)" ${index === 0 ? 'disabled' : ''} title="Geser Naik" class="px-2 py-1 rounded bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700 text-[10px] font-black disabled:opacity-30 cursor-pointer">
+                        ▲
+                    </button>
+                    <button type="button" onclick="geserUrutanAcara(${index}, 1)" ${index === orderOfEvents.length - 1 ? 'disabled' : ''} title="Geser Turun" class="px-2 py-1 rounded bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700 text-[10px] font-black disabled:opacity-30 cursor-pointer">
+                        ▼
+                    </button>
                 </div>
             </div>
-            
-            <button onclick="hapusEventLomba(${ev.id})" class="text-slate-400 hover:text-red-600 transition-colors p-2 shrink-0 bg-slate-50 hover:bg-red-50 rounded-lg border border-transparent hover:border-red-200 ml-2 shadow-sm">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-            </button>
         </li>`;
     });
 }
@@ -413,16 +622,16 @@ function generateSpearheadPattern(lanes) {
     let r = start + 1;
     
     pattern.push(start);
-    for(let i = 1; i < lanes; i++) {
-        if(toggle && r <= lanes) {
+    for (let i = 1; i < lanes; i++) {
+        if (toggle && r <= lanes) {
             pattern.push(r);
             r++;
         } else if (!toggle && l - 1 >= 1) {
             l--;
             pattern.push(l);
         } else {
-             if(r <= lanes) { pattern.push(r); r++; }
-             else { l--; pattern.push(l); }
+            if (r <= lanes) { pattern.push(r); r++; }
+            else { l--; pattern.push(l); }
         }
         toggle = !toggle;
     }
@@ -446,7 +655,7 @@ function renderKertasA4() {
     let groupedBySesi = {};
     orderOfEvents.forEach((ev, index) => {
         if (!groupedBySesi[ev.sesi]) groupedBySesi[ev.sesi] = [];
-        groupedBySesi[ev.sesi].push({ ...ev, eventNumber: index + 1 });
+        groupedBySesi[ev.sesi].push({ ...ev, eventNumber: startEventNumber + index });
     });
 
     Object.keys(groupedBySesi).forEach(namaSesi => {
@@ -456,11 +665,7 @@ function renderKertasA4() {
         </div>`;
 
         groupedBySesi[namaSesi].forEach(ev => {
-            let swimmers = allFlattenedData.filter(s => 
-                s.nomor_lomba === ev.nomor && 
-                s.ku === ev.ku && 
-                s.gender === ev.gender
-            );
+            let swimmers = matchSwimmersForEvent(ev);
 
             swimmers.sort((a, b) => {
                 if (a.seed_time === 'NT' && b.seed_time === 'NT') return a.nama.localeCompare(b.nama);
@@ -470,7 +675,11 @@ function renderKertasA4() {
             });
 
             if (swimmers.length === 0) {
-                container.innerHTML += `<div class="mb-6 text-sm text-red-500 font-bold italic">Event #${ev.eventNumber}: ${ev.nomor} - ${ev.gender} - ${ev.ku} (Tidak ada peserta)</div>`;
+                container.innerHTML += `
+                <div class="avoid-break mb-4 p-3 rounded-lg border border-dashed border-amber-300 bg-amber-50/60 flex justify-between items-center">
+                    <span class="text-xs font-extrabold text-slate-800 uppercase">Event #${ev.eventNumber}: ${ev.nomor} - ${ev.gender} - ${ev.ku}</span>
+                    <span class="text-[11px] text-amber-700 font-bold italic">Belum ada peserta Lunas</span>
+                </div>`;
                 return;
             }
 
@@ -561,13 +770,8 @@ window.simpanKeDatabase = async function() {
         let spearheadPattern = generateSpearheadPattern(LINTASAN_MAX);
 
         orderOfEvents.forEach((ev, index) => {
-            let eventNumber = index + 1;
-            
-            let swimmers = allFlattenedData.filter(s => 
-                s.nomor_lomba === ev.nomor && 
-                s.ku === ev.ku && 
-                s.gender === ev.gender
-            );
+            let eventNumber = startEventNumber + index;
+            let swimmers = matchSwimmersForEvent(ev);
 
             swimmers.sort((a, b) => {
                 if (a.seed_time === 'NT' && b.seed_time === 'NT') return a.nama.localeCompare(b.nama);
@@ -576,7 +780,25 @@ window.simpanKeDatabase = async function() {
                 return b.seed_time.localeCompare(a.seed_time); 
             });
 
-            if (swimmers.length === 0) return;
+            // Jika belum ada peserta lunas, tetap simpan slot susunan acara agar urutan & nomor event tersimpan di DB
+            if (swimmers.length === 0) {
+                let emptyLanes = [];
+                for (let lintasan = 1; lintasan <= LINTASAN_MAX; lintasan++) {
+                    emptyLanes.push({ lane: lintasan, nama: null });
+                }
+                dataToInsert.push({
+                    event_id: currentEventId,
+                    sesi: ev.sesi,
+                    event_number: eventNumber,
+                    nomor_lomba: ev.nomor,
+                    kelompok_umur: ev.ku,
+                    gender: ev.gender,
+                    heat_number: 1,
+                    total_heats: 1,
+                    lanes_data: emptyLanes
+                });
+                return;
+            }
 
             let heatDistribution = calculateFinaHeats(swimmers.length, LINTASAN_MAX);
             let swimmerIndex = 0;
@@ -637,7 +859,7 @@ window.simpanKeDatabase = async function() {
         const { error: insertErr } = await supabaseClient.from('event_heats').insert(dataToInsert);
         if (insertErr) throw insertErr;
 
-        alert("✅ Start List berhasil dikunci dan disimpan ke Database! Lanjutkan ke Seri/Heat Builder jika ada perubahan lintasan lapangan.");
+        alert("✅ Susunan Acara & Start List berhasil dikunci ke Database! Lanjutkan ke Seri/Heat Builder jika ada perubahan lintasan lapangan.");
 
     } catch (err) {
         console.error("Gagal simpan:", err);
@@ -646,11 +868,10 @@ window.simpanKeDatabase = async function() {
         btnSimpan.innerText = "💾 Kunci Start List";
         btnSimpan.disabled = false;
     }
-}
+};
 
-// === TAMBAHAN BARU BRAY: JALAN TOL KE HALAMAN CETAK ===
 window.bukaHalamanCetak = function() {
-    if(confirm("Pastikan Anda sudah mengklik '💾 Kunci Start List' agar data terbaru masuk ke database.\n\nLanjutkan ke halaman Cetak PDF?")) {
+    if (confirm("Pastikan Anda sudah mengklik '💾 Kunci Start List' agar data terbaru masuk ke database.\n\nLanjutkan ke halaman Cetak PDF?")) {
         window.location.href = `/book/print-startlist.html?id=${currentEventId}`;
     }
-}
+};

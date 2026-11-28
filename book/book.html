@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=1280">
+    <meta id="viewportMeta" name="viewport" content="width=1280">
     <title>Buku Acara (Seri/Heat Sheet) | SCS</title>
     <link rel="stylesheet" href="/src/style.css">
     <style>
@@ -10,7 +10,7 @@
         .a4-page {
             width: 210mm; 
             min-height: 297mm; 
-            margin: 0 auto 20mm auto; /* Spasi antar kertas di layar */
+            margin: 0 auto 20mm auto;
             background: white;
             box-shadow: 0 10px 25px rgba(0,0,0,0.15);
             flex-shrink: 0; 
@@ -63,7 +63,7 @@
             flex-wrap: wrap;
         }
         .sponsor-spotlight-logos img {
-            max-height: 70px; /* Ukuran VIP/Platinum */
+            max-height: 70px;
             object-fit: contain;
             filter: grayscale(0%);
         }
@@ -78,7 +78,7 @@
             @page { size: A4 portrait; margin: 0; }
             body, html { height: auto !important; overflow: visible !important; background: white !important; margin: 0; padding: 0; }
             .print-flex-reset { display: block !important; height: auto !important; overflow: visible !important; }
-            nav, .sidebar-builder, #btnSimpanBuku, .print-hidden { display: none !important; }
+            nav, .sidebar-builder, #btnSimpanBuku, #modalTutorialBuku, .print-hidden { display: none !important; }
             
             .a4-page { 
                 box-shadow: none !important; 
@@ -100,13 +100,13 @@
     <nav class="bg-slate-900 text-white shadow-md z-50 shrink-0 sticky top-0 h-[56px] print-hidden">
         <div class="px-4 h-full flex flex-wrap justify-between items-center gap-3">
             <div class="flex items-center gap-3 md:gap-4">
-                <button onclick="window.history.back()" class="text-slate-300 hover:text-white flex items-center gap-1 text-sm font-bold transition-colors shrink-0">
+                <button onclick="window.history.back()" class="text-slate-300 hover:text-white flex items-center gap-1 text-sm font-bold transition-colors shrink-0 cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                     Kembali
                 </button>
                 
                 <!-- TOMBOL TOGGLE VIEW (DESKTOP/MOBILE) -->
-                <button id="btnToggleView" class="flex items-center justify-center p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-md transition-colors shrink-0" title="Toggle Desktop / Mobile View">
+                <button id="btnToggleView" class="flex items-center justify-center p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-md transition-colors shrink-0 cursor-pointer" title="Toggle Desktop / Mobile View">
                     <svg id="iconDesktop" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
                     <svg id="iconMobile" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
                 </button>
@@ -115,10 +115,13 @@
                 <h1 class="text-[11px] md:text-sm font-black tracking-widest text-emerald-400 truncate">FINA GENERATOR <span id="infoLintasan" class="text-white ml-1 md:ml-2 bg-slate-700 px-2 py-0.5 rounded text-[10px]">10 Lintasan</span></h1>
             </div>
             <div class="flex items-center gap-2">
-                <button onclick="bukaHalamanCetak()" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-2 shadow-sm shrink-0">
+                <button type="button" onclick="bukaModalTutorial()" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 px-3 py-2 rounded-lg text-xs font-extrabold transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer">
+                    📖 Tutorial
+                </button>
+                <button onclick="bukaHalamanCetak()" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-2 shadow-sm shrink-0 cursor-pointer">
                     🖨️ Cetak PDF
                 </button>
-                <button id="btnSimpanBuku" onclick="simpanKeDatabase()" class="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700 px-5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-sm shrink-0">
+                <button id="btnSimpanBuku" onclick="simpanKeDatabase()" class="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700 px-5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-sm shrink-0 cursor-pointer">
                     💾 Kunci Start List
                 </button>
             </div>
@@ -129,25 +132,43 @@
     <div class="flex flex-1 items-start w-full relative print-flex-reset">
         
         <!-- SIDEBAR BUILDER -->
-        <div class="sidebar-builder w-[250px] min-w-[250px] max-w-[250px] shrink-0 bg-white border-r border-slate-200 flex flex-col z-40 sticky top-[56px] h-[calc(100vh-56px)] overflow-y-auto pb-4">
+        <div class="sidebar-builder w-[290px] min-w-[290px] max-w-[290px] shrink-0 bg-white border-r border-slate-200 flex flex-col z-40 sticky top-[56px] h-[calc(100vh-56px)] overflow-y-auto pb-6">
             <div class="p-4 border-b border-slate-100 bg-slate-50 shrink-0">
-                <h2 class="font-extrabold text-slate-800 text-sm mb-1">Susunan Acara</h2>
-                <p class="text-[10px] text-slate-500 leading-relaxed">Susun jadwal lomba yang akan di-generate oleh sistem.</p>
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="font-extrabold text-slate-800 text-sm">Susunan Acara</h2>
+                    <span id="badgePesertaLunas" class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">0 Atlet Lunas</span>
+                </div>
+                <p class="text-[10px] text-slate-500 leading-relaxed mt-1">Tarik master lomba dari Settings, atur nomor event & sesi, lalu update peserta terdaftar.</p>
             </div>
             
-            <div class="p-4 flex flex-col gap-4 shrink-0">
+            <div class="p-4 flex flex-col gap-3.5 shrink-0">
+                <!-- PILIHAN PENOMORAN EVENT (#1 ATAU #101) -->
+                <div class="bg-amber-50/80 border border-amber-200 p-3 rounded-xl">
+                    <label for="selectStartEventNumber" class="block text-[10px] font-black text-amber-900 uppercase tracking-wider mb-1.5">
+                        🔢 Penomoran Mulai Dari
+                    </label>
+                    <select id="selectStartEventNumber" class="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs font-black text-slate-800 outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
+                        <option value="1">Event #1 (Event #1, #2, #3...)</option>
+                        <option value="101">Event #101 (Event #101, #102, #103...)</option>
+                    </select>
+                </div>
+
+                <!-- TOMBOL AKSI UTAMA -->
                 <div class="flex flex-col gap-2">
-                    <button id="btnAutoLoad" onclick="autoGenerateSemua()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-2.5 rounded-lg text-xs transition-colors shadow-md flex items-center justify-center gap-2">
-                        <span>✨</span> Auto-Load Semua Lomba
+                    <button id="btnAutoLoad" onclick="autoGenerateSemua()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-2.5 px-3 rounded-lg text-xs transition-colors shadow-md flex items-center justify-center gap-2 cursor-pointer">
+                        <span>✨</span> Load Semua Nomor (Settings)
                     </button>
-                    <button id="btnLoadDB" onclick="loadUrutanTersimpan()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-lg text-xs transition-colors shadow-sm flex items-center justify-center gap-2">
-                        📥 Load Data Tersimpan
+                    <button id="btnUpdatePeserta" onclick="updatePesertaTerdaftar()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-2.5 px-3 rounded-lg text-xs transition-colors shadow-md flex items-center justify-center gap-2 cursor-pointer">
+                        <span>🔄</span> Update Peserta Terdaftar
+                    </button>
+                    <button id="btnLoadDB" onclick="loadUrutanTersimpan()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 px-3 rounded-lg text-xs transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer">
+                        <span>📥</span> Load Urutan Tersimpan
                     </button>
                 </div>
 
-                <div class="flex items-center gap-2 my-1">
+                <div class="flex items-center gap-2 my-0.5">
                     <div class="h-px bg-slate-200 flex-1"></div>
-                    <span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Atau Manual</span>
+                    <span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Tambah Manual</span>
                     <div class="h-px bg-slate-200 flex-1"></div>
                 </div>
 
@@ -157,6 +178,7 @@
                         <option value="Sesi Pagi">🌅 Sesi Pagi</option>
                         <option value="Sesi Siang">☀️ Sesi Siang</option>
                         <option value="Sesi Sore">🌇 Sesi Sore</option>
+                        <option value="Sesi Malam">🌙 Sesi Malam</option>
                     </select>
                 </div>
                 <div>
@@ -176,16 +198,16 @@
                     </select>
                 </div>
 
-                <button onclick="tambahkanEventLomba()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-xs transition-colors shadow-md flex items-center justify-center gap-2 mt-2">
-                    Tambahkan ke Buku
+                <button onclick="tambahkanEventLomba()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-xs transition-colors shadow-md flex items-center justify-center gap-2 mt-1 cursor-pointer">
+                    + Tambahkan ke Buku
                 </button>
             </div>
 
             <!-- Daftar Acara -->
             <div class="p-3 border-t border-slate-100 bg-slate-50 flex-1 flex flex-col">
                 <div class="flex justify-between items-center mb-3 px-1">
-                    <h3 class="font-bold text-slate-600 text-[10px] uppercase tracking-widest">Daftar Acara:</h3>
-                    <button onclick="kosongkanSemuaAcara()" class="text-[10px] text-red-500 font-bold hover:underline">Reset</button>
+                    <h3 class="font-bold text-slate-600 text-[10px] uppercase tracking-widest">Urutan Acara (<span id="countTotalEvents">0</span>):</h3>
+                    <button onclick="kosongkanSemuaAcara()" class="text-[10px] text-red-500 font-bold hover:underline cursor-pointer">Reset</button>
                 </div>
                 <ul id="listOrderEvents" class="space-y-2 flex-1">
                     <li class="text-xs text-slate-400 text-center italic mt-10">Belum ada acara ditambahkan.</li>
@@ -201,17 +223,14 @@
                 
                 <!-- TOP GROUP: Header Web + Judul Event + Box Info -->
                 <div class="w-full flex flex-col items-center pt-8">
-                    <!-- Header Web/App -->
                     <div class="w-full flex justify-between items-start opacity-50 mb-16">
                         <span class="text-xs font-mono font-black tracking-wider text-slate-800">f1swimming.com</span>
                         <span class="text-[10px] font-mono font-bold tracking-widest uppercase">Generated by SCS v1.0</span>
                     </div>
 
-                    <!-- Judul Event -->
                     <h1 class="cover-title" id="coverTitle">MEMUAT EVENT...</h1>
                     <h2 class="cover-subtitle">Buku Acara Resmi (Official Start List)</h2>
                     
-                    <!-- Box Info Tanggal & Lokasi -->
                     <div class="bg-white border border-slate-200 rounded-3xl p-8 w-full max-w-lg shadow-xl shadow-slate-200/50 relative overflow-hidden mt-6">
                         <div class="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
                         <p class="text-base font-black text-slate-700 mb-3 flex items-center justify-center gap-3">
@@ -225,21 +244,17 @@
                     </div>
                 </div>
 
-                <!-- MIDDLE GROUP: Auto Spacer (Kunci Flexbox) -->
                 <div class="flex-1 w-full"></div>
 
                 <!-- BOTTOM GROUP: Sponsor & Footer -->
                 <div class="w-full pb-8">
-                    <!-- Sponsor Spotlight (Max 3 Sponsor Platinum) -->
                     <div class="sponsor-spotlight mb-12">
                         <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Officially Supported By:</p>
                         <div id="coverSponsors" class="sponsor-spotlight-logos">
-                            <!-- Logo di-inject dari JS -->
                             <span class="text-xs text-slate-300 font-bold italic">Memuat Sponsor...</span>
                         </div>
                     </div>
 
-                    <!-- Footer Cover -->
                     <div class="w-full pt-6 border-t border-slate-200 flex flex-col items-center">
                         <p class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Hak Cipta &copy; Swimming Competition System</p>
                         <p class="text-[8px] text-slate-300 mt-1 font-mono">funswimming.my.id</p>
@@ -250,7 +265,6 @@
 
             <!-- HALAMAN 2 DST: KONTEN TABEL (HEAT SHEET) -->
             <div class="a4-page content-page" id="contentPage">
-                <!-- Header Minimalis Tiap Halaman Konten -->
                 <div class="flex justify-between items-center border-b-2 border-black pb-3 mb-6">
                     <div class="text-left flex-1">
                         <h1 id="contentTitle" class="text-lg font-black uppercase text-black tracking-tight truncate max-w-sm">MEMUAT EVENT...</h1>
@@ -270,6 +284,97 @@
                 </div>
             </div>
 
+        </div>
+    </div>
+
+    <!-- POP-UP TUTORIAL ALUR BUKU ACARA -->
+    <div id="modalTutorialBuku" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-[120] hidden items-center justify-center p-4 print-hidden">
+        <div class="bg-white rounded-3xl w-full max-w-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+            <!-- Header Modal -->
+            <div class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white px-6 py-5 flex items-center justify-between border-b-2 border-amber-400 shrink-0">
+                <div>
+                    <span class="inline-block bg-amber-400 text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase tracking-widest mb-1">
+                        Panduan Panitia
+                    </span>
+                    <h2 class="text-lg md:text-xl font-black tracking-tight">Alur Baru Penyusunan Buku Acara (SCS)</h2>
+                </div>
+                <button type="button" onclick="tutupModalTutorial()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white font-black text-lg flex items-center justify-center transition cursor-pointer">
+                    &times;
+                </button>
+            </div>
+
+            <!-- Body Modal -->
+            <div class="p-6 overflow-y-auto space-y-4 text-xs md:text-sm text-slate-700 leading-relaxed">
+                <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-blue-950">
+                    <p class="font-extrabold">💡 Susun Rangkaian Acara Sejak Awal!</p>
+                    <p class="text-xs text-blue-800 mt-1">
+                        Sekarang panitia tidak perlu menunggu seluruh peserta mendaftar untuk menyusun jadwal. Semua nomor lomba otomatis ditarik dari <strong>Settings Lomba</strong>.
+                    </p>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                        <span class="w-7 h-7 rounded-full bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
+                        <div>
+                            <h3 class="font-black text-slate-900">Load Semua Nomor dari Settings Lomba</h3>
+                            <p class="text-xs text-slate-600 mt-0.5">
+                                Klik <strong>✨ Load Semua Nomor (Settings)</strong> untuk memunculkan seluruh nomor gaya, estafet, dan KU yang sudah diatur di <em>Settings Lomba</em> (otomatis melewati KU yang di-blacklist).
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                        <span class="w-7 h-7 rounded-full bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
+                        <div>
+                            <h3 class="font-black text-slate-900">Pilih Penomoran Event (#1 atau #101) & Sesi</h3>
+                            <p class="text-xs text-slate-600 mt-0.5">
+                                Tentukan apakah nomor acara dimulai dari <strong>Event #1</strong> atau <strong>Event #101</strong>, lalu pilih pembagian <strong>Sesi Pagi, Siang, Sore, atau Malam</strong> langsung pada tiap kartu acara.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                        <span class="w-7 h-7 rounded-full bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
+                        <div>
+                            <h3 class="font-black text-slate-900">Urutkan Rangkaian Acara</h3>
+                            <p class="text-xs text-slate-600 mt-0.5">
+                                Gunakan tombol panah <strong>▲ / ▼</strong> pada daftar acara di panel kiri untuk menaik-turunkan urutan lomba hingga sesuai jadwal turnamen.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                        <span class="w-7 h-7 rounded-full bg-emerald-600 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">4</span>
+                        <div>
+                            <h3 class="font-black text-emerald-950">Update Peserta Terdaftar (Real-Time)</h3>
+                            <p class="text-xs text-emerald-800 mt-0.5">
+                                Setiap kali ada peserta baru yang berstatus <strong>Lunas</strong>, klik <strong>🔄 Update Peserta Terdaftar</strong>. Peserta baru otomatis masuk ke seri & lintasan (<em>FINA Spearhead</em>) tanpa mengubah urutan acara yang sudah disusun.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                        <span class="w-7 h-7 rounded-full bg-slate-900 text-amber-400 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">5</span>
+                        <div>
+                            <h3 class="font-black text-slate-900">Kunci Start List & Cetak PDF</h3>
+                            <p class="text-xs text-slate-600 mt-0.5">
+                                Klik <strong>💾 Kunci Start List</strong> untuk menyimpan formasi ke database (lanjut ke <em>Seri/Heat Builder</em> bila perlu tukar lintasan manual), lalu klik <strong>🖨️ Cetak PDF</strong>.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Modal -->
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+                    <input type="checkbox" id="chkHideTutorialAuto" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                    <span>Jangan tampilkan otomatis lagi</span>
+                </label>
+                <button type="button" onclick="tutupModalTutorial()" class="w-full sm:w-auto bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-xs px-6 py-3 rounded-xl shadow transition cursor-pointer">
+                    Mengerti, Mulai Susun Acara 🚀
+                </button>
+            </div>
         </div>
     </div>
 
