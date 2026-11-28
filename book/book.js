@@ -6,6 +6,83 @@ let currentEventData = null;
 let allFlattenedData = []; 
 let orderOfEvents = []; 
 let startEventNumber = 1; // 1 atau 101
+let isEventPro = false;
+const FREE_LANE_LIMIT = 500;
+
+function getTotalScheduledLanes() {
+    let total = 0;
+    orderOfEvents.forEach(ev => {
+        total += matchSwimmersForEvent(ev).length;
+    });
+    return total;
+}
+
+function updateLaneQuotaUI() {
+    const totalLanes = getTotalScheduledLanes();
+    const badgeEl = document.getElementById('badgeKuotaLintasan');
+    const bannerEl = document.getElementById('bannerLimitLintasan');
+    const detailEl = document.getElementById('textLimitLintasanDetail');
+
+    if (badgeEl) {
+        if (isEventPro) {
+            badgeEl.innerText = `${totalLanes} Lintasan (PRO)`;
+            badgeEl.className = "text-emerald-300 ml-1 bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 rounded text-[10px]";
+        } else if (totalLanes > FREE_LANE_LIMIT) {
+            badgeEl.innerText = `${totalLanes} / ${FREE_LANE_LIMIT} Lintasan (Limit)`;
+            badgeEl.className = "text-red-200 ml-1 bg-red-900 border border-red-400 px-2 py-0.5 rounded text-[10px] animate-pulse";
+        } else {
+            badgeEl.innerText = `${totalLanes} / ${FREE_LANE_LIMIT} Lintasan (Free)`;
+            badgeEl.className = "text-amber-300 ml-1 bg-slate-800 border border-slate-600 px-2 py-0.5 rounded text-[10px]";
+        }
+    }
+
+    if (bannerEl) {
+        if (!isEventPro && totalLanes > FREE_LANE_LIMIT) {
+            bannerEl.classList.remove('hidden');
+            if (detailEl) {
+                detailEl.innerHTML = `Total lintasan terpakai saat ini <strong>${totalLanes} lintasan</strong> (melebihi batas Free <strong>${FREE_LANE_LIMIT} lintasan</strong>). Upgrade ke <strong>Event Pro</strong> untuk mengunci Start List & mencetak PDF.`;
+            }
+        } else {
+            bannerEl.classList.add('hidden');
+        }
+    }
+}
+
+function saveBookDraftLocal() {
+    if (!currentEventId) return;
+    try {
+        localStorage.setItem(`scs_book_draft_${currentEventId}`, JSON.stringify({
+            startEventNumber,
+            orderOfEvents
+        }));
+    } catch (_) {}
+}
+
+window.bukaModalPaywallBook = function() {
+    const totalLanes = getTotalScheduledLanes();
+    const modal = document.getElementById('modalPaywallProBook');
+    const sumEl = document.getElementById('paywallBookSummary');
+    if (sumEl) {
+        sumEl.innerHTML = `Susunan acara Anda saat ini memiliki <strong>${totalLanes} lintasan</strong> (melebihi batas maksimal <strong>${FREE_LANE_LIMIT} lintasan</strong> pada paket Free). Susunan acara Anda sudah tersimpan otomatis di browser ini.`;
+    }
+    if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+};
+
+window.tutupModalPaywallBook = function() {
+    const modal = document.getElementById('modalPaywallProBook');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+};
+
+window.keHalamanUpgradePro = function() {
+    saveBookDraftLocal();
+    window.location.href = `/event-dashboard.html?id=${currentEventId}&upgrade=1`;
+};
 
 const SESI_OPTIONS = [
     { value: 'Sesi Pagi', label: '🌅 Sesi Pagi' },
@@ -107,6 +184,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (evErr) throw evErr;
         currentEventData = eventData;
+        isEventPro = Boolean(eventData.is_pro) || String(eventData.event_tier || '').toUpperCase() === 'PRO';
 
         if (eventData) {
             document.getElementById('coverTitle').innerText = eventData.event_name || 'EVENT TANPA NAMA';
@@ -150,6 +228,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // 2. Tarik data peserta Lunas & populate dropdown dari Settings Lomba JSON + peserta
         await fetchAndSyncParticipants(false);
+
+        // Pulihkan draft susunan acara lokal jika ada
+        try {
+            const savedDraft = JSON.parse(localStorage.getItem(`scs_book_draft_${currentEventId}`) || 'null');
+            if (savedDraft && Array.isArray(savedDraft.orderOfEvents) && savedDraft.orderOfEvents.length > 0) {
+                orderOfEvents = savedDraft.orderOfEvents;
+                startEventNumber = Number(savedDraft.startEventNumber) >= 101 ? 101 : 1;
+                const selStart = document.getElementById('selectStartEventNumber');
+                if (selStart) selStart.value = String(startEventNumber);
+                renderSidebarList();
+                renderKertasA4();
+            }
+        } catch (_) {}
+        updateLaneQuotaUI();
 
         // 3. Tampilkan Pop-up Tutorial otomatis jika belum pernah ditandai "Jangan tampilkan otomatis"
         if (localStorage.getItem(TUTORIAL_STORAGE_KEY) !== 'true') {
@@ -540,6 +632,8 @@ window.ubahSesiAcara = function(index, newSesi) {
 };
 
 function renderSidebarList() {
+    saveBookDraftLocal();
+    updateLaneQuotaUI();
     const listContainer = document.getElementById('listOrderEvents');
     const countTotalEl = document.getElementById('countTotalEvents');
     if (countTotalEl) countTotalEl.innerText = orderOfEvents.length;
@@ -758,6 +852,10 @@ window.simpanKeDatabase = async function() {
     if (orderOfEvents.length === 0) {
         return alert("Belum ada acara yang ditambahkan ke Buku Acara!");
     }
+    if (!isEventPro && getTotalScheduledLanes() > FREE_LANE_LIMIT) {
+        window.bukaModalPaywallBook();
+        return;
+    }
 
     const btnSimpan = document.getElementById('btnSimpanBuku');
     btnSimpan.innerText = "Menyimpan... ⏳";
@@ -871,6 +969,10 @@ window.simpanKeDatabase = async function() {
 };
 
 window.bukaHalamanCetak = function() {
+    if (!isEventPro && getTotalScheduledLanes() > FREE_LANE_LIMIT) {
+        window.bukaModalPaywallBook();
+        return;
+    }
     if (confirm("Pastikan Anda sudah mengklik '💾 Kunci Start List' agar data terbaru masuk ke database.\n\nLanjutkan ke halaman Cetak PDF?")) {
         window.location.href = `/book/print-startlist.html?id=${currentEventId}`;
     }

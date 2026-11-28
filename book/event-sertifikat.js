@@ -70,9 +70,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
-    const { data: evData } = await supabaseClient.from('events').select('event_name').eq('id', currentEventId).single();
+    const { data: evData } = await supabaseClient.from('events').select('event_name, event_tier, is_pro').eq('id', currentEventId).single();
     if (evData) {
         document.getElementById('eventName').innerText = evData.event_name;
+        const isCertPro = Boolean(evData.is_pro) || String(evData.event_tier || '').toUpperCase() === 'PRO';
+        if (!isCertPro) {
+            alert("👑 Fitur Mesin Sertifikat & Unlimited E-Sertifikat Download khusus untuk paket Event Pro.");
+            window.location.replace(`/event-dashboard.html?id=${currentEventId}&upgrade=1`);
+            return;
+        }
     }
 
     const baseUrl = window.location.origin;

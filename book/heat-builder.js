@@ -22,6 +22,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Set tombol back
     document.getElementById('btnBack').href = `/event-dashboard.html?id=${currentEventId}`;
 
+    // Cek tier PRO event
+    const { data: evTierData } = await supabaseClient
+        .from('events')
+        .select('event_tier, is_pro')
+        .eq('id', currentEventId)
+        .single();
+
+    const isEventPro = Boolean(evTierData?.is_pro) || String(evTierData?.event_tier || '').toUpperCase() === 'PRO';
+    if (!isEventPro) {
+        const overlay = document.getElementById('paywallOverlayHeat');
+        const btnUp = document.getElementById('btnUpgradeFromHeat');
+        const btnBackPw = document.getElementById('btnBackFromPaywallHeat');
+        if (btnUp) btnUp.href = `/event-dashboard.html?id=${currentEventId}&upgrade=1`;
+        if (btnBackPw) btnBackPw.href = `/event-dashboard.html?id=${currentEventId}`;
+        if (overlay) {
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
+        return;
+    }
+
+    document.getElementById('btnAcakSemuaNT')?.addEventListener('click', () => {
+        window.acakPosisiNT(null);
+    });
+
     // 3. Trigger Load Button (BULK LOAD)
     document.getElementById('btnLoadHeat').addEventListener('click', renderAllDynamicHeats);
 
@@ -92,14 +117,17 @@ async function renderAllDynamicHeats() {
             
             // Render Header Lomba
             html += `
-            <div class="event-group bg-slate-100 rounded-3xl p-4 md:p-6 border border-slate-200 shadow-inner">
-                <div class="event-header bg-slate-900 text-white rounded-xl p-4 shadow-lg mb-6 flex justify-between items-center">
+            <div class="event-group bg-slate-100 rounded-3xl p-4 md:p-6 border border-slate-200 shadow-inner" data-event-number="${eventNumber}">
+                <div class="event-header bg-slate-900 text-white rounded-xl p-4 shadow-lg mb-6 flex flex-wrap justify-between items-center gap-2">
                     <div>
                         <h2 class="text-sm md:text-base font-black uppercase tracking-widest text-emerald-400">EVENT #${eventNumber}</h2>
                         <p class="text-xs md:text-sm font-bold text-slate-300 mt-1">${heatsInEvent[0].nomor_lomba} • ${heatsInEvent[0].gender} • ${heatsInEvent[0].kelompok_umur}</p>
                     </div>
-                    <div class="text-right">
-                        <span class="bg-slate-700 px-3 py-1 rounded-lg text-xs font-bold font-mono">${heatsInEvent.length} Seri/Heat</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="window.acakPosisiNT('${eventNumber}')" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-3 py-1.5 rounded-lg text-xs font-black shadow transition cursor-pointer" title="Acak posisi atlet tanpa seed time (NT)">
+                            🎲 Acak NT
+                        </button>
+                        <span class="bg-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold font-mono">${heatsInEvent.length} Seri/Heat</span>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-6">
@@ -274,3 +302,69 @@ async function saveSemuaFormasiToSupabase() {
         btn.disabled = false;
     }
 }
+
+
+// ==========================================
+// ACAK POSISI KHUSUS ATLET TANPA SEED TIME (NT)
+// ==========================================
+window.acakPosisiNT = function(targetEventNumber = null) {
+    const groups = targetEventNumber
+        ? document.querySelectorAll(`.event-group[data-event-number="${targetEventNumber}"]`)
+        : document.querySelectorAll(`.event-group`);
+
+    if (!groups || groups.length === 0) {
+        return alert("Klik 'Load Semua Formasi' terlebih dahulu sebelum mengacak posisi.");
+    }
+
+    let totalShuffledAthletes = 0;
+
+    groups.forEach(groupEl => {
+        const allItems = Array.from(groupEl.querySelectorAll(`.heat-sortable-list .item`));
+        const ntSlots = [];
+
+        allItems.forEach(item => {
+            const f1 = item.getAttribute('data-f1');
+            const rawTime = String(item.getAttribute('data-time') || 'NT').trim().toUpperCase();
+            const isNoTime = !rawTime || rawTime === 'NT' || rawTime === '-' || rawTime === '00:00.00';
+            if (f1 && f1 !== 'EMPTY' && isNoTime) {
+                ntSlots.push(item);
+            }
+        });
+
+        if (ntSlots.length < 2) return;
+        totalShuffledAthletes += ntSlots.length;
+
+        // Simpan posisi parent & nextSibling tiap slot NT sebelum diacak
+        const slotAnchors = ntSlots.map(el => ({
+            parent: el.parentNode,
+            nextSibling: el.nextSibling
+        }));
+
+        // Fisher-Yates shuffle khusus atlet NT
+        const shuffledNodes = [...ntSlots];
+        for (let i = shuffledNodes.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = shuffledNodes[i];
+            shuffledNodes[i] = shuffledNodes[j];
+            shuffledNodes[j] = tmp;
+        }
+
+        // Pasang kembali ke slot-slot NT
+        slotAnchors.forEach((anchor, idx) => {
+            const node = shuffledNodes[idx];
+            anchor.parent.insertBefore(node, anchor.nextSibling);
+            node.classList.add('ring-2', 'ring-amber-400', 'bg-amber-50');
+            setTimeout(() => {
+                node.classList.remove('ring-2', 'ring-amber-400', 'bg-amber-50');
+            }, 1200);
+        });
+    });
+
+    recalculateLanes();
+
+    if (totalShuffledAthletes === 0) {
+        alert("Tidak ditemukan minimal 2 atlet tanpa seed time (NT) untuk diacak pada pilihan ini.");
+    } else {
+        alert(`🎲 Berhasil mengacak posisi ${totalShuffledAthletes} atlet tanpa seed time (NT)!\n\nAtlet yang memiliki seed time tetap aman di lintasannya. Jangan lupa klik "💾 Simpan Semua Formasi" untuk menyimpan.`);
+    }
+};

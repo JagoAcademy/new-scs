@@ -439,15 +439,19 @@
                     <ul class="text-xs text-slate-700 dark:text-slate-300 space-y-3 font-medium">
                         <li class="flex items-start gap-2.5">
                             <span class="text-emerald-500 mt-0.5 text-sm leading-none">✅</span> 
-                            <span><strong>Sponsor Mastery:</strong> Akses Super PRO Approach Sponsor & Prioritas Deal Pusat.</span>
+                            <span><strong>Buku Acara > 500 Lintasan:</strong> Bebas susun & kunci Start List tanpa batas kapasitas lintasan.</span>
                         </li>
                         <li class="flex items-start gap-2.5">
                             <span class="text-emerald-500 mt-0.5 text-sm leading-none">✅</span> 
-                            <span><strong>Unlimited Extras:</strong> Bebas akses penuh ke Mesin Sertifikat & Seri/Heat Builder.</span>
+                            <span><strong>Pitching Sponsor:</strong> Akses panel pengajuan & manajemen sponsor (Watering, FnB, Brand).</span>
                         </li>
                         <li class="flex items-start gap-2.5">
                             <span class="text-emerald-500 mt-0.5 text-sm leading-none">✅</span> 
-                            <span><strong>Premium Support:</strong> Bantuan prioritas langsung dari tim teknis SCS.</span>
+                            <span><strong>Unlimited E-Sertifikat Download:</strong> Bebas generate & download e-sertifikat peserta & juara tanpa batas kuota.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-emerald-500 mt-0.5 text-sm leading-none">✅</span> 
+                            <span><strong>Seri/Heat Builder + Acak Posisi NT:</strong> Modifikasi lintasan & acak posisi otomatis untuk atlet tanpa seed time.</span>
                         </li>
                     </ul>
                 </div>
@@ -605,6 +609,72 @@
             </div>
         </div>
     </div>
+        </div>
+    </div>
+
+
+    <!-- MODAL POP-UP EDUKASI & PENAWARAN EVENT PRO -->
+    <div id="modalPromoPro" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-[115] hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-lg shadow-2xl border-2 border-amber-400 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-gradient-to-r from-slate-950 via-blue-950 to-slate-950 text-white px-6 py-5 flex items-center justify-between border-b-2 border-amber-400 shrink-0">
+                <div>
+                    <span class="inline-block bg-amber-400 text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase tracking-widest mb-1">
+                        👑 Info Paket Event
+                    </span>
+                    <h3 class="text-lg md:text-xl font-black tracking-tight">Upgrade ke Event Pro</h3>
+                </div>
+                <button type="button" id="btnClosePromoProX" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white font-black text-lg flex items-center justify-center transition cursor-pointer">&times;</button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4 text-xs md:text-sm text-slate-700 dark:text-slate-300">
+                <div class="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5 text-blue-950 dark:text-blue-200">
+                    <p class="font-extrabold text-xs">🆓 Paket Free: Maksimal 500 Lintasan di Buku Acara</p>
+                    <p class="text-[11px] text-blue-800 dark:text-blue-300 mt-1 leading-relaxed">
+                        Event kecil di bawah <strong>500 lintasan</strong> gratis dipakai. Jika peserta bertambah dan melewati <strong>500 lintasan</strong>, cukup upgrade ke <strong>Event Pro</strong> untuk membuka seluruh fitur kejuaraan besar:
+                    </p>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700">
+                        <span class="text-xl shrink-0">🤝</span>
+                        <div>
+                            <h4 class="font-black text-slate-900 dark:text-white text-xs md:text-sm">1. Pitching Sponsor (Watering, FnB, dll)</h4>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Ajukan proposal sponsor resmi ke jaringan SCS & kelola logo sponsor di halaman event serta Buku Acara.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700">
+                        <span class="text-xl shrink-0">📜</span>
+                        <div>
+                            <h4 class="font-black text-slate-900 dark:text-white text-xs md:text-sm">2. Unlimited E-Sertifikat Download</h4>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Atlet & orang tua bebas unduh sertifikat peserta, juara, juara seri, dan MVS tanpa batas kuota unduhan.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60">
+                        <span class="text-xl shrink-0">🎲</span>
+                        <div>
+                            <h4 class="font-black text-slate-900 dark:text-white text-xs md:text-sm">3. Membuka Seri/Heat Builder + Acak Posisi NT</h4>
+                            <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Edit formasi lintasan secara drag & drop serta <strong>acak posisi otomatis</strong> untuk atlet yang belum memiliki <em>seed time</em> (NT).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 space-y-3 shrink-0">
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-400 cursor-pointer">
+                    <input type="checkbox" id="chkJanganTayangkanPro" class="w-4 h-4 rounded border-slate-300 text-amber-500 focus:ring-amber-500">
+                    <span>Jangan tayangkan lagi</span>
+                </label>
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <button type="button" id="btnLanjutFreePromo" class="flex-1 py-3 px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                        Lanjut Paket Free
+                    </button>
+                    <button type="button" id="btnGoUpgradeFromPromo" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 font-black text-xs shadow-md transition cursor-pointer">
+                        👑 Upgrade to Event Pro
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 

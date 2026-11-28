@@ -156,25 +156,49 @@ document.addEventListener('DOMContentLoaded', async () => {
         const statLayananText = document.getElementById('statLayananText');
         const btnNavUpgrade = document.getElementById('btnNavUpgrade');
         
-        const eventTier = eventData.event_tier || 'FREEMIUM';
+        const eventTier = String(eventData.event_tier || 'FREEMIUM').toUpperCase();
+        const isEventPro = Boolean(eventData.is_pro) || eventTier === 'PRO';
 
-        if (eventTier === 'PRO') {
-            statLayananText.innerText = "🌟 PRO / EMAS";
+        if (isEventPro) {
+            statLayananText.innerText = "🌟 EVENT PRO";
             statLayananText.className = "text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-amber-600 uppercase mt-1";
             if (btnNavUpgrade) btnNavUpgrade.classList.add('hidden');
-        } else if (eventTier === 'FREEMIUM') {
-            statLayananText.innerText = "FREEMIUM";
-            statLayananText.className = "text-xl md:text-2xl font-black text-blue-500 uppercase mt-1";
+        } else {
+            statLayananText.innerText = "FREE (MAX 500 LINT)";
+            statLayananText.className = "text-base md:text-xl font-black text-blue-600 dark:text-blue-400 uppercase mt-1";
             if (btnNavUpgrade) {
                 btnNavUpgrade.classList.remove('hidden');
                 btnNavUpgrade.onclick = () => document.getElementById('modalUpgrade').classList.remove('hidden');
             }
-        } else {
-            statLayananText.innerText = "FREE";
-            statLayananText.className = "text-xl md:text-2xl font-black text-slate-400 uppercase mt-1";
-            if (btnNavUpgrade) {
-                btnNavUpgrade.classList.remove('hidden');
-                btnNavUpgrade.onclick = () => document.getElementById('modalUpgrade').classList.remove('hidden');
+        }
+
+        // Pop-up Edukasi Event Pro (dengan opsi "Jangan tayangkan lagi")
+        const modalPromoPro = document.getElementById('modalPromoPro');
+        const promoStorageKey = `scs_hide_promo_pro_${currentEventId}`;
+        const closePromoModal = () => {
+            const chk = document.getElementById('chkJanganTayangkanPro');
+            if (chk && chk.checked) {
+                localStorage.setItem(promoStorageKey, 'true');
+            }
+            if (modalPromoPro) {
+                modalPromoPro.classList.add('hidden');
+                modalPromoPro.classList.remove('flex');
+            }
+        };
+
+        document.getElementById('btnClosePromoProX')?.addEventListener('click', closePromoModal);
+        document.getElementById('btnLanjutFreePromo')?.addEventListener('click', closePromoModal);
+        document.getElementById('btnGoUpgradeFromPromo')?.addEventListener('click', () => {
+            closePromoModal();
+            document.getElementById('modalUpgrade')?.classList.remove('hidden');
+        });
+
+        if (!isEventPro) {
+            if (urlParams.get('upgrade') === '1') {
+                document.getElementById('modalUpgrade')?.classList.remove('hidden');
+            } else if (modalPromoPro && localStorage.getItem(promoStorageKey) !== 'true') {
+                modalPromoPro.classList.remove('hidden');
+                modalPromoPro.classList.add('flex');
             }
         }
 
@@ -556,7 +580,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btnMenuSertifikat = document.getElementById('btnMenuSertifikat');
         if (btnMenuSertifikat) {
             btnMenuSertifikat.onclick = () => {
-                if (eventTier === 'FREE') {
+                if (!isEventPro) {
                     document.getElementById('modalUpgrade').classList.remove('hidden');
                     return;
                 }
@@ -567,7 +591,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btnHeatBuilderPro = document.getElementById('btnHeatBuilderPro');
         if (btnHeatBuilderPro) {
             btnHeatBuilderPro.onclick = () => {
-                if (eventTier === 'FREE') {
+                if (!isEventPro) {
                     document.getElementById('modalUpgrade').classList.remove('hidden');
                     return;
                 }
@@ -578,8 +602,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btnSuperProSponsor = document.getElementById('btnSuperProSponsor');
         if (btnSuperProSponsor) {
             btnSuperProSponsor.onclick = () => {
+                if (!isEventPro) {
+                    document.getElementById('modalUpgrade').classList.remove('hidden');
+                    return;
+                }
                 window.location.href = `/event-sponsor.html?id=${currentEventId}`;
-            }
+            };
         }
 
         document.querySelectorAll('.btn-close-modal').forEach(btn => {
