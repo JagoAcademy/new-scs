@@ -580,10 +580,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btnMenuSertifikat = document.getElementById('btnMenuSertifikat');
         if (btnMenuSertifikat) {
             btnMenuSertifikat.onclick = () => {
-                if (!isEventPro) {
-                    document.getElementById('modalUpgrade').classList.remove('hidden');
-                    return;
-                }
                 window.location.href = `/book/event-sertifikat.html?id=${currentEventId}`;
             };
         }
@@ -591,10 +587,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btnHeatBuilderPro = document.getElementById('btnHeatBuilderPro');
         if (btnHeatBuilderPro) {
             btnHeatBuilderPro.onclick = () => {
-                if (!isEventPro) {
-                    document.getElementById('modalUpgrade').classList.remove('hidden');
-                    return;
-                }
                 window.location.href = `/book/heat-builder.html?id=${currentEventId}`;
             };
         }
@@ -602,10 +594,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btnSuperProSponsor = document.getElementById('btnSuperProSponsor');
         if (btnSuperProSponsor) {
             btnSuperProSponsor.onclick = () => {
-                if (!isEventPro) {
-                    document.getElementById('modalUpgrade').classList.remove('hidden');
-                    return;
-                }
                 window.location.href = `/event-sponsor.html?id=${currentEventId}`;
             };
         }

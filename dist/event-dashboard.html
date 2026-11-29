@@ -33,10 +33,10 @@
             z-index: 1;
         }
     </style>
-  <script type="module" crossorigin src="/assets/eventDashboard-1a289426.js"></script>
+  <script type="module" crossorigin src="/assets/eventDashboard-e9dc5d43.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
   <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
-  <link rel="stylesheet" href="/assets/style-f071618a.css">
+  <link rel="stylesheet" href="/assets/style-d646ebbe.css">
 </head>
 <body class="bg-slate-50 dark:bg-slate-900 min-h-screen font-sans text-slate-800 dark:text-slate-200 theme-transition pb-20 relative">
 
@@ -195,12 +195,47 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <button id="btnLiveResult" class="group bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-slate-200 dark:border-slate-700 hover:-translate-y-1 hover:border-red-300 dark:hover:border-red-500/50 transition-all text-left flex items-start gap-4">
-                    <div class="w-12 h-12 shrink-0 rounded-xl bg-red-50 dark:bg-red-900/30 flex items-center justify-center text-xl">🎥</div>
+            <!-- LINK TIKET HTM PENONTON -->
+            <div class="bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-900/50 rounded-2xl p-4 md:p-5 mb-6 shadow-sm">
+                <div class="flex justify-between items-start mb-3">
+                    <h3 class="font-extrabold text-amber-600 dark:text-amber-400 flex items-center gap-2 pl-1">🎟️ Link Tiket HTM Penonton</h3>
+                    <button id="btnKelolaTiketHtm" type="button" class="text-[11px] font-black bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-1 rounded-lg transition cursor-pointer">
+                        ⚙️ Atur Harga & Verifikasi
+                    </button>
+                </div>
+                
+                <div class="flex flex-col gap-3">
+                    <div class="flex shadow-sm rounded-xl overflow-hidden">
+                        <input type="text" id="publicTicketLinkInput" class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 border-r-0 font-mono text-xs md:text-sm text-slate-700 dark:text-slate-300 outline-none" readonly>
+                        <button id="btnCopyTicketLink" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-3 font-bold text-xs md:text-sm transition-colors flex items-center justify-center min-w-[70px] border-r border-amber-700">Copy</button>
+                        <button id="btnOpenTicketLink" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-3 font-bold text-xs md:text-sm transition-colors flex items-center justify-center min-w-[70px]">Open</button>
+                    </div>
+                    <div class="flex gap-2 mt-1">
+                        <button id="btnShareNative_Tix" class="flex-1 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                            Bagikan
+                        </button>
+                        <button id="btnPreviewQR_Tix" class="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-200 dark:border-amber-800 py-2.5 rounded-xl font-bold text-xs md:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm">
+                            <span>🔳</span> QR Code
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <button id="btnLiveResult" class="group bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-slate-200 dark:border-slate-700 hover:-translate-y-1 hover:border-red-300 dark:hover:border-red-500/50 transition-all text-left flex items-start gap-4 cursor-pointer">
+                    <div class="w-12 h-12 shrink-0 rounded-xl bg-red-50 dark:bg-red-900/30 flex items-center justify-center text-2xl">⏱️</div>
                     <div>
-                        <h3 class="font-bold text-slate-800 dark:text-slate-200 text-sm md:text-base mb-1 flex gap-2">Live Result <span class="px-1.5 bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 text-[9px] rounded flex items-center">ON AIR</span></h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Input hasil seri/heat secara realtime.</p>
+                        <h3 class="font-bold text-slate-800 dark:text-slate-200 text-sm md:text-base mb-1 flex flex-wrap items-center gap-1.5">Input Hasil & Waktu <span class="px-1.5 py-0.5 bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 text-[9px] font-black rounded uppercase">Meja Wasit</span></h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Input catatan waktu perenang per seri/heat (otomatis tampil di Live Result).</p>
+                    </div>
+                </button>
+
+                <button id="btnKlasemenMedali" class="group bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-amber-200 dark:border-amber-800/60 hover:-translate-y-1 hover:border-amber-400 transition-all text-left flex items-start gap-4 cursor-pointer">
+                    <div class="w-12 h-12 shrink-0 rounded-xl bg-amber-50 dark:bg-amber-900/30 flex items-center justify-center text-2xl">🏅</div>
+                    <div>
+                        <h3 class="font-bold text-slate-800 dark:text-slate-200 text-sm md:text-base mb-1 flex flex-wrap items-center gap-1.5">Perolehan Medali <span class="px-1.5 py-0.5 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[9px] font-black rounded uppercase">Klasemen</span></h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Rekap deal medali Emas, Perak & Perunggu tiap klub, sekolah & individu.</p>
                     </div>
                 </button>
 
@@ -365,6 +400,14 @@
                         <p class="text-[10px] text-emerald-700/70 dark:text-emerald-500 mt-0.5">Export data event_register format XLS.</p>
                     </div>
                 </button>
+
+                <button id="btnMenuCetakRekapTiket" class="w-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 hover:border-amber-400 rounded-xl p-4 text-left transition-colors flex items-center gap-4 group cursor-pointer">
+                    <div class="text-2xl group-hover:scale-110 transition-transform">🎟️</div>
+                    <div>
+                        <h4 class="font-bold text-amber-900 dark:text-amber-300 text-sm">Cetak Rekap Tiket per Klub</h4>
+                        <p class="text-[10px] text-amber-700/80 dark:text-amber-400 mt-0.5">Print / PDF daftar jatah tiket gelang tiap klub.</p>
+                    </div>
+                </button>
             </div>
         </div>
     </div>
@@ -400,15 +443,19 @@
                     <ul class="text-xs text-slate-700 dark:text-slate-300 space-y-3 font-medium">
                         <li class="flex items-start gap-2.5">
                             <span class="text-emerald-500 mt-0.5 text-sm leading-none">✅</span> 
-                            <span><strong>Sponsor Mastery:</strong> Akses Super PRO Approach Sponsor & Prioritas Deal Pusat.</span>
+                            <span><strong>Buku Acara > 500 Lintasan:</strong> Bebas susun & kunci Start List tanpa batas kapasitas lintasan.</span>
                         </li>
                         <li class="flex items-start gap-2.5">
                             <span class="text-emerald-500 mt-0.5 text-sm leading-none">✅</span> 
-                            <span><strong>Unlimited Extras:</strong> Bebas akses penuh ke Mesin Sertifikat & Seri/Heat Builder.</span>
+                            <span><strong>Pitching Sponsor:</strong> Akses panel pengajuan & manajemen sponsor (Watering, FnB, Brand).</span>
                         </li>
                         <li class="flex items-start gap-2.5">
                             <span class="text-emerald-500 mt-0.5 text-sm leading-none">✅</span> 
-                            <span><strong>Premium Support:</strong> Bantuan prioritas langsung dari tim teknis SCS.</span>
+                            <span><strong>Unlimited E-Sertifikat Download:</strong> Bebas generate & download e-sertifikat peserta & juara tanpa batas kuota.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="text-emerald-500 mt-0.5 text-sm leading-none">✅</span> 
+                            <span><strong>Seri/Heat Builder + Acak Posisi NT:</strong> Modifikasi lintasan & acak posisi otomatis untuk atlet tanpa seed time.</span>
                         </li>
                     </ul>
                 </div>
@@ -494,5 +541,146 @@
     </style>
 
     
+
+    <!-- MODAL KELOLA TIKET HTM -->
+    <div id="modalKelolaTiket" class="fixed inset-0 z-[105] bg-slate-900/75 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <div>
+                    <h3 class="font-black text-slate-900 dark:text-white text-lg">🎟️ Manajemen Tiket Gelang (HTM)</h3>
+                    <p class="text-xs text-slate-500">Atur tipe tiket, harga, & verifikasi manual bukti transfer masuk.</p>
+                </div>
+                <button type="button" class="btn-close-modal text-slate-400 hover:text-red-500 text-2xl font-bold">&times;</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5">
+                <!-- Pengaturan Tipe & Harga Tiket -->
+                <div class="bg-amber-50/70 dark:bg-slate-900 border border-amber-200 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <label class="text-[11px] font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider">Daftar Tipe Tiket & Harga</label>
+                        <button type="button" id="btnAddTicketType" class="text-[11px] font-black bg-amber-500 hover:bg-amber-600 text-slate-900 px-3 py-1 rounded-lg transition cursor-pointer">
+                            + Tambah Tipe Tiket
+                        </button>
+                    </div>
+
+                    <div id="ticketTypesEditorList" class="space-y-2"></div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase mb-1">Status Pemesanan Publik</label>
+                            <select id="selectSettingAktifHtm" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold outline-none">
+                                <option value="true">🟢 Buka (Aktif)</option>
+                                <option value="false">🔴 Tutup</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase mb-1">Info Rekening Transfer</label>
+                            <input type="text" id="inputSettingRekHtm" placeholder="Misal: BCA 1234567890 a.n. Panitia" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold outline-none">
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnSimpanSettingHtm" class="w-full bg-slate-900 dark:bg-amber-500 dark:text-slate-900 text-white font-black py-2.5 px-4 rounded-xl text-xs hover:opacity-90 transition cursor-pointer">
+                        💾 Simpan Pengaturan Tiket
+                    </button>
+                </div>
+
+                <!-- Rekap Per Klub / Sekolah (Siap Cetak Meja Registrasi) -->
+                <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <div>
+                            <h4 class="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider">📊 Rekap Tiket Gelang per Klub / Sekolah</h4>
+                            <p class="text-[10px] text-slate-500">Pegangan loket pengambilan gelang kontingen</p>
+                        </div>
+                        <button type="button" id="btnCetakRekapTiketKlub" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-black px-3.5 py-2 rounded-xl text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                            <span>🖨️</span> Cetak Rekap per Klub
+                        </button>
+                    </div>
+                    <div id="rekapKlubTiketContainer" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        <p class="text-xs text-slate-400 text-center py-3">Menghitung rekap per klub...</p>
+                    </div>
+                </div>
+
+                <!-- Daftar Pemesanan Masuk -->
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider">Verifikasi Pemesanan Tiket</h4>
+                        <span id="badgeRingkasanTiket" class="text-[11px] font-black text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">0 Tiket Terverifikasi</span>
+                    </div>
+                    <div id="listTransaksiTiketContainer" class="space-y-2.5">
+                        <p class="text-xs text-slate-400 text-center py-6">Memuat daftar pemesanan...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+
+
+    <!-- MODAL POP-UP EDUKASI & PENAWARAN EVENT PRO -->
+    <div id="modalPromoPro" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-[115] hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-lg shadow-2xl border-2 border-amber-400 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-gradient-to-r from-slate-950 via-blue-950 to-slate-950 text-white px-6 py-5 flex items-center justify-between border-b-2 border-amber-400 shrink-0">
+                <div>
+                    <span class="inline-block bg-amber-400 text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase tracking-widest mb-1">
+                        👑 Info Paket Event
+                    </span>
+                    <h3 class="text-lg md:text-xl font-black tracking-tight">Upgrade ke Event Pro</h3>
+                </div>
+                <button type="button" id="btnClosePromoProX" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white font-black text-lg flex items-center justify-center transition cursor-pointer">&times;</button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4 text-xs md:text-sm text-slate-700 dark:text-slate-300">
+                <div class="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5 text-blue-950 dark:text-blue-200">
+                    <p class="font-extrabold text-xs">🆓 Paket Free: Maksimal 500 Lintasan di Buku Acara</p>
+                    <p class="text-[11px] text-blue-800 dark:text-blue-300 mt-1 leading-relaxed">
+                        Event kecil di bawah <strong>500 lintasan</strong> gratis dipakai. Jika peserta bertambah dan melewati <strong>500 lintasan</strong>, cukup upgrade ke <strong>Event Pro</strong> untuk membuka seluruh fitur kejuaraan besar:
+                    </p>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700">
+                        <span class="text-xl shrink-0">🤝</span>
+                        <div>
+                            <h4 class="font-black text-slate-900 dark:text-white text-xs md:text-sm">1. Pitching Sponsor (Watering, FnB, dll)</h4>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Ajukan proposal sponsor resmi ke jaringan SCS & kelola logo sponsor di halaman event serta Buku Acara.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700">
+                        <span class="text-xl shrink-0">📜</span>
+                        <div>
+                            <h4 class="font-black text-slate-900 dark:text-white text-xs md:text-sm">2. Unlimited E-Sertifikat Download</h4>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Atlet & orang tua bebas unduh sertifikat peserta, juara, juara seri, dan MVS tanpa batas kuota unduhan.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60">
+                        <span class="text-xl shrink-0">🎲</span>
+                        <div>
+                            <h4 class="font-black text-slate-900 dark:text-white text-xs md:text-sm">3. Membuka Seri/Heat Builder + Acak Posisi NT</h4>
+                            <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Edit formasi lintasan secara drag & drop serta <strong>acak posisi otomatis</strong> untuk atlet yang belum memiliki <em>seed time</em> (NT).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 space-y-3 shrink-0">
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-400 cursor-pointer">
+                    <input type="checkbox" id="chkJanganTayangkanPro" class="w-4 h-4 rounded border-slate-300 text-amber-500 focus:ring-amber-500">
+                    <span>Jangan tayangkan lagi</span>
+                </label>
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <button type="button" id="btnLanjutFreePromo" class="flex-1 py-3 px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                        Lanjut Paket Free
+                    </button>
+                    <button type="button" id="btnGoUpgradeFromPromo" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 font-black text-xs shadow-md transition cursor-pointer">
+                        👑 Upgrade to Event Pro
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>

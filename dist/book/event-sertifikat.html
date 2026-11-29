@@ -6,10 +6,10 @@
     <title>SCS PRO | Mesin Sertifikat</title>
     
     <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="/assets/eventSertifikatSetup-9f6e487e.js"></script>
+  <script type="module" crossorigin src="/assets/eventSertifikatSetup-b5ffec02.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
   <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
-  <link rel="stylesheet" href="/assets/style-f071618a.css">
+  <link rel="stylesheet" href="/assets/style-d646ebbe.css">
 </head>
 <body class="bg-slate-50 min-h-screen font-sans text-slate-800 pb-20">
 
@@ -17,7 +17,7 @@
         <button onclick="window.history.back()" class="flex items-center gap-2 text-slate-300 hover:text-white transition text-sm font-medium">
             <span>&laquo;</span> Kembali ke Dashboard
         </button>
-        <div class="text-[10px] font-black tracking-widest text-amber-400 uppercase bg-amber-900/30 px-2 py-1 rounded border border-amber-700/50">PRO FEATURE</div>
+        <div id="badgeCertTier" class="text-[10px] font-black tracking-widest text-amber-400 uppercase bg-amber-900/30 px-2 py-1 rounded border border-amber-700/50">FREE PREVIEW</div>
     </nav>
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
@@ -118,7 +118,7 @@
                             <div class="grid grid-cols-2 gap-3 mb-3">
                                 <div>
                                     <span class="text-[10px] font-bold text-slate-500">Warna Font</span>
-                                    <input type="color" id="sharedColor" value="#1e293b" class="w-full h-9 p-0.5 border border-slate-300 rounded cursor-pointer shadow-sm">
+                                    <input type="color" id="sharedColor" value="#dc2626" class="w-full h-9 p-0.5 border border-slate-300 rounded cursor-pointer shadow-sm">
                                 </div>
                                 <div>
                                     <span class="text-[10px] font-bold text-slate-500">Jenis Huruf</span>
@@ -213,5 +213,39 @@
     </div>
 
     
+
+    <!-- MODAL PAYWALL UPGRADE PRO (SAAT KLIK SIMPAN SERTIFIKAT) -->
+    <div id="modalPaywallCert" class="fixed inset-0 bg-slate-950/80 z-[120] hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl border-2 border-amber-400 overflow-hidden">
+            <div class="bg-gradient-to-r from-slate-950 via-blue-950 to-slate-950 text-white px-6 py-5 flex items-center justify-between border-b-2 border-amber-400">
+                <div>
+                    <span class="inline-block bg-amber-400 text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase tracking-widest mb-1">
+                        👑 Simpan & Aktivasi E-Sertifikat
+                    </span>
+                    <h3 class="text-lg font-black tracking-tight">Upgrade to Event Pro</h3>
+                </div>
+                <button type="button" onclick="tutupPaywallCert()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-black text-lg flex items-center justify-center cursor-pointer">&times;</button>
+            </div>
+            <div class="p-6 space-y-4 text-xs text-slate-700 leading-relaxed">
+                <p id="paywallCertDesc" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 font-bold text-amber-950">
+                    Untuk menyimpan konfigurasi koordinat dan mengaktifkan link <strong>Unlimited E-Sertifikat Download</strong> bagi peserta & juara, silakan upgrade ke <strong>Event Pro</strong>.
+                </p>
+                <ul class="space-y-2 text-slate-600 font-medium">
+                    <li>✅ Simpan template & koordinat Sertifikat Peserta, Pemenang, Juara Seri, & MVS</li>
+                    <li>✅ Unlimited E-Sertifikat Download untuk seluruh atlet & orang tua tanpa batas kuota</li>
+                    <li>✅ Termasuk Pitching Sponsor & Seri/Heat Builder (Acak Posisi NT)</li>
+                </ul>
+                <div class="flex flex-col gap-2 pt-2">
+                    <a id="btnUpgradeFromCert" href="#" class="w-full text-center py-3.5 px-5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 font-black text-xs shadow-md">
+                        👑 Upgrade to Event Pro Sekarang
+                    </a>
+                    <button type="button" onclick="tutupPaywallCert()" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 text-slate-500 font-bold text-xs hover:bg-slate-50 cursor-pointer">
+                        Lanjut Edit & Preview
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>

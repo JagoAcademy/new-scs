@@ -6,10 +6,10 @@
     <title>Manajemen Sponsor | SCS</title>
     
     <style>.hide-scrollbar::-webkit-scrollbar { display: none; } .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }</style>
-  <script type="module" crossorigin src="/assets/eventSponsor-aa00197d.js"></script>
+  <script type="module" crossorigin src="/assets/eventSponsor-1e08f807.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
   <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
-  <link rel="stylesheet" href="/assets/style-f071618a.css">
+  <link rel="stylesheet" href="/assets/style-d646ebbe.css">
 </head>
 <body class="bg-slate-50 min-h-screen font-sans text-slate-800 pb-20">
 
@@ -137,5 +137,39 @@
     </div>
 
     
+
+    <!-- MODAL PAYWALL UPGRADE PRO (SAAT KLIK PITCHING SPONSOR) -->
+    <div id="modalPaywallSponsor" class="fixed inset-0 bg-slate-950/80 z-[120] hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl border-2 border-amber-400 overflow-hidden">
+            <div class="bg-gradient-to-r from-slate-950 via-blue-950 to-slate-950 text-white px-6 py-5 flex items-center justify-between border-b-2 border-amber-400">
+                <div>
+                    <span class="inline-block bg-amber-400 text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase tracking-widest mb-1">
+                        👑 Fitur Event Pro
+                    </span>
+                    <h3 class="text-lg font-black tracking-tight">Pitching Sponsor Terkunci</h3>
+                </div>
+                <button type="button" onclick="tutupPaywallSponsor()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-black text-lg flex items-center justify-center cursor-pointer">&times;</button>
+            </div>
+            <div class="p-6 space-y-4 text-xs text-slate-700 leading-relaxed">
+                <p id="paywallSponsorText" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 font-bold text-amber-950">
+                    Pengajuan proposal sponsor (Watering, FnB, Merchandise, & Cash Sponsorship) tersedia khusus untuk paket <strong>Event Pro</strong>.
+                </p>
+                <ul class="space-y-2 text-slate-600 font-medium">
+                    <li>✅ Akses pengajuan ke seluruh katalog Official Partner & High Potential Brand</li>
+                    <li>✅ Penempatan logo sponsor di halaman Event & Live Result</li>
+                    <li>✅ Termasuk Unlimited E-Sertifikat Download & Seri/Heat Builder (Acak Posisi NT)</li>
+                </ul>
+                <div class="flex flex-col gap-2 pt-2">
+                    <a id="btnUpgradeFromSponsor" href="#" class="w-full text-center py-3.5 px-5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 font-black text-xs shadow-md">
+                        👑 Upgrade to Event Pro Sekarang
+                    </a>
+                    <button type="button" onclick="tutupPaywallSponsor()" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 text-slate-500 font-bold text-xs hover:bg-slate-50 cursor-pointer">
+                        Tutup & Lihat Katalog
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>

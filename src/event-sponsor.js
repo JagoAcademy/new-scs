@@ -22,11 +22,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const { data: { session } } = await supabaseClient.auth.getSession();
         if (!session) return window.location.replace('/auth.html');
         
-        const { data: eventData, error } = await supabaseClient.from('events').select('owner_id, event_name, event_tier').eq('id', currentEventId).single();
+        const { data: eventData, error } = await supabaseClient.from('events').select('owner_id, event_name, event_tier, is_pro').eq('id', currentEventId).single();
         if (error || !eventData) throw new Error("Event tidak ditemukan.");
 
         currentEventName = eventData.event_name;
-        currentEventTier = eventData.event_tier || 'FREEMIUM';
+        const rawTier = String(eventData.event_tier || 'FREEMIUM').toUpperCase();
+        currentEventTier = (Boolean(eventData.is_pro) || rawTier === 'PRO') ? 'PRO' : rawTier;
         
         const allowedAdmins = ['radityaraja@gmail.com', 'fajar@f1swimming.com'];
         const isAuthorized = eventData.owner_id === session.user.id || allowedAdmins.includes(session.user.email);
@@ -194,12 +195,24 @@ function renderCards(filterCat = 'featured') {
     }
 }
 
+window.tutupPaywallSponsor = function() {
+    const m = document.getElementById('modalPaywallSponsor');
+    if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+};
+
 window.handleAjukanSponsor = function(spId, nameEncoded, logoUrl) {
-    if(currentEventTier !== 'PRO') {
-        alert(`🔒 Fitur "Approach Sponsor" terkunci.\n\nStatus Event Anda saat ini adalah [${currentEventTier}]. Silakan kembali ke Dashboard dan lakukan UPGRADE TO PRO untuk membuka akses eksklusif mencari sponsor!`);
+    if (currentEventTier !== 'PRO') {
+        const brandName = decodeURIComponent(nameEncoded || 'Sponsor');
+        const txt = document.getElementById('paywallSponsorText');
+        if (txt) {
+            txt.innerHTML = `Untuk mengajukan proposal pitching ke <strong>${brandName}</strong>, silakan aktifkan paket <strong>Event Pro</strong> terlebih dahulu.`;
+        }
+        const btnUp = document.getElementById('btnUpgradeFromSponsor');
+        if (btnUp) btnUp.href = `/event-dashboard.html?id=${currentEventId}&upgrade=1`;
+        const m = document.getElementById('modalPaywallSponsor');
+        if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
         return;
     }
-    
     bukaModalPengajuan(spId, nameEncoded, logoUrl);
 }
 

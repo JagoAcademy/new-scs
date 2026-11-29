@@ -70,16 +70,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
+    let isEventPro = false;
     const { data: evData } = await supabaseClient.from('events').select('event_name, event_tier, is_pro').eq('id', currentEventId).single();
     if (evData) {
         document.getElementById('eventName').innerText = evData.event_name;
-        const isCertPro = Boolean(evData.is_pro) || String(evData.event_tier || '').toUpperCase() === 'PRO';
-        if (!isCertPro) {
-            alert("👑 Fitur Mesin Sertifikat & Unlimited E-Sertifikat Download khusus untuk paket Event Pro.");
-            window.location.replace(`/event-dashboard.html?id=${currentEventId}&upgrade=1`);
-            return;
+        isEventPro = Boolean(evData.is_pro) || String(evData.event_tier || '').toUpperCase() === 'PRO';
+        const badgeTier = document.getElementById('badgeCertTier');
+        if (badgeTier) {
+            if (isEventPro) {
+                badgeTier.innerText = 'PRO ACTIVE';
+                badgeTier.className = 'text-[10px] font-black tracking-widest text-emerald-300 uppercase bg-emerald-950/70 px-2.5 py-1 rounded border border-emerald-500/50';
+            } else {
+                badgeTier.innerText = 'FREE PREVIEW (UPGRADE TO SAVE)';
+            }
         }
     }
+
+    window.tutupPaywallCert = function() {
+        const m = document.getElementById('modalPaywallCert');
+        if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    };
 
     const baseUrl = window.location.origin;
     document.getElementById('linkPeserta').value = `${baseUrl}/cetak-sertifikat.html?id=${currentEventId}`;
@@ -534,7 +544,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             const config = data.config_json || {};
 
-            document.getElementById('sharedColor').value = config.sharedStyle?.color || '#1e293b';
+            document.getElementById('sharedColor').value = config.sharedStyle?.color || '#dc2626';
             document.getElementById('sharedFont').value = config.sharedStyle?.font || 'Arial, sans-serif';
 
             document.getElementById('coordNameX').value = config.nama?.x || 1000;
@@ -591,6 +601,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     // SAVE CONFIG + SYNC CUSTOM FIELDS KE SERTIFIKAT LAINNYA
     // ==========================================
     document.getElementById('btnSaveConfig').addEventListener('click', async () => {
+        if (!isEventPro) {
+            const modeLabels = {
+                peserta: 'Sertifikat Peserta',
+                juara: 'Sertifikat Pemenang (Juara)',
+                juara_seri: 'Sertifikat Juara Seri/Heat',
+                mvs: 'Sertifikat MVS'
+            };
+            const label = modeLabels[currentMode] || 'E-Sertifikat';
+            const desc = document.getElementById('paywallCertDesc');
+            if (desc) {
+                desc.innerHTML = `Konfigurasi tata letak <strong>${label}</strong> sudah siap. Untuk menyimpan koordinat template dan mengaktifkan link <strong>Unlimited E-Sertifikat Download</strong>, silakan upgrade ke <strong>Event Pro</strong>.`;
+            }
+            const btnUp = document.getElementById('btnUpgradeFromCert');
+            if (btnUp) btnUp.href = `/event-dashboard.html?id=${currentEventId}&upgrade=1`;
+            const m = document.getElementById('modalPaywallCert');
+            if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+            return;
+        }
         let publicUrl = null;
         let isUploadingNewImage = false;
         const file = uploadInput.files[0];

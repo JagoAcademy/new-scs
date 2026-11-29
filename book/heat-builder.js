@@ -30,18 +30,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         .single();
 
     const isEventPro = Boolean(evTierData?.is_pro) || String(evTierData?.event_tier || '').toUpperCase() === 'PRO';
-    if (!isEventPro) {
+    window.tutupPaywallHeat = function() {
         const overlay = document.getElementById('paywallOverlayHeat');
-        const btnUp = document.getElementById('btnUpgradeFromHeat');
-        const btnBackPw = document.getElementById('btnBackFromPaywallHeat');
-        if (btnUp) btnUp.href = `/event-dashboard.html?id=${currentEventId}&upgrade=1`;
-        if (btnBackPw) btnBackPw.href = `/event-dashboard.html?id=${currentEventId}`;
         if (overlay) {
-            overlay.classList.remove('hidden');
-            overlay.classList.add('flex');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
         }
-        return;
-    }
+    };
 
     document.getElementById('btnAcakSemuaNT')?.addEventListener('click', () => {
         window.acakPosisiNT(null);
