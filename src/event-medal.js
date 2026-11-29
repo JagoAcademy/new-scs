@@ -538,23 +538,7 @@ function renderAllViews() {
                     <div class="bg-white rounded-lg border border-slate-200/80 p-3 text-xs">
                         <p class="font-bold text-slate-500 mb-1.5">🏊‍♂️ Daftar Atlet Terdaftar (${namesList.length} Atlet • ${k.entryCount} Nomor):</p>
                         <div class="flex flex-wrap gap-1.5">
-                            ${namesList.map(nm => {
-                                let stTag = '';
-                                if (isEventMaker && simulateAllParticipants && k.athleteStatusMap?.has(nm)) {
-                                    const stObj = k.athleteStatusMap.get(nm);
-                                    if (stObj.hasAntrian && !stObj.hasLunas) {
-                                        const isProses = String(stObj.lastRaw || '').toLowerCase().includes('konfirmasi');
-                                        stTag = isProses
-                                            ? ` <span class="bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded text-[9px] font-black">PROSES</span>`
-                                            : ` <span class="bg-rose-100 text-rose-700 px-1.5 py-0.2 rounded text-[9px] font-black">ANTRIAN</span>`;
-                                    } else if (stObj.hasAntrian && stObj.hasLunas) {
-                                        stTag = ` <span class="bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded text-[9px] font-black">LUNAS+ANTRIAN</span>`;
-                                    } else {
-                                        stTag = ` <span class="bg-emerald-100 text-emerald-700 px-1.5 py-0.2 rounded text-[9px] font-black">LUNAS</span>`;
-                                    }
-                                }
-                                return `<span class="bg-slate-100 text-slate-700 font-bold px-2.5 py-1 rounded-md uppercase text-[11px] inline-flex items-center gap-1">${escapeHtml(nm)}${stTag}</span>`;
-                            }).join('')}
+                            ${namesList.map(nm => `<span class="bg-slate-100 text-slate-700 font-bold px-2.5 py-1 rounded-md uppercase text-[11px] inline-flex items-center gap-1">${escapeHtml(nm)}</span>`).join('')}
                         </div>
                     </div>
                 `;
@@ -567,7 +551,6 @@ function renderAllViews() {
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-black text-slate-900 uppercase">${escapeHtml(k.label)}</span>
                             ${k.isIndividuGroup ? '<span class="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded uppercase">Individu</span>' : ''}
-                            ${(isEventMaker && simulateAllParticipants && (k.antrianAthleteCount || 0) > 0) ? `<span class="text-[9px] font-black bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 rounded uppercase">+${k.antrianAthleteCount} Antrian</span>` : ''}
                             <span class="text-[10px] text-blue-600 font-bold">▾</span>
                         </div>
                     </td>
