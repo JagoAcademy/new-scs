@@ -2,10 +2,14 @@ import { supabaseClient } from './supabase.js';
 
 let currentEventId = null;
 let currentEventName = '';
-let groupedEvents = []; // [{ eventNumber, nomorLomba, gender, kelompokUmur, heats: [{ seri, lanes: [...] }] }]
+let groupedEvents = []; // [{ eventNumber, nomorLomba, gender, kelompokUmur, heats: [{ seri, totalHeats, lanes: [...] }] }]
 let isSpeakingActive = false;
 let speechCancelToken = 0;
 let availableVoices = [];
+
+function normalizeText(val) {
+    return String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
 
 // ==========================================
 // 1. WEB AUDIO API: BEL PROTOKOL 3 NADA STABIL
@@ -19,7 +23,7 @@ function playProtocolChime() {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return resolve();
             const ctx = new AudioCtx();
-            const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 (Nada Ding-Dong-Dang)
+            const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 (Ding-Dong-Dang)
             const now = ctx.currentTime;
 
             notes.forEach((freq, idx) => {
@@ -225,29 +229,135 @@ async function runSpeechSequence(chunks, playChimeFirst = true) {
 }
 
 // ==========================================
-// 4. LOAD & GROUP DATA START LIST
+// 4. DEDUPLIKASI & SINKRONISASI START LIST (SAMA DENGAN LIVE-RESULT.JS)
 // ==========================================
+function deduplicateLatestHeats(heatsRaw) {
+    const map = new Map();
+    heatsRaw.forEach(row => {
+        const key = `${row.event_number}__${row.heat_number}`;
+        const existing = map.get(key);
+        if (!existing) {
+            map.set(key, row);
+            return;
+        }
+        const existingTime = existing.updated_at || existing.created_at || '';
+        const rowTime = row.updated_at || row.created_at || '';
+        if (rowTime > existingTime || (rowTime === existingTime && Number(row.id) > Number(existing.id))) {
+            map.set(key, row);
+        }
+    });
+
+    return Array.from(map.values()).sort((a, b) => {
+        if (Number(a.event_number) !== Number(b.event_number)) {
+            return Number(a.event_number) - Number(b.event_number);
+        }
+        return Number(a.heat_number) - Number(b.heat_number);
+    });
+}
+
+function sanitizeHeatsAgainstActiveRegistrations(heats, activeRegs) {
+    if (!Array.isArray(activeRegs) || activeRegs.length === 0) {
+        return heats;
+    }
+
+    const activeF1Ids = new Set();
+    const activeNameClub = new Set();
+    const activeNames = new Set();
+
+    activeRegs.forEach(r => {
+        const f1 = normalizeText(r.f1_id);
+        const nm = normalizeText(r.nama_peserta);
+        const kl = normalizeText(r.klub_asal);
+        if (f1) activeF1Ids.add(f1);
+        if (nm) {
+            activeNames.add(nm);
+            activeNameClub.add(`${nm}__${kl}`);
+        }
+    });
+
+    return heats.map(heat => {
+        let rawLanes = heat.lanes_data;
+        if (typeof rawLanes === 'string') {
+            try { rawLanes = JSON.parse(rawLanes); } catch (_) { rawLanes = []; }
+        }
+        const lanes = Array.isArray(rawLanes) ? rawLanes : [];
+
+        const cleanedLanes = lanes.map((atlet, idx) => {
+            if (!atlet || !atlet.nama) {
+                return {
+                    lane: atlet?.lane || idx + 1,
+                    nama: '',
+                    klub: '',
+                    f1_id: null,
+                    waktu_tempuh: ''
+                };
+            }
+
+            const f1 = normalizeText(atlet.f1_id);
+            const nm = normalizeText(atlet.nama);
+            const kl = normalizeText(atlet.klub);
+
+            const existsByF1 = f1 ? activeF1Ids.has(f1) : false;
+            const existsByNameClub = activeNameClub.has(`${nm}__${kl}`);
+            const existsByName = activeNames.has(nm);
+
+            if (existsByF1 || existsByNameClub || existsByName) {
+                return atlet;
+            }
+
+            return {
+                lane: atlet.lane || idx + 1,
+                nama: '',
+                klub: '',
+                f1_id: null,
+                waktu_tempuh: ''
+            };
+        });
+
+        return {
+            ...heat,
+            lanes_data: cleanedLanes
+        };
+    });
+}
+
 async function fetchStartlistData() {
     const headerSummary = document.getElementById('headerSummary');
-    headerSummary.innerText = 'Menarik susunan lintasan dari database...';
+    headerSummary.innerText = 'Menarik susunan seri/heat dan lintasan dari database...';
 
-    const { data: rows, error } = await supabaseClient
-        .from('event_startlists')
-        .select('*')
-        .eq('event_id', currentEventId)
-        .order('id', { ascending: true });
+    const [heatsRes, regsRes] = await Promise.all([
+        supabaseClient
+            .from('event_heats')
+            .select('*')
+            .eq('event_id', currentEventId)
+            .order('event_number', { ascending: true })
+            .order('heat_number', { ascending: true }),
+        supabaseClient
+            .from('event_registrations')
+            .select('id, f1_id, nama_peserta, klub_asal, nomor_lomba, status_pembayaran')
+            .eq('event_id', currentEventId)
+    ]);
 
-    if (error) {
-        headerSummary.innerText = 'Gagal memuat Start List: ' + error.message;
+    if (heatsRes.error) {
+        headerSummary.innerText = 'Gagal memuat Start List: ' + heatsRes.error.message;
         return;
     }
 
-    if (!rows || rows.length === 0) {
+    const dedupedHeats = deduplicateLatestHeats(heatsRes.data || []);
+    const activeRegs = regsRes.error ? [] : (regsRes.data || []);
+    const sanitizedHeats = sanitizeHeatsAgainstActiveRegistrations(dedupedHeats, activeRegs);
+
+    if (sanitizedHeats.length === 0) {
         headerSummary.innerText = 'Belum ada Start List tersimpan. Kunci Start List terlebih dahulu di menu Buku Acara.';
+        document.getElementById('selectEventNumber').innerHTML = '<option value="">-- Belum Ada Start List --</option>';
+        document.getElementById('selectSeriNumber').innerHTML = '<option value="">-</option>';
         document.getElementById('lanesGrid').innerHTML = `
             <div class="col-span-full bg-slate-950 border border-dashed border-slate-700 rounded-2xl p-8 text-center">
                 <p class="text-sm font-bold text-slate-300">Start List Masih Kosong</p>
                 <p class="text-xs text-slate-500 mt-1">Buka menu <strong>Buku Acara (FINA Generator)</strong> lalu klik <strong>Kunci Start List</strong> agar data muncul otomatis di sini.</p>
+                <a href="/book/book.html?id=${currentEventId}" class="inline-block mt-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow">
+                    📖 Buka Buku Acara
+                </a>
             </div>
         `;
         return;
@@ -255,17 +365,12 @@ async function fetchStartlistData() {
 
     const evMap = new Map();
 
-    rows.forEach(r => {
-        const evNum = Number(r.event_number ?? r.nomor_acara ?? 1);
-        const seriNum = Number(r.heat_number ?? r.seri ?? r.heat ?? 1);
-        const laneNum = Number(r.lane ?? r.lintasan ?? 1);
-        const nomorLomba = r.nomor_lomba || r.event_title || 'Nomor Lomba';
-        const gender = r.gender || '';
-        const kelompokUmur = r.kelompok_umur || r.ku || '';
-        const nama = r.nama_peserta || r.nama_atlet || r.name || '';
-        const klub = r.klub_asal || r.klub || r.sekolah || r.club || '';
-        const f1 = r.f1_id || '';
-        const seedTime = r.seed_time || 'NT';
+    sanitizedHeats.forEach(heat => {
+        const evNum = Number(heat.event_number ?? 1);
+        const seriNum = Number(heat.heat_number ?? 1);
+        const nomorLomba = heat.nomor_lomba || 'Nomor Lomba';
+        const gender = heat.gender || '';
+        const kelompokUmur = heat.kelompok_umur || '';
 
         if (!evMap.has(evNum)) {
             evMap.set(evNum, {
@@ -273,35 +378,30 @@ async function fetchStartlistData() {
                 nomorLomba,
                 gender,
                 kelompokUmur,
-                heatsMap: new Map()
+                heats: []
             });
         }
 
-        const evObj = evMap.get(evNum);
-        if (!evObj.heatsMap.has(seriNum)) {
-            evObj.heatsMap.set(seriNum, {
-                seri: seriNum,
-                lanes: []
-            });
-        }
+        const lanesList = (Array.isArray(heat.lanes_data) ? heat.lanes_data : []).map((atlet, idx) => ({
+            lane: Number(atlet?.lane ?? idx + 1),
+            nama: atlet?.nama || '',
+            klub: atlet?.klub || '',
+            f1: atlet?.f1_id || '',
+            seedTime: atlet?.seed_time || atlet?.waktu_tempuh || 'NT'
+        }));
 
-        evObj.heatsMap.get(seriNum).lanes.push({
-            lane: laneNum,
-            nama,
-            klub,
-            f1,
-            seedTime
+        evMap.get(evNum).heats.push({
+            seri: seriNum,
+            totalHeats: Number(heat.total_heats || 1),
+            lanes: lanesList
         });
     });
 
     groupedEvents = Array.from(evMap.values())
         .sort((a, b) => a.eventNumber - b.eventNumber)
         .map(ev => ({
-            eventNumber: ev.eventNumber,
-            nomorLomba: ev.nomorLomba,
-            gender: ev.gender,
-            kelompokUmur: ev.kelompokUmur,
-            heats: Array.from(ev.heatsMap.values()).sort((a, b) => a.seri - b.seri)
+            ...ev,
+            heats: ev.heats.sort((a, b) => a.seri - b.seri)
         }));
 
     const totalHeats = groupedEvents.reduce((acc, e) => acc + e.heats.length, 0);
@@ -314,7 +414,7 @@ function populateEventDropdown() {
     const selEv = document.getElementById('selectEventNumber');
     selEv.innerHTML = groupedEvents.map(ev => {
         const meta = [ev.nomorLomba, ev.kelompokUmur, ev.gender].filter(Boolean).join(' • ');
-        return `<option value="${ev.eventNumber}">Event #${ev.eventNumber} — ${meta} (${ev.heats.length} Seri)</option>`;
+        return `<option value="${ev.eventNumber}">Event #${ev.eventNumber} — ${meta} (${ev.heats.length} Seri/Heat)</option>`;
     }).join('');
 
     populateSeriDropdown();
@@ -329,7 +429,7 @@ function populateSeriDropdown() {
 
     selSeri.innerHTML = evObj.heats.map(h => {
         const activeCount = h.lanes.filter(l => l.nama && l.f1 !== 'EMPTY').length;
-        return `<option value="${h.seri}">Seri ${h.seri} (${activeCount} Atlet)</option>`;
+        return `<option value="${h.seri}">Seri/Heat ${h.seri} (${activeCount} Atlet)</option>`;
     }).join('');
 
     renderActiveHeat();
@@ -348,7 +448,7 @@ function renderActiveHeat() {
     if (!evObj || !heatObj) return;
 
     const meta = [evObj.nomorLomba, evObj.kelompokUmur, evObj.gender].filter(Boolean).join(' • ');
-    document.getElementById('activeHeatTitle').innerText = `EVENT #${evObj.eventNumber} • SERI ${heatObj.seri}`;
+    document.getElementById('activeHeatTitle').innerText = `EVENT #${evObj.eventNumber} • SERI/HEAT ${heatObj.seri}`;
     document.getElementById('activeHeatSubtitle').innerText = `${meta} — Ketuk kartu lintasan untuk memanggil ulang 1 atlet.`;
 
     const lanesGrid = document.getElementById('lanesGrid');
@@ -401,7 +501,6 @@ function updateTeleprompter() {
     document.getElementById('teleprompterBox').innerText = chunks.map(c => c.text).join('\n\n');
 }
 
-// Panggil ulang 1 lintasan spesifik saat kartu diketuk
 window.callSingleLane = function(laneNum) {
     const { evObj, heatObj } = getActiveEventAndHeat();
     if (!evObj || !heatObj) return;
@@ -429,7 +528,7 @@ function goNextSeri(autoSpeak = false) {
         selEv.value = String(nextEv.eventNumber);
         populateSeriDropdown();
     } else {
-        alert('🏁 Sudah berada di Seri terakhir dari seluruh acara!');
+        alert('🏁 Sudah berada di Seri/Heat terakhir dari seluruh acara!');
         return;
     }
 
@@ -464,7 +563,7 @@ function goPrevSeri() {
 
 function triggerSpeakCurrentSeri() {
     const { evObj, heatObj } = getActiveEventAndHeat();
-    if (!evObj || !heatObj) return alert('Pilih Nomor Acara dan Seri terlebih dahulu.');
+    if (!evObj || !heatObj) return alert('Pilih Nomor Acara dan Seri/Heat terlebih dahulu.');
     const announceEmpty = Boolean(document.getElementById('chkAnnounceEmptyLane')?.checked);
     const chunks = buildSpeechChunks(evObj, heatObj, announceEmpty);
     runSpeechSequence(chunks, true);
@@ -474,6 +573,12 @@ function triggerSpeakCurrentSeri() {
 // 5. INIT PAGE
 // ==========================================
 document.addEventListener('DOMContentLoaded', async () => {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session) {
+        alert('⚠️ Akses Ditolak! Anda belum login.');
+        return window.location.replace('/auth.html');
+    }
+
     const urlParams = new URLSearchParams(window.location.search);
     currentEventId = urlParams.get('id');
     if (!currentEventId) return window.location.replace('/dashboard.html');
