@@ -37,6 +37,7 @@ export default defineConfig({
 
         // --- 3. DASHBOARD EO / PANITIA LOMBA ---
         eventDashboard: resolve(__dirname, 'event-dashboard.html'),
+        eventCaller: resolve(__dirname, 'event-caller.html'),
         eventSponsor: resolve(__dirname, 'event-sponsor.html'),
         logoSponsor: resolve(__dirname, 'logosponsor.html'),
         eventPeserta: resolve(__dirname, 'event-peserta.html'),

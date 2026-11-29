@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Caller | Pemanggil Atlet Paskibra Mode</title>
+    <link rel="stylesheet" href="/src/style.css">
+    <style>
+        .lane-speaking {
+            border-color: #f59e0b !important;
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            transform: scale(1.015);
+            box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.35);
+        }
+        @keyframes pulseWave {
+            0%, 100% { transform: scaleY(0.4); }
+            50% { transform: scaleY(1); }
+        }
+        .eq-bar { animation: pulseWave 0.7s ease-in-out infinite; }
+        .eq-bar:nth-child(2) { animation-delay: 0.15s; }
+        .eq-bar:nth-child(3) { animation-delay: 0.3s; }
+        .eq-bar:nth-child(4) { animation-delay: 0.45s; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans pb-24">
+
+    <!-- TOP NAVBAR -->
+    <nav class="bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 md:px-6 py-3 flex justify-between items-center sticky top-0 z-50">
+        <a id="btnBackDashboard" href="#" class="flex items-center gap-2 text-slate-300 hover:text-white text-xs md:text-sm font-bold">
+            <span>&laquo;</span> <span>Dashboard</span>
+        </a>
+        <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span class="text-[11px] font-black tracking-widest text-amber-400 uppercase">🎙️ EVENT CALLER • PASKIBRA MODE</span>
+        </div>
+        <button id="btnTestChime" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-[11px] font-bold px-3 py-1.5 rounded-lg cursor-pointer">
+            🔔 Tes Bel
+        </button>
+    </nav>
+
+    <div class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+
+        <!-- HEADER EVENT -->
+        <div class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 border border-slate-800 rounded-2xl p-4 md:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl">
+            <div>
+                <p class="text-[10px] font-black uppercase tracking-widest text-blue-400">Sistem Panggilan Lomba Otomatis</p>
+                <h1 id="headerEventName" class="text-lg md:text-2xl font-black text-white mt-0.5">Memuat Data Event...</h1>
+                <p id="headerSummary" class="text-xs text-slate-400 mt-1">Mengambil susunan acara dari Start List...</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="btnReloadStartlist" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">
+                    🔄 Muat Ulang Start List
+                </button>
+            </div>
+        </div>
+
+        <!-- SELECTOR EVENT & SERI/HEAT + NAVIGASI CEPAT -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-4 shadow-lg">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div class="md:col-span-7">
+                    <label class="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">1. Pilih Nomor Acara (Event)</label>
+                    <select id="selectEventNumber" class="w-full bg-slate-950 border border-slate-700 text-white text-xs md:text-sm font-bold rounded-xl px-3.5 py-3 outline-none focus:border-amber-400 cursor-pointer">
+                        <option value="">Memuat daftar acara...</option>
+                    </select>
+                </div>
+                <div class="md:col-span-5">
+                    <label class="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">2. Pilih Seri / Heat</label>
+                    <div class="flex items-center gap-2">
+                        <button id="btnPrevSeri" type="button" class="bg-slate-800 hover:bg-slate-700 text-white font-black px-3.5 py-3 rounded-xl border border-slate-700 text-xs cursor-pointer" title="Seri Sebelumnya">
+                            ◀
+                        </button>
+                        <select id="selectSeriNumber" class="flex-1 bg-slate-950 border border-slate-700 text-amber-300 text-xs md:text-sm font-black rounded-xl px-3 py-3 outline-none focus:border-amber-400 cursor-pointer">
+                            <option value="">-</option>
+                        </select>
+                        <button id="btnNextSeri" type="button" class="bg-slate-800 hover:bg-slate-700 text-white font-black px-3.5 py-3 rounded-xl border border-slate-700 text-xs cursor-pointer" title="Seri Berikutnya">
+                            ▶
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODE PANGGILAN -->
+            <div>
+                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">3. Jenis Panggilan Protokol</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="callMode" value="panggilan_1" checked class="peer hidden">
+                        <div class="p-3 rounded-xl border border-slate-700 bg-slate-950 peer-checked:border-amber-400 peer-checked:bg-amber-400/10 transition">
+                            <p class="text-xs font-black text-white">📣 Panggilan 1 (Persiapan)</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">Menuju ruang pemanggilan atlet</p>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="callMode" value="panggilan_akhir" class="peer hidden">
+                        <div class="p-3 rounded-xl border border-slate-700 bg-slate-950 peer-checked:border-red-400 peer-checked:bg-red-500/10 transition">
+                            <p class="text-xs font-black text-white">🚨 Panggilan Terakhir</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">Segera menempati lintasan</p>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="callMode" value="start_intro" class="peer hidden">
+                        <div class="p-3 rounded-xl border border-slate-700 bg-slate-950 peer-checked:border-emerald-400 peer-checked:bg-emerald-500/10 transition">
+                            <p class="text-xs font-black text-white">🏊 Perkenalan Balok Start</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">Atlet siap di lintasan masing-masing</p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- TOMBOL AKSI UTAMA (SPEAK / STOP / NEXT) -->
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                <button id="btnSpeakAll" type="button" class="flex-1 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 font-black py-3.5 px-5 rounded-xl shadow-lg text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+                    <span>🎙️</span> <span>PANGGIL SERI INI (PASKIBRA MODE)</span>
+                </button>
+                <button id="btnStopSpeak" type="button" class="bg-red-600 hover:bg-red-700 text-white font-black py-3.5 px-5 rounded-xl shadow text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>⏹️</span> <span>STOP</span>
+                </button>
+                <button id="btnSpeakNextSeri" type="button" class="bg-blue-600 hover:bg-blue-700 text-white font-black py-3.5 px-5 rounded-xl shadow text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>⏭️</span> <span>SERI BERIKUTNYA</span>
+                </button>
+            </div>
+
+            <!-- STATUS INDICATOR SAAT BICARA -->
+            <div id="speakingStatusBox" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-xl p-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="flex items-end gap-1 h-4 shrink-0">
+                        <span class="eq-bar w-1 h-4 bg-amber-400 rounded"></span>
+                        <span class="eq-bar w-1 h-4 bg-amber-400 rounded"></span>
+                        <span class="eq-bar w-1 h-4 bg-amber-400 rounded"></span>
+                        <span class="eq-bar w-1 h-4 bg-amber-400 rounded"></span>
+                    </div>
+                    <p id="currentSpokenText" class="text-xs font-bold text-amber-200 truncate">Memulai panggilan...</p>
+                </div>
+                <span class="text-[10px] font-black uppercase bg-amber-400 text-slate-950 px-2 py-0.5 rounded shrink-0">ON AIR</span>
+            </div>
+        </div>
+
+        <!-- KARTU LINTASAN AKTIF -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 md:p-5 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                    <h2 id="activeHeatTitle" class="text-sm md:text-base font-black text-emerald-400 uppercase tracking-wide">EVENT #1 • SERI 1</h2>
+                    <p id="activeHeatSubtitle" class="text-xs text-slate-400">Ketuk kartu atlet jika ingin memanggil ulang 1 lintasan saja.</p>
+                </div>
+                <label class="inline-flex items-center gap-2 text-xs text-slate-300 font-bold cursor-pointer">
+                    <input type="checkbox" id="chkAnnounceEmptyLane" class="w-4 h-4 rounded text-amber-400">
+                    <span>Sebutkan lintasan kosong</span>
+                </label>
+            </div>
+
+            <div id="lanesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <!-- Daftar lintasan di-render JS -->
+            </div>
+        </div>
+
+        <!-- PANEL TELEPROMPTER MC & TUNING SUARA -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- NASKAH TELEPROMPTER -->
+            <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-black uppercase tracking-wider text-amber-400">📜 Naskah Teleprompter (Untuk MC Manual)</h3>
+                    <button id="btnCopyScript" type="button" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg font-bold cursor-pointer">
+                        Copy Naskah
+                    </button>
+                </div>
+                <div id="teleprompterBox" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-sm md:text-base leading-relaxed font-semibold text-slate-100 whitespace-pre-line select-all">
+                    Memuat naskah panggilan...
+                </div>
+            </div>
+
+            <!-- TUNING SUARA PASKIBRA -->
+            <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-4 md:p-5 space-y-3.5">
+                <h3 class="text-xs font-black uppercase tracking-wider text-blue-400">🎛️ Kalibrasi Suara Paskibra Nasional</h3>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 mb-1">Pilihan Mesin Suara (Browser / Android TTS)</label>
+                    <select id="selectVoice" class="w-full bg-slate-950 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2.5 outline-none"></select>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] font-bold text-slate-400 mb-1">
+                        <span>Tempo Bicara (Tegas & Berwibawa)</span>
+                        <span id="lblRate" class="text-amber-300">0.92x</span>
+                    </div>
+                    <input type="range" id="rangeRate" min="0.70" max="1.15" step="0.02" value="0.92" class="w-full accent-amber-400">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] font-bold text-slate-400 mb-1">
+                        <span>Nada Suara (Pitch)</span>
+                        <span id="lblPitch" class="text-amber-300">0.90</span>
+                    </div>
+                    <input type="range" id="rangePitch" min="0.70" max="1.15" step="0.02" value="0.90" class="w-full accent-amber-400">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] font-bold text-slate-400 mb-1">
+                        <span>Jeda Antar Lintasan</span>
+                        <span id="lblPause" class="text-amber-300">550 ms</span>
+                    </div>
+                    <input type="range" id="rangePause" min="200" max="1200" step="50" value="550" class="w-full accent-amber-400">
+                </div>
+
+                <label class="inline-flex items-center gap-2 text-xs text-slate-300 font-bold cursor-pointer pt-1">
+                    <input type="checkbox" id="chkUseChime" checked class="w-4 h-4 rounded text-amber-400">
+                    <span>Bunyikan Bel Protokol 3 Nada sebelum bicara</span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="/src/event-caller.js"></script>
+</body>
+</html>

@@ -584,6 +584,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             };
         }
 
+        const btnEventCaller = document.getElementById('btnEventCaller');
+        if (btnEventCaller) {
+            btnEventCaller.onclick = () => {
+                window.location.href = `/event-caller.html?id=${currentEventId}`;
+            };
+        }
+
         const btnHeatBuilderPro = document.getElementById('btnHeatBuilderPro');
         if (btnHeatBuilderPro) {
             btnHeatBuilderPro.onclick = () => {
