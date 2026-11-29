@@ -144,18 +144,38 @@ async function fetchData() {
     renderTable();
 }
 
+function getAthleteUniqueKey(r) {
+    const f1 = String(r.f1_id || '').trim().toUpperCase();
+    if (f1 && f1 !== 'ESTAFET-VVIP') {
+        return `F1:${f1}`;
+    }
+    const nama = String(r.nama_peserta || '').trim().toLowerCase();
+    const klub = String(r.klub_asal || '').trim().toLowerCase();
+    const ku = String(r.kelompok_umur || '').trim().toLowerCase();
+    const gender = String(r.gender || '').trim().toLowerCase();
+    return `GUEST:${nama}|${klub}|${ku}|${gender}`;
+}
+
 function updateStats() {
-    const total = allRegistrations.length;
-    const menunggu = allRegistrations.filter(r => r.status_pembayaran === 'Menunggu Konfirmasi').length;
-    const lunas = allRegistrations.filter(r => r.status_pembayaran === 'Lunas').length;
-    
+    const uniqueAll = new Set(allRegistrations.map(getAthleteUniqueKey));
+    const uniqueMenunggu = new Set(
+        allRegistrations
+            .filter(r => r.status_pembayaran === 'Menunggu Konfirmasi')
+            .map(getAthleteUniqueKey)
+    );
+    const uniqueLunas = new Set(
+        allRegistrations
+            .filter(r => r.status_pembayaran === 'Lunas')
+            .map(getAthleteUniqueKey)
+    );
+
     const pendapatan = allRegistrations
         .filter(r => r.status_pembayaran === 'Lunas')
         .reduce((sum, r) => sum + Number(r.total_biaya), 0);
 
-    document.getElementById('statTotal').innerText = total;
-    document.getElementById('statMenunggu').innerText = menunggu;
-    document.getElementById('statLunas').innerText = lunas;
+    document.getElementById('statTotal').innerText = uniqueAll.size;
+    document.getElementById('statMenunggu').innerText = uniqueMenunggu.size;
+    document.getElementById('statLunas').innerText = uniqueLunas.size;
     document.getElementById('statPendapatan').innerText = `Rp ${pendapatan.toLocaleString('id-ID')}`;
 }
 
