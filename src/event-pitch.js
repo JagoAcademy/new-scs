@@ -326,6 +326,7 @@ function bindEvents() {
     document.querySelectorAll('.theme-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             slides[activeSlideIndex].theme = btn.dataset.theme;
+            updateThemeButtonsUI(btn.dataset.theme);
             renderFilmstrip();
             renderStage();
         });
@@ -517,6 +518,7 @@ function renderInspector() {
     document.getElementById('propBadge').value = s.badge || '';
     document.getElementById('propTitle').value = s.title || '';
     document.getElementById('propSubtitle').value = s.subtitle || '';
+    updateThemeButtonsUI(s.theme || 'navy');
 
     const clearBtn = document.getElementById('btnClearSlideImage');
     if (s.imageUrl) clearBtn.classList.remove('hidden');
@@ -589,6 +591,20 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
             pill: 'bg-blue-600/10 border-blue-600/30 text-blue-700',
             card: 'bg-white border-slate-200 shadow-sm text-slate-900',
             sub: 'text-slate-600'
+        },
+        burgundy: {
+            bg: 'bg-gradient-to-br from-[#2A0813] via-[#5B1228] to-[#230610] text-white',
+            accent: 'text-rose-300',
+            pill: 'bg-rose-400/20 border-rose-300/40 text-rose-200',
+            card: 'bg-white/10 border-rose-300/25 text-white',
+            sub: 'text-rose-100/85'
+        },
+        livin: {
+            bg: 'bg-gradient-to-br from-[#FFD400] via-[#FFB700] to-[#F59E0B] text-[#002B5B]',
+            accent: 'text-[#003D79]',
+            pill: 'bg-[#003D79] border-[#002B5B] text-[#FFD400]',
+            card: 'bg-white/90 border-[#003D79]/20 shadow-md text-[#002B5B]',
+            sub: 'text-[#002B5B]/85'
         }
     };
 
@@ -649,6 +665,15 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
             ${footerBar}
         </div>
     `;
+}
+
+function updateThemeButtonsUI(activeTheme) {
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+        const isActive = btn.dataset.theme === activeTheme;
+        btn.classList.toggle('ring-2', isActive);
+        btn.classList.toggle('ring-white', isActive);
+        btn.classList.toggle('scale-[1.03]', isActive);
+    });
 }
 
 function renderStage() {
