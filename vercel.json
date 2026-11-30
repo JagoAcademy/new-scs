@@ -3,6 +3,10 @@
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/event-pitch/:brand",
+      "destination": "/event-pitch-client.html?brand=:brand"
+    },
+    {
       "source": "/tiket",
       "destination": "/tiket.html"
     },

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Sponsorship Proposal | F1 Swimming</title>
+    <link rel="stylesheet" href="/src/style.css">
+    <style>
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @media print {
+            @page { size: landscape; margin: 0; }
+            body { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            #viewerChrome, #loadingScreen { display: none !important; }
+            #printAllSlides { display: block !important; }
+            .print-slide-page { width: 100vw; height: 100vh; page-break-after: always; overflow: hidden; }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col font-sans">
+
+    <div id="loadingScreen" class="fixed inset-0 bg-slate-950 z-[100] flex flex-col items-center justify-center">
+        <span class="text-4xl animate-bounce mb-3">📊</span>
+        <p class="text-xs font-black uppercase tracking-widest text-cyan-400 animate-pulse">Membuka Proposal Slide...</p>
+    </div>
+
+    <div id="errorScreen" class="fixed inset-0 bg-slate-950 z-[90] hidden flex-col items-center justify-center p-6 text-center">
+        <span class="text-5xl mb-3">🔍</span>
+        <h1 class="text-xl font-black text-white mb-2">Proposal Slide Tidak Ditemukan</h1>
+        <p class="text-xs text-slate-400 max-w-md">Pastikan tautan event-pitch yang Anda buka sudah sesuai atau hubungi tim F1 Swimming.</p>
+    </div>
+
+    <!-- INTERACTIVE PRESENTATION VIEWER -->
+    <div id="viewerChrome" class="flex-1 flex flex-col min-h-screen">
+        <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 px-4 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-40">
+            <div class="flex items-center gap-3">
+                <img id="navBrandLogo" src="" class="hidden h-7 w-auto bg-white rounded-lg px-2 py-0.5 object-contain">
+                <div>
+                    <h1 id="deckCompanyTitle" class="text-xs sm:text-sm font-black uppercase tracking-wider text-white">Sponsorship Proposal</h1>
+                    <p class="text-[10px] text-slate-400">Presented by F1 Swimming • PT Teknologi Prestasi Indonesia</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="btnPrintPdf" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs font-bold text-slate-200 transition">
+                    📄 Save PDF
+                </button>
+                <button id="btnFullscreen" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs font-bold text-slate-200 transition">
+                    ⛶ Present
+                </button>
+                <button id="btnDiscussWa" type="button" class="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl text-xs font-black shadow-lg shadow-emerald-500/20 transition">
+                    💬 Diskusi Partnership
+                </button>
+            </div>
+        </header>
+
+        <!-- STAGE AREA -->
+        <main class="flex-1 flex flex-col items-center justify-center p-3 sm:p-6 lg:p-8 relative" id="presentationStageWrap">
+            <div class="w-full max-w-5xl aspect-video rounded-2xl sm:rounded-3xl shadow-[0_25px_80px_rgba(0,0,0,0.85)] border border-slate-800 overflow-hidden relative" id="clientSlideStage"></div>
+
+            <!-- PREV / NEXT CONTROLS -->
+            <div class="w-full max-w-5xl flex items-center justify-between mt-4 gap-3">
+                <button id="btnPrevSlide" type="button" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl text-xs font-black text-slate-200 disabled:opacity-40 transition">
+                    &laquo; Slide Sebelumnya
+                </button>
+                <span id="slideCounterBadge" class="text-xs font-mono font-bold text-cyan-400">Slide 1 / 1</span>
+                <button id="btnNextSlide" type="button" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-black disabled:opacity-40 transition">
+                    Slide Berikutnya &raquo;
+                </button>
+            </div>
+        </main>
+
+        <!-- BOTTOM FILMSTRIP -->
+        <footer class="bg-slate-900 border-t border-slate-800 px-4 py-3">
+            <div id="clientThumbStrip" class="max-w-5xl mx-auto flex gap-2 overflow-x-auto hide-scrollbar"></div>
+        </footer>
+    </div>
+
+    <!-- CONTAINER KHUSUS CETAK PDF SEMUA SLIDE -->
+    <div id="printAllSlides" class="hidden"></div>
+
+    <script type="module" src="/src/event-pitch-client.js"></script>
+</body>
+</html>

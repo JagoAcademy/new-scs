@@ -5,6 +5,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
+        'event-pitch': 'event-pitch.html',
+        'event-pitch-client': 'event-pitch-client.html',
         tiket: 'tiket.html',
         'event-medal': resolve(__dirname, 'event-medal.html'),
         // --- 1. MAIN & PUBLIC PAGES (Akses Tanpa Login) ---
