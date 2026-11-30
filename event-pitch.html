@@ -146,13 +146,16 @@
             <div>
                 <label class="block text-[11px] font-bold text-slate-400 mb-1">Tema Warna Canvas</label>
                 <div class="grid grid-cols-3 gap-1.5" id="themeSelectorGrid">
-                    <button type="button" data-theme="navy" class="theme-btn py-2 rounded-lg text-[10px] font-black bg-slate-950 border border-cyan-500 text-cyan-300 transition">Navy</button>
-                    <button type="button" data-theme="emerald" class="theme-btn py-2 rounded-lg text-[10px] font-black bg-emerald-950 border border-slate-700 text-emerald-300 transition">Emerald</button>
-                    <button type="button" data-theme="gold" class="theme-btn py-2 rounded-lg text-[10px] font-black bg-amber-950 border border-slate-700 text-amber-300 transition">Gold</button>
-                    <button type="button" data-theme="light" class="theme-btn py-2 rounded-lg text-[10px] font-black bg-white border border-slate-300 text-slate-900 transition">Clean</button>
-                    <button type="button" data-theme="burgundy" class="theme-btn py-2 rounded-lg text-[10px] font-black bg-[#5B1228] border border-rose-400/50 text-rose-200 transition">Burgundy</button>
-                    <button type="button" data-theme="livin" class="theme-btn py-2 rounded-lg text-[10px] font-black bg-[#FFB700] border border-[#003D79] text-[#002B5B] transition">Livin' Yellow</button>
+                    <button type="button" data-theme="navy" style="background:linear-gradient(135deg,#0f172a,#172554);color:#67e8f9;border-color:#06b6d4;" class="theme-btn py-2 rounded-lg text-[10px] font-black border transition cursor-pointer">Navy</button>
+                    <button type="button" data-theme="emerald" style="background:linear-gradient(135deg,#022c22,#064e3b);color:#6ee7b7;border-color:#10b981;" class="theme-btn py-2 rounded-lg text-[10px] font-black border transition cursor-pointer">Emerald</button>
+                    <button type="button" data-theme="gold" style="background:linear-gradient(135deg,#1c1917,#78350f);color:#fcd34d;border-color:#f59e0b;" class="theme-btn py-2 rounded-lg text-[10px] font-black border transition cursor-pointer">Gold</button>
+                    <button type="button" data-theme="light" style="background:linear-gradient(135deg,#ffffff,#eff6ff);color:#0f172a;border-color:#cbd5e1;" class="theme-btn py-2 rounded-lg text-[10px] font-black border transition cursor-pointer">Clean</button>
+                    <button type="button" data-theme="burgundy" style="background:linear-gradient(135deg,#2a0813,#6b1530);color:#fecdd3;border-color:#fb7185;" class="theme-btn py-2 rounded-lg text-[10px] font-black border transition cursor-pointer">Burgundy</button>
+                    <button type="button" data-theme="livin" style="background:linear-gradient(135deg,#ffd400,#ffb700);color:#002b5b;border-color:#003d79;" class="theme-btn py-2 rounded-lg text-[10px] font-black border transition cursor-pointer">Livin' Yellow</button>
                 </div>
+                <button type="button" id="btnApplyThemeAll" class="mt-2 w-full py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-[10px] font-bold text-slate-300 transition">
+                    🎨 Terapkan Warna Ini ke Semua Canvas
+                </button>
             </div>
 
             <div>
