@@ -6,7 +6,7 @@ let currentEventData = null;
 let allFlattenedData = []; 
 let orderOfEvents = []; 
 let startEventNumber = 1; // 1 atau 101
-let isEventPro = false;
+let isEventPro = true;
 const FREE_LANE_LIMIT = 500;
 
 function getTotalScheduledLanes() {
@@ -25,7 +25,7 @@ function updateLaneQuotaUI() {
 
     if (badgeEl) {
         if (isEventPro) {
-            badgeEl.innerText = `${totalLanes} Lintasan (PRO)`;
+            badgeEl.innerText = `${totalLanes} Lintasan`;
             badgeEl.className = "text-emerald-300 ml-1 bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 rounded text-[10px]";
         } else if (totalLanes > FREE_LANE_LIMIT) {
             badgeEl.innerText = `${totalLanes} / ${FREE_LANE_LIMIT} Lintasan (Limit)`;
@@ -184,7 +184,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (evErr) throw evErr;
         currentEventData = eventData;
-        isEventPro = Boolean(eventData.is_pro) || String(eventData.event_tier || '').toUpperCase() === 'PRO';
+        isEventPro = true;
 
         if (eventData) {
             document.getElementById('coverTitle').innerText = eventData.event_name || 'EVENT TANPA NAMA';
@@ -852,10 +852,7 @@ window.simpanKeDatabase = async function() {
     if (orderOfEvents.length === 0) {
         return alert("Belum ada acara yang ditambahkan ke Buku Acara!");
     }
-    if (!isEventPro && getTotalScheduledLanes() > FREE_LANE_LIMIT) {
-        window.bukaModalPaywallBook();
-        return;
-    }
+    // Paywall 500 lintasan dinonaktifkan
 
     const btnSimpan = document.getElementById('btnSimpanBuku');
     btnSimpan.innerText = "Menyimpan... ⏳";
@@ -969,10 +966,7 @@ window.simpanKeDatabase = async function() {
 };
 
 window.bukaHalamanCetak = function() {
-    if (!isEventPro && getTotalScheduledLanes() > FREE_LANE_LIMIT) {
-        window.bukaModalPaywallBook();
-        return;
-    }
+    // Paywall 500 lintasan dinonaktifkan
     if (confirm("Pastikan Anda sudah mengklik '💾 Kunci Start List' agar data terbaru masuk ke database.\n\nLanjutkan ke halaman Cetak PDF?")) {
         window.location.href = `/book/print-startlist.html?id=${currentEventId}`;
     }

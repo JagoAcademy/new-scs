@@ -70,18 +70,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
-    let isEventPro = false;
-    const { data: evData } = await supabaseClient.from('events').select('event_name, event_tier, is_pro').eq('id', currentEventId).single();
+    let isEventPro = true;
+    const { data: evData } = await supabaseClient.from('events').select('event_name, event_tier').eq('id', currentEventId).single();
     if (evData) {
         document.getElementById('eventName').innerText = evData.event_name;
-        isEventPro = Boolean(evData.is_pro) || String(evData.event_tier || '').toUpperCase() === 'PRO';
+        isEventPro = true;
         const badgeTier = document.getElementById('badgeCertTier');
         if (badgeTier) {
             if (isEventPro) {
-                badgeTier.innerText = 'PRO ACTIVE';
+                badgeTier.innerText = 'E-SERTIFIKAT AKTIF';
                 badgeTier.className = 'text-[10px] font-black tracking-widest text-emerald-300 uppercase bg-emerald-950/70 px-2.5 py-1 rounded border border-emerald-500/50';
             } else {
-                badgeTier.innerText = 'FREE PREVIEW (UPGRADE TO SAVE)';
+                badgeTier.innerText = 'E-SERTIFIKAT AKTIF';
             }
         }
     }
@@ -601,24 +601,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // SAVE CONFIG + SYNC CUSTOM FIELDS KE SERTIFIKAT LAINNYA
     // ==========================================
     document.getElementById('btnSaveConfig').addEventListener('click', async () => {
-        if (!isEventPro) {
-            const modeLabels = {
-                peserta: 'Sertifikat Peserta',
-                juara: 'Sertifikat Pemenang (Juara)',
-                juara_seri: 'Sertifikat Juara Seri/Heat',
-                mvs: 'Sertifikat MVS'
-            };
-            const label = modeLabels[currentMode] || 'E-Sertifikat';
-            const desc = document.getElementById('paywallCertDesc');
-            if (desc) {
-                desc.innerHTML = `Konfigurasi tata letak <strong>${label}</strong> sudah siap. Untuk menyimpan koordinat template dan mengaktifkan link <strong>Unlimited E-Sertifikat Download</strong>, silakan upgrade ke <strong>Event Pro</strong>.`;
-            }
-            const btnUp = document.getElementById('btnUpgradeFromCert');
-            if (btnUp) btnUp.href = `/event-dashboard.html?id=${currentEventId}&upgrade=1`;
-            const m = document.getElementById('modalPaywallCert');
-            if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
-            return;
-        }
+        // Paywall dinonaktifkan
         let publicUrl = null;
         let isUploadingNewImage = false;
         const file = uploadInput.files[0];
