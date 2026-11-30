@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar SCS | Modernisasi Klub Renang Anda</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/src/style.css">
+    <style>
+        .bg-pattern {
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .floating { animation: float 4s ease-in-out infinite; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-800 bg-pattern flex flex-col md:flex-row">
+
+    <!-- KIRI: VALUE PROPOSITION & MOCKUP F1 ID -->
+    <div class="w-full md:w-1/2 min-h-[50vh] md:min-h-screen bg-gradient-to-br from-blue-950 via-slate-900 to-blue-900 p-8 md:p-12 lg:p-20 flex flex-col justify-center relative overflow-hidden">
+        <!-- Ornamen Latar -->
+        <div class="absolute top-[-10%] right-[-10%] w-64 h-64 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
+        <div class="absolute bottom-[-10%] left-[-10%] w-64 h-64 bg-amber-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
+
+        <div class="relative z-10 max-w-lg mx-auto w-full">
+            <img src="/images/f1logo.png" alt="SCS Logo" class="h-10 mb-8 filter brightness-0 invert opacity-90">
+            <h1 class="text-3xl md:text-5xl font-black text-white leading-tight mb-4 tracking-tight">Modernisasi Rapor<br><span class="text-amber-400">Atlet Anda.</span></h1>
+            <p class="text-blue-200 text-sm md:text-base leading-relaxed mb-10">Tinggalkan pencatatan kertas. Berikan setiap atlet Anda identitas digital kebanggaan (F1 ID) yang mencatat progres, medali, dan best time mereka secara real-time.</p>
+
+            <!-- MOCKUP F1 ID CARD (DUMMY YAHYA) -->
+            <div class="floating bg-white/5 backdrop-blur-xl border border-white/20 rounded-3xl p-5 shadow-2xl transform rotate-1 md:rotate-2">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="text-[10px] font-black tracking-widest text-amber-400 uppercase">F1 ID Preview</span>
+                    <span class="bg-amber-400 text-amber-950 text-[10px] font-black px-2 py-0.5 rounded shadow-sm">✅ VERIFIED</span>
+                </div>
+                
+                <div class="flex items-center gap-4 mb-5">
+                    <img src="https://ui-avatars.com/api/?name=Muhammad+Yahya&background=f8fafc&color=1e3a8a&bold=true" class="w-16 h-16 rounded-xl object-cover border-2 border-white/20 shadow-md">
+                    <div>
+                        <h3 class="text-xl font-black text-white leading-tight mb-1">Muhammad Yahya</h3>
+                        <p class="text-xs text-blue-300 font-mono">F1-2609***</p>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="bg-white/10 rounded-xl p-3 flex justify-between items-center border border-white/5">
+                        <span class="text-xs font-bold text-slate-300">🥇 50m Gaya Bebas</span>
+                        <span class="text-xs font-mono text-emerald-400 font-black">**:**.**</span>
+                    </div>
+                    <div class="bg-white/10 rounded-xl p-3 flex justify-between items-center border border-white/5">
+                        <span class="text-xs font-bold text-slate-300">🥇 100m Gaya Bebas</span>
+                        <span class="text-xs font-mono text-emerald-400 font-black">**:**.**</span>
+                    </div>
+                    <div class="bg-white/10 rounded-xl p-3 flex justify-between items-center border border-white/5">
+                        <span class="text-xs font-bold text-slate-300">🥇 100m Gaya Kupu-Kupu</span>
+                        <span class="text-xs font-mono text-emerald-400 font-black">**:**.**</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KANAN: KEUNTUNGAN PELATIH & TOMBOL DAFTAR -->
+    <div class="w-full md:w-1/2 p-8 md:p-12 lg:p-20 flex flex-col justify-center bg-white/80 backdrop-blur-md">
+        <div class="max-w-md mx-auto w-full">
+            
+            <div class="mb-10 text-center md:text-left">
+                <span class="bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-3 inline-block">100% Gratis Untuk Pelatih</span>
+                <h2 class="text-3xl font-black text-slate-900 mb-3">SCS Command Center</h2>
+                <p class="text-sm text-slate-600 leading-relaxed">Lebih dari sekadar database atlet. Buat simulasi Lomba Internal (Time Trials) klub Anda dengan fitur eksklusif standar panitia nasional.</p>
+            </div>
+
+            <!-- FITUR EKSKLUSIF LIST -->
+            <div class="space-y-6 mb-10">
+                <div class="flex gap-4 items-start">
+                    <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100 shadow-sm text-lg">
+                        📝
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-sm mb-1">Form Pendaftaran Mandiri</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed">Tidak perlu lagi ketik ulang dari WhatsApp. Buat link pendaftaran Anda sendiri dan biarkan wali atlet yang mengisi data lombanya.</p>
+                    </div>
+                </div>
+                
+                <div class="flex gap-4 items-start">
+                    <div class="w-10 h-10 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100 shadow-sm text-lg">
+                        📜
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-sm mb-1">Auto E-Sertifikat</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed">Lupakan mencetak piagam satu per satu. Sistem akan men-generate E-Sertifikat juara dan partisipasi secara otomatis setelah waktu di-input.</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-4 items-start">
+                    <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100 shadow-sm text-lg">
+                        ⏱️
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-sm mb-1">Suntik Personal Best Time</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed">Catat waktu hasil Time Trial langsung ke F1 ID anak. Orang tua bisa melihat grafik progres kecepatan anak setiap bulannya.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CALL TO ACTION -->
+            <div class="bg-slate-50 border border-slate-200 p-6 rounded-2xl shadow-sm text-center">
+                <p class="text-sm font-bold text-slate-700 mb-4">Siap merapikan manajemen klub Anda?</p>
+                <!-- TOMBOL TEMBAK KE AUTH.HTML -->
+                <a href="/auth.html" class="block w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl shadow-lg transition-transform active:scale-95 text-sm uppercase tracking-wider">
+                    Daftar Klub Sekarang 🚀
+                </a>
+                <p class="text-[10px] text-slate-400 mt-4 font-semibold">Sudah punya akun pelatih? <a href="/auth.html" class="text-blue-600 hover:underline">Masuk di sini.</a></p>
+            </div>
+
+        </div>
+    </div>
+
+</body>
+</html>

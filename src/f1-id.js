@@ -223,7 +223,7 @@ function renderProfile(atlet) {
     if (atlet.is_verified) {
         badgeEl.innerHTML = `
             <div class="flex items-center gap-1 bg-gradient-to-r from-amber-200 to-yellow-400 px-2 py-0.5 md:px-3 md:py-1 rounded-full shadow-[0_0_15px_rgba(251,191,36,0.3)] border border-amber-300">
-                <span class="text-xs md:text-sm">👑</span>
+                <span class="text-xs md:text-sm">✅</span>
                 <span class="text-[8px] md:text-[10px] font-black text-amber-900 uppercase tracking-widest">Verified</span>
             </div>
         `;

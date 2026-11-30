@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             data.forEach(atlet => {
                 const isEmas = atlet.is_verified;
-                const statusIcon = isEmas ? '<span class="text-amber-500 text-xs" title="Verified">👑</span>' : '';
+                const statusIcon = isEmas ? '<span class="text-amber-500 text-xs" title="Verified">✅</span>' : '';
                 const namaKlub = atlet.clubs?.club_name || '❌ Unattached Club';
                 const avatarUrl = atlet.foto_url ? atlet.foto_url : `https://ui-avatars.com/api/?name=${encodeURIComponent(atlet.full_name)}&background=f8fafc&color=1e293b&bold=true`;
 

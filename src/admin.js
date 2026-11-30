@@ -594,7 +594,7 @@ function renderUnboundAthletes(athletesArray) {
     displayAthletes.forEach((a, index) => {
         const actualIndex = startIndex + index + 1;
         const statusBadge = a.is_verified
-            ? `<span class="px-2.5 py-1 bg-amber-500/20 text-amber-400 border border-amber-500/40 rounded text-[10px] font-black uppercase tracking-wider">👑 Verified</span>`
+            ? `<span class="px-2.5 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 rounded text-[10px] font-black uppercase tracking-wider">✅ Verified</span>`
             : `<span class="px-2.5 py-1 bg-slate-700/60 text-slate-400 border border-slate-600 rounded text-[10px] font-bold uppercase tracking-wider">⏳ Pending</span>`;
 
         html += `
@@ -785,7 +785,7 @@ window.approveEdit = async (id, f1_id, new_name, new_dob, new_gender, new_foto_u
             updated_f1_id = `F1-${newYearCode}${uniqueSuffix}`;
         }
 
-        const namaSultan = `${new_name} 👑`;
+        const namaSultan = String(new_name || '').replace(/👑/g, '').trim();
 
         const { error: errUpdate } = await supabaseClient
             .from('athletes')
@@ -809,7 +809,7 @@ window.approveEdit = async (id, f1_id, new_name, new_dob, new_gender, new_foto_u
 
         if (errQueue) throw errQueue;
 
-        alert(`BAM! Data berhasil diubah!\nF1 ID otomatis di-update menjadi: ${updated_f1_id} 👑`);
+        alert(`BAM! Data berhasil diubah!\nF1 ID otomatis di-update menjadi: ${updated_f1_id}`);
         loadAdminData(); 
     } catch (err) {
         console.error(err);

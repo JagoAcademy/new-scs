@@ -840,7 +840,7 @@ function renderAthleteTable() {
             : "inline-flex items-center gap-1 bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 hover:border-blue-300 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-widest shadow-sm transition-colors cursor-pointer group";
 
         const f1Icon = isEmas 
-            ? '<span class="text-amber-500 group-hover:scale-110 transition-transform">👑</span>' 
+            ? '<span class="text-amber-500 group-hover:scale-110 transition-transform">✅</span>' 
             : '<span class="text-blue-500 group-hover:scale-110 transition-transform">🌊</span>';
 
         const f1TextClass = isEmas
@@ -931,7 +931,7 @@ window.openEditVerify = function(f1_id) {
     if (!atlet) return;
 
     document.getElementById('evF1Id').value = atlet.f1_id;
-    document.getElementById('evName').value = atlet.full_name;
+    document.getElementById('evName').value = (atlet.full_name || '').replace(/👑/g, '').trim();
     document.getElementById('evDOB').value = atlet.dob;
     document.getElementById('evGender').value = atlet.gender;
     
