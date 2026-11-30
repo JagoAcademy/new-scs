@@ -25,11 +25,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Cek tier PRO event
     const { data: evTierData } = await supabaseClient
         .from('events')
-        .select('event_tier, is_pro')
+        .select('event_tier')
         .eq('id', currentEventId)
         .single();
 
-    const isEventPro = Boolean(evTierData?.is_pro) || String(evTierData?.event_tier || '').toUpperCase() === 'PRO';
+    const isEventPro = String(evTierData?.event_tier || '').trim().toUpperCase() === 'PRO';
     window.tutupPaywallHeat = function() {
         const overlay = document.getElementById('paywallOverlayHeat');
         if (overlay) {
