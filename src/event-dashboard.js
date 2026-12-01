@@ -911,6 +911,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         
         await loadEventStats();
+        await initMonitorKuotaModule();
         await loadClubsForCollab();
         await loadCollaborators();
 
@@ -1555,3 +1556,321 @@ window.cetakRekapTiketPerKlub = async function() {
         alert("Gagal menyiapkan halaman cetak rekap tiket: " + err.message);
     }
 };
+
+
+// ==========================================
+// MONITOR SISA KUOTA LOMBA (REAL-TIME & COPY WA)
+// ==========================================
+let cachedKuotaRows = [];
+
+async function hitungDataKuotaLive() {
+    if (!currentEventData) return [];
+
+    const { data: regs, error } = await supabaseClient
+        .from('event_registrations')
+        .select('nomor_lomba, kelompok_umur, gender, status_pembayaran')
+        .eq('event_id', currentEventId);
+
+    if (error) throw error;
+
+    const mapSpecific = {}; // key: "Nomor|||KU|||Gender" -> { total, lunas, antrian }
+    const mapTotal = {};    // key: "Nomor" -> { total, lunas, antrian }
+
+    (regs || []).forEach(r => {
+        if (r.gender === 'Regu/Tim') return;
+        const ku = (r.kelompok_umur || '').trim();
+        const gender = (r.gender || '').trim();
+        const isLunas = String(r.status_pembayaran || '').toLowerCase() === 'lunas';
+        const listNomor = Array.isArray(r.nomor_lomba) ? r.nomor_lomba : [];
+
+        listNomor.forEach(n => {
+            const namaNomor = typeof n === 'object' ? n.gaya : n;
+            if (!namaNomor) return;
+
+            if (!mapTotal[namaNomor]) mapTotal[namaNomor] = { total: 0, lunas: 0, antrian: 0 };
+            mapTotal[namaNomor].total += 1;
+            if (isLunas) mapTotal[namaNomor].lunas += 1;
+            else mapTotal[namaNomor].antrian += 1;
+
+            if (ku && gender) {
+                const key = `${namaNomor}|||${ku}|||${gender}`;
+                if (!mapSpecific[key]) mapSpecific[key] = { total: 0, lunas: 0, antrian: 0 };
+                mapSpecific[key].total += 1;
+                if (isLunas) mapSpecific[key].lunas += 1;
+                else mapSpecific[key].antrian += 1;
+            }
+        });
+    });
+
+    const gayaList = Array.isArray(currentEventData.config_gaya) ? currentEventData.config_gaya : [];
+    const kuList = [...(Array.isArray(currentEventData.config_ku) ? currentEventData.config_ku : [])]
+        .sort((a, b) => Number(b.tahunAkhir || 0) - Number(a.tahunAkhir || 0));
+
+    const rows = [];
+
+    gayaList.forEach(gaya => {
+        (gaya.jarak || []).forEach(jrk => {
+            if (!jrk.aktif) return;
+            const namaNomor = `${gaya.nama} ${jrk.nama}`;
+            const kuota = Number(jrk.kuota || 0);
+            const tipeKuota = jrk.tipe_kuota || 'per_ku_gender';
+            const blacklist = Array.isArray(jrk.blacklist_ku) ? jrk.blacklist_ku : [];
+
+            if (kuota <= 0) {
+                const stat = mapTotal[namaNomor] || { total: 0, lunas: 0, antrian: 0 };
+                rows.push({
+                    namaNomor,
+                    labelScope: 'Semua KU & Gender (Tanpa Batas)',
+                    tipeKuota: 'unlimited',
+                    kuota: 0,
+                    terpakai: stat.total,
+                    lunas: stat.lunas,
+                    antrian: stat.antrian,
+                    sisa: Infinity
+                });
+                return;
+            }
+
+            if (tipeKuota === 'total_nomor') {
+                const stat = mapTotal[namaNomor] || { total: 0, lunas: 0, antrian: 0 };
+                rows.push({
+                    namaNomor,
+                    labelScope: 'Total Gabungan Semua KU & Gender',
+                    tipeKuota,
+                    kuota,
+                    terpakai: stat.total,
+                    lunas: stat.lunas,
+                    antrian: stat.antrian,
+                    sisa: Math.max(0, kuota - stat.total)
+                });
+            } else {
+                const activeKUs = kuList.filter(k => !blacklist.includes(k.nama));
+                if (activeKUs.length === 0) {
+                    ['Putra', 'Putri'].forEach(g => {
+                        const stat = mapSpecific[`${namaNomor}||||||${g}`] || { total: 0, lunas: 0, antrian: 0 };
+                        rows.push({
+                            namaNomor,
+                            labelScope: g,
+                            tipeKuota,
+                            kuota,
+                            terpakai: stat.total,
+                            lunas: stat.lunas,
+                            antrian: stat.antrian,
+                            sisa: Math.max(0, kuota - stat.total)
+                        });
+                    });
+                } else {
+                    activeKUs.forEach(k => {
+                        ['Putra', 'Putri'].forEach(g => {
+                            const key = `${namaNomor}|||${k.nama}|||${g}`;
+                            const stat = mapSpecific[key] || { total: 0, lunas: 0, antrian: 0 };
+                            rows.push({
+                                namaNomor,
+                                labelScope: `${k.nama} • ${g}`,
+                                tipeKuota,
+                                kuota,
+                                terpakai: stat.total,
+                                lunas: stat.lunas,
+                                antrian: stat.antrian,
+                                sisa: Math.max(0, kuota - stat.total)
+                            });
+                        });
+                    });
+                }
+            }
+        });
+    });
+
+    cachedKuotaRows = rows;
+    updateSummaryCardKuota(rows);
+    return rows;
+}
+
+function updateSummaryCardKuota(rows) {
+    const mainEl = document.getElementById('statKuotaText');
+    const subEl = document.getElementById('statKuotaSub');
+    if (!mainEl || !subEl) return;
+
+    const limitedRows = rows.filter(r => r.kuota > 0);
+    if (limitedRows.length === 0) {
+        mainEl.innerText = 'TANPA BATAS';
+        mainEl.className = 'text-base md:text-lg font-black text-emerald-600 dark:text-emerald-400 uppercase mt-1';
+        subEl.innerText = 'Semua nomor kuota bebas';
+        return;
+    }
+
+    const fullCount = limitedRows.filter(r => r.sisa === 0).length;
+    const lowCount = limitedRows.filter(r => r.sisa > 0 && r.sisa <= Math.max(3, Math.ceil(r.kuota * 0.2))).length;
+    const totalSisa = limitedRows.reduce((acc, r) => acc + r.sisa, 0);
+
+    if (fullCount > 0) {
+        mainEl.innerText = `${fullCount} SLOT PENUH`;
+        mainEl.className = 'text-base md:text-lg font-black text-red-600 dark:text-red-400 uppercase mt-1';
+        subEl.innerText = `Sisa ${totalSisa} slot di ${limitedRows.length} kategori`;
+    } else if (lowCount > 0) {
+        mainEl.innerText = `${lowCount} MENIPIS`;
+        mainEl.className = 'text-base md:text-lg font-black text-amber-600 dark:text-amber-400 uppercase mt-1';
+        subEl.innerText = `Total sisa ${totalSisa} slot tersedia`;
+    } else {
+        mainEl.innerText = `${totalSisa} SLOT SISA`;
+        mainEl.className = 'text-base md:text-lg font-black text-cyan-700 dark:text-cyan-400 uppercase mt-1';
+        subEl.innerText = `Dari ${limitedRows.length} kategori berkuota`;
+    }
+}
+
+function getFilteredKuotaRows() {
+    const kw = (document.getElementById('inputSearchKuota')?.value || '').trim().toLowerCase();
+    const mode = document.getElementById('filterStatusKuota')?.value || 'limited';
+
+    return cachedKuotaRows.filter(r => {
+        const isLimited = r.kuota > 0;
+        const isFull = isLimited && r.sisa === 0;
+        const isLow = isLimited && r.sisa > 0 && r.sisa <= Math.max(3, Math.ceil(r.kuota * 0.2));
+
+        if (mode === 'limited' && !isLimited) return false;
+        if (mode === 'low_full' && !(isFull || isLow)) return false;
+        if (mode === 'available' && isFull) return false;
+
+        if (kw) {
+            const hay = `${r.namaNomor} ${r.labelScope}`.toLowerCase();
+            if (!hay.includes(kw)) return false;
+        }
+        return true;
+    });
+}
+
+function renderModalMonitorKuota() {
+    const container = document.getElementById('listMonitorKuotaContainer');
+    const bar = document.getElementById('ringkasanKuotaBar');
+    if (!container) return;
+
+    const limitedRows = cachedKuotaRows.filter(r => r.kuota > 0);
+    const fullCount = limitedRows.filter(r => r.sisa === 0).length;
+    const lowCount = limitedRows.filter(r => r.sisa > 0 && r.sisa <= Math.max(3, Math.ceil(r.kuota * 0.2))).length;
+
+    if (bar) {
+        bar.innerHTML = `
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300">Kategori Berkuota: ${limitedRows.length}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800">Menipis: ${lowCount}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700">Penuh: ${fullCount}</span>
+        `;
+    }
+
+    const filtered = getFilteredKuotaRows();
+    if (filtered.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-400 text-center py-8 border border-dashed border-slate-200 rounded-2xl">Tidak ada kategori nomor lomba yang cocok dengan filter.</p>';
+        return;
+    }
+
+    container.innerHTML = filtered.map(r => {
+        if (r.kuota <= 0) {
+            return `
+                <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                        <p class="font-black text-slate-800 dark:text-white text-xs md:text-sm">${r.namaNomor}</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">${r.labelScope}</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="inline-block px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-[11px] font-black">${r.terpakai} Peserta (Bebas)</span>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Lunas: ${r.lunas} • Antrian: ${r.antrian}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        const isFull = r.sisa === 0;
+        const isLow = !isFull && r.sisa <= Math.max(3, Math.ceil(r.kuota * 0.2));
+        const badgeCls = isFull
+            ? 'bg-red-100 text-red-700 border border-red-200'
+            : (isLow ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200');
+        const statusText = isFull ? '⛔ PENUH' : `Sisa ${r.sisa} Slot`;
+
+        return `
+            <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="font-black text-slate-800 dark:text-white text-xs md:text-sm truncate">${r.namaNomor}</p>
+                    <p class="text-[11px] font-bold text-slate-600 dark:text-slate-400 mt-0.5">${r.labelScope}</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Terisi ${r.terpakai}/${r.kuota} (Lunas: ${r.lunas} • Keranjang/Proses: ${r.antrian})</p>
+                </div>
+                <div class="text-right shrink-0">
+                    <span class="inline-block px-3 py-1.5 rounded-xl text-xs font-black ${badgeCls}">${statusText}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+async function initMonitorKuotaModule() {
+    const btnCard = document.getElementById('btnCardMonitorKuota');
+    const modal = document.getElementById('modalMonitorKuota');
+    const btnClose = document.getElementById('btnCloseMonitorKuota');
+    const searchInp = document.getElementById('inputSearchKuota');
+    const filterSel = document.getElementById('filterStatusKuota');
+    const btnRefresh = document.getElementById('btnRefreshKuota');
+    const btnCopyWA = document.getElementById('btnCopyKuotaWA');
+
+    try {
+        await hitungDataKuotaLive();
+    } catch (e) {
+        console.warn('[SCS] Gagal memuat kuota awal:', e?.message || e);
+    }
+
+    if (btnCard && modal) {
+        btnCard.addEventListener('click', async () => {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            const container = document.getElementById('listMonitorKuotaContainer');
+            if (container) container.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">Menyegarkan data kuota terbaru...</p>';
+            await hitungDataKuotaLive();
+            renderModalMonitorKuota();
+        });
+    }
+
+    if (btnClose && modal) {
+        btnClose.addEventListener('click', () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+    }
+
+    if (searchInp) searchInp.addEventListener('input', renderModalMonitorKuota);
+    if (filterSel) filterSel.addEventListener('change', renderModalMonitorKuota);
+
+    if (btnRefresh) {
+        btnRefresh.addEventListener('click', async () => {
+            btnRefresh.disabled = true;
+            await hitungDataKuotaLive();
+            renderModalMonitorKuota();
+            btnRefresh.disabled = false;
+        });
+    }
+
+    if (btnCopyWA) {
+        btnCopyWA.addEventListener('click', async () => {
+            const rows = getFilteredKuotaRows().filter(r => r.kuota > 0);
+            if (rows.length === 0) return alert('Tidak ada data nomor berkuota pada filter saat ini untuk disalin.');
+
+            const lines = [
+                `*INFO SISA KUOTA - ${eventTitle.toUpperCase()}*`,
+                `_Update: ${new Date().toLocaleString('id-ID')}_`,
+                ''
+            ];
+
+            rows.forEach(r => {
+                const st = r.sisa === 0 ? '⛔ PENUH' : `✅ Sisa ${r.sisa}/${r.kuota}`;
+                lines.push(`• *${r.namaNomor}* (${r.labelScope}): ${st}`);
+            });
+
+            lines.push('', `Daftar online: https://${currentEventData.subdomain}.f1swimming.com?id=${currentEventId}`);
+
+            try {
+                await navigator.clipboard.writeText(lines.join('\n'));
+                const orig = btnCopyWA.innerText;
+                btnCopyWA.innerText = '✅ Tersalin!';
+                setTimeout(() => { btnCopyWA.innerText = orig; }, 2000);
+            } catch (err) {
+                alert('Gagal menyalin teks ke clipboard.');
+            }
+        });
+    }
+}

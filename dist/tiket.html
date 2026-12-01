@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pemesanan Tiket HTM | SCS</title>
     
-  <script type="module" crossorigin src="/assets/tiket-69da0fff.js"></script>
+  <script type="module" crossorigin src="/assets/tiket-cd19df1c.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
   <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
-  <link rel="stylesheet" href="/assets/style-4584f531.css">
+  <link rel="stylesheet" href="/assets/style-761173b4.css">
 </head>
 <body class="bg-slate-50 font-sans text-slate-800 pb-20">
 
@@ -43,7 +43,7 @@
         <!-- Tabs: Form Pemesanan vs Cek Status Verifikasi -->
         <div class="flex bg-slate-200/80 p-1 rounded-xl">
             <button id="tabBeliTiket" type="button" class="flex-1 py-2.5 text-xs font-black rounded-lg bg-white text-slate-900 shadow-sm transition">
-                🛒 Form Pemesanan
+                📝 Form Pemesanan
             </button>
             <button id="tabCekTiket" type="button" class="flex-1 py-2.5 text-xs font-black rounded-lg text-slate-600 hover:text-slate-900 transition">
                 🔍 Cek Status Verifikasi
@@ -53,14 +53,14 @@
         <!-- PANEL 1: FORM PEMESANAN TIKET -->
         <div id="panelBeliTiket" class="space-y-5">
             <div id="closedBanner" class="hidden bg-red-50 border border-red-200 rounded-2xl p-6 text-center">
-                <p class="text-2xl mb-2">🔒</p>
+                <p class="text-2xl mb-2">🚫</p>
                 <h2 class="font-black text-red-800 text-base">Pemesanan Tiket HTM Online Ditutup</h2>
                 <p class="text-xs text-red-600 mt-1">Silakan hubungi panitia di lokasi perlombaan untuk informasi tiket gelang.</p>
             </div>
 
             <form id="formBeliTiket" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 md:p-6 space-y-5">
                 
-                <!-- 1. Pilih Klub / Sekolah (Tanpa jumlah peserta) -->
+                <!-- 1. Pilih Klub / Sekolah -->
                 <div>
                     <label class="block text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5">
                         1. Pilih Klub / Sekolah Asal Atlet <span class="text-red-500">*</span>
@@ -70,7 +70,7 @@
                     </select>
                 </div>
 
-                <!-- 2. Pilih Nama Peserta (Opsional / Terfilter per Klub) -->
+                <!-- 2. Pilih Nama Peserta -->
                 <div id="wrapperPilihAtlet">
                     <label class="block text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5">
                         2. Nama Atlet Terkait <span class="text-slate-400 font-normal">(Opsional jika pesan kolektif 1 klub)</span>
@@ -119,7 +119,7 @@
                     </div>
                 </div>
 
-                <!-- Ringkasan Total & Info Rekening -->
+                <!-- Ringkasan Total, Rekening & QRIS -->
                 <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3">
                     <div class="flex justify-between items-center border-b border-amber-200 pb-2.5">
                         <div>
@@ -128,9 +128,20 @@
                         </div>
                         <span id="displayTotalBayar" class="text-xl font-black text-amber-900">Rp 0</span>
                     </div>
-                    <div id="infoRekeningBox" class="text-xs text-slate-700 space-y-1">
-                        <p class="font-bold text-slate-800">Tujuan Transfer:</p>
-                        <p id="textRekeningTujuan" class="font-mono font-bold text-blue-800">Memuat info pembayaran...</p>
+                    <div id="infoRekeningBox" class="text-xs text-slate-700 space-y-2">
+                        <div>
+                            <p class="font-bold text-slate-800">Tujuan Transfer / QRIS:</p>
+                            <p id="textRekeningTujuan" class="font-mono font-bold text-blue-800 mt-0.5">Memuat info pembayaran...</p>
+                        </div>
+                        <div id="qrisHtmWrapper" class="hidden pt-2 border-t border-amber-200/80 flex flex-col items-center text-center">
+                            <span class="text-[10px] font-black uppercase tracking-wider text-amber-800 mb-1.5">⚡ Scan QRIS Resmi Event</span>
+                            <div class="bg-white p-2.5 rounded-xl border border-amber-200 shadow-xs">
+                                <img id="imgQrisHtm" src="" alt="QRIS Tiket HTM" class="w-44 h-44 object-contain mx-auto">
+                            </div>
+                            <a id="btnDownloadQrisHtm" href="#" download="QRIS_Tiket_Event.jpg" target="_blank" class="mt-2 inline-flex items-center gap-1 text-[11px] font-black text-blue-700 hover:underline">
+                                📥 Simpan / Buka Gambar QRIS
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -148,7 +159,7 @@
                 </button>
             </form>
 
-            <!-- KONFIRMASI PEMESANAN TERKIRIM (BELUM TERBIT TIKET - MENUNGGU CEK MANUAL) -->
+            <!-- KONFIRMASI PEMESANAN TERKIRIM -->
             <div id="ticketReceiptCard" class="hidden bg-white rounded-3xl shadow-lg border-2 border-amber-400 p-6 space-y-4">
                 <div class="text-center border-b border-dashed border-slate-300 pb-4">
                     <span class="inline-block bg-amber-100 text-amber-800 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest mb-2">⏳ Menunggu Pengecekan Manual Panitia</span>

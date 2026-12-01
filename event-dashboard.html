@@ -99,7 +99,7 @@
         </div>
 
         <!-- 2. STATS GRID -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-8">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4 mb-8">
             <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 md:p-5 flex flex-col justify-center">
                 <div class="flex items-center gap-3 mb-2">
                     <div class="w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">🏊‍♂️</div>
@@ -133,6 +133,20 @@
                     <p id="statLayananText" class="text-xl md:text-2xl font-black text-slate-400 uppercase mt-1">MEMUAT...</p>
                 </div>
             </div>
+
+            <button type="button" id="btnCardMonitorKuota" class="col-span-2 sm:col-span-1 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-cyan-200 dark:border-cyan-800/70 hover:border-cyan-400 hover:-translate-y-0.5 p-4 md:p-5 flex flex-col justify-center text-left transition-all cursor-pointer group">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-full bg-cyan-50 dark:bg-cyan-900/30 flex items-center justify-center text-cyan-600 dark:text-cyan-400 shrink-0">📊</div>
+                        <p class="text-[10px] md:text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Sisa Kuota</p>
+                    </div>
+                    <span class="text-xs font-black text-cyan-600 dark:text-cyan-400 group-hover:translate-x-0.5 transition-transform">&raquo;</span>
+                </div>
+                <div>
+                    <p id="statKuotaText" class="text-lg md:text-xl font-black text-cyan-700 dark:text-cyan-400 uppercase mt-1">CEK SLOT</p>
+                    <p id="statKuotaSub" class="text-[10px] font-bold text-slate-400 mt-0.5 truncate">Tap lihat rincian</p>
+                </div>
+            </button>
         </div>
 
         <!-- 3. SECTION: QUICK ACTIONS (UX SHARE & QR CODE DENGAN LOGO) -->
@@ -743,5 +757,43 @@
         </div>
     </div>
 
+
+    <!-- MODAL MONITOR SISA KUOTA LOMBA -->
+    <div id="modalMonitorKuota" class="fixed inset-0 z-[112] bg-slate-900/75 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-3xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center gap-3 shrink-0">
+                <div>
+                    <h3 class="font-black text-slate-900 dark:text-white text-lg">📊 Monitor Sisa Kuota Nomor Lomba</h3>
+                    <p class="text-xs text-slate-500">Slot terhitung dari peserta Lunas + antrian keranjang/menunggu konfirmasi.</p>
+                </div>
+                <button type="button" id="btnCloseMonitorKuota" class="text-slate-400 hover:text-red-500 text-2xl font-bold leading-none cursor-pointer">&times;</button>
+            </div>
+
+            <div class="p-4 bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700 space-y-3 shrink-0">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <div class="sm:col-span-6">
+                        <input type="text" id="inputSearchKuota" placeholder="🔍 Cari gaya, jarak, atau KU (misal: 50m Bebas / KU 3)..." class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold outline-none focus:ring-2 focus:ring-cyan-500">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <select id="filterStatusKuota" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold outline-none">
+                            <option value="limited">Nomor Berkuota</option>
+                            <option value="low_full">Menipis & Penuh</option>
+                            <option value="available">Masih Tersedia</option>
+                            <option value="all">Semua Nomor</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3 flex gap-1.5">
+                        <button type="button" id="btnRefreshKuota" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black transition cursor-pointer" title="Segarkan Data">🔄</button>
+                        <button type="button" id="btnCopyKuotaWA" class="flex-1 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition cursor-pointer truncate">📋 Copy WA</button>
+                    </div>
+                </div>
+                <div id="ringkasanKuotaBar" class="flex flex-wrap gap-2 text-[11px] font-bold"></div>
+            </div>
+
+            <div id="listMonitorKuotaContainer" class="p-4 md:p-5 overflow-y-auto space-y-2.5 flex-1">
+                <p class="text-xs text-slate-400 text-center py-8">Memuat data kuota...</p>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
