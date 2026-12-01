@@ -234,6 +234,17 @@ async function loadEventAndParticipants() {
             || 'Transfer sesuai instruksi panitia perlombaan';
         document.getElementById('textRekeningTujuan').innerText = rekText;
 
+        const qrisWrap = document.getElementById('qrisHtmWrapper');
+        const qrisImg = document.getElementById('imgQrisHtm');
+        const qrisDl = document.getElementById('btnDownloadQrisHtm');
+        if (config.qris_tiket_htm && qrisWrap && qrisImg) {
+            qrisImg.src = config.qris_tiket_htm;
+            if (qrisDl) qrisDl.href = config.qris_tiket_htm;
+            qrisWrap.classList.remove('hidden');
+        } else if (qrisWrap) {
+            qrisWrap.classList.add('hidden');
+        }
+
         if (!isTiketAktif) {
             document.getElementById('closedBanner').classList.remove('hidden');
             document.getElementById('formBeliTiket').classList.add('hidden');

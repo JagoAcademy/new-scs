@@ -470,6 +470,49 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
         }
 
+        // LINK EVENT STORE (TIKET, MERCH & BOOTH)
+        const publicStoreLink = `https://${eventData.subdomain}.f1swimming.com/event-store.html?id=${currentEventId}`;
+        const storeLinkInput = document.getElementById('publicStoreLinkInput');
+        if (storeLinkInput) storeLinkInput.value = publicStoreLink;
+
+        const btnCopyStore = document.getElementById('btnCopyStoreLink');
+        if (btnCopyStore && storeLinkInput) {
+            btnCopyStore.addEventListener('click', () => {
+                storeLinkInput.select();
+                document.execCommand('copy');
+                const orig = btnCopyStore.innerText;
+                btnCopyStore.innerText = "Tersalin!";
+                btnCopyStore.classList.replace('bg-cyan-600', 'bg-green-500');
+                setTimeout(() => {
+                    btnCopyStore.innerText = orig;
+                    btnCopyStore.classList.replace('bg-green-500', 'bg-cyan-600');
+                }, 2000);
+            });
+        }
+
+        const btnOpenStore = document.getElementById('btnOpenStoreLink');
+        if (btnOpenStore) {
+            btnOpenStore.addEventListener('click', () => window.open(`/event-store.html?id=${currentEventId}`, '_blank'));
+        }
+
+        const btnKelolaStore = document.getElementById('btnKelolaEventStore');
+        if (btnKelolaStore) {
+            btnKelolaStore.addEventListener('click', () => window.open(`/event-store.html?id=${currentEventId}&admin=1`, '_blank'));
+        }
+
+        const btnShareStore = document.getElementById('btnShareNative_Store');
+        if (btnShareStore) {
+            const textStore = `Pesan tiket gelang, merchandise resmi & sewa booth ${eventTitle} di sini:`;
+            btnShareStore.onclick = () => window.bagikanNative('Event Store SCS', textStore, publicStoreLink);
+        }
+
+        const btnQrStore = document.getElementById('btnPreviewQR_Store');
+        if (btnQrStore) {
+            btnQrStore.addEventListener('click', () => {
+                generateFramedQR(publicStoreLink, `QR_EventStore_${eventTitle.replace(/\s+/g, '_')}.png`, eventTitle, "Scan Buka Event Store");
+            });
+        }
+
         const btnKelolaTiketHtm = document.getElementById('btnKelolaTiketHtm');
         if (btnKelolaTiketHtm) {
             btnKelolaTiketHtm.addEventListener('click', () => openModalKelolaTiket());
@@ -489,6 +532,48 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (btnAddTicketType) {
             btnAddTicketType.addEventListener('click', () => {
                 appendTicketTypeRow({ nama: 'Tiket Gelang', harga: 0 });
+            });
+        }
+
+        async function compressQrisImage(file, maxWidth = 900, quality = 0.82) {
+            return new Promise((resolve) => {
+                if (!file || !file.type.startsWith('image/')) return resolve(file);
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxWidth) {
+                            h = Math.round((h * maxWidth) / w);
+                            w = maxWidth;
+                        }
+                        canvas.width = w;
+                        canvas.height = h;
+                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        canvas.toBlob((blob) => {
+                            if (!blob) return resolve(file);
+                            resolve(new File([blob], 'qris.jpg', { type: 'image/jpeg' }));
+                        }, 'image/jpeg', quality);
+                    };
+                    img.onerror = () => resolve(file);
+                    img.src = ev.target.result;
+                };
+                reader.onerror = () => resolve(file);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        const btnHapusQrisTiket = document.getElementById('btnHapusQrisTiket');
+        if (btnHapusQrisTiket) {
+            btnHapusQrisTiket.addEventListener('click', () => {
+                if (currentEventData?.config) {
+                    delete currentEventData.config.qris_tiket_htm;
+                }
+                const inpFile = document.getElementById('inputQrisTiketFile');
+                if (inpFile) inpFile.value = '';
+                document.getElementById('previewQrisTiketWrap')?.classList.add('hidden');
             });
         }
 
@@ -513,16 +598,33 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 const aktif = document.getElementById('selectSettingAktifHtm').value === 'true';
                 const rek = document.getElementById('inputSettingRekHtm').value.trim();
+                const qrisFile = document.getElementById('inputQrisTiketFile')?.files?.[0];
 
                 btnSimpanSettingHtm.innerText = "Menyimpan...";
                 btnSimpanSettingHtm.disabled = true;
                 try {
+                    let qrisUrl = currentEventData?.config?.qris_tiket_htm || '';
+                    if (qrisFile) {
+                        btnSimpanSettingHtm.innerText = "Mengunggah QRIS...";
+                        const compressedQris = await compressQrisImage(qrisFile, 900, 0.82);
+                        const qrisPath = `qris_htm_${currentEventId}_${Date.now()}.jpg`;
+                        const { error: upQrisErr } = await supabaseClient.storage
+                            .from('bukti-transaksi')
+                            .upload(qrisPath, compressedQris, { upsert: true });
+                        if (upQrisErr) throw upQrisErr;
+                        const { data: pubQris } = supabaseClient.storage
+                            .from('bukti-transaksi')
+                            .getPublicUrl(qrisPath);
+                        qrisUrl = pubQris.publicUrl;
+                    }
+
                     const updatedConfig = {
                         ...(currentEventData?.config || {}),
                         ticket_types: parsedTypes,
                         harga_tiket_htm: parsedTypes[0].harga,
                         aktif_tiket_htm: aktif,
-                        rekening_tiket_htm: rek
+                        rekening_tiket_htm: rek,
+                        qris_tiket_htm: qrisUrl
                     };
                     const { error: upErr } = await supabaseClient
                         .from('events')
@@ -531,7 +633,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                     if (upErr) throw upErr;
 
                     currentEventData.config = updatedConfig;
-                    alert("✅ Pengaturan Tipe & Harga Tiket berhasil disimpan!");
+                    if (qrisUrl) {
+                        const prevImg = document.getElementById('previewQrisTiketImg');
+                        if (prevImg) prevImg.src = qrisUrl;
+                        document.getElementById('previewQrisTiketWrap')?.classList.remove('hidden');
+                    }
+                    alert("✅ Pengaturan Tipe, Harga & QRIS Tiket berhasil disimpan!");
                 } catch (err) {
                     alert("Gagal menyimpan pengaturan tiket: " + err.message);
                 } finally {
@@ -1008,6 +1115,8 @@ function appendTicketTypeRow(item = { nama: 'Tiket Gelang', harga: 0 }) {
     list.appendChild(div);
 }
 
+let cachedRawTicketRows = [];
+
 async function openModalKelolaTiket() {
     const modal = document.getElementById('modalKelolaTiket');
     if (!modal) return;
@@ -1025,6 +1134,26 @@ async function openModalKelolaTiket() {
 
     document.getElementById('selectSettingAktifHtm').value = cfg.aktif_tiket_htm === false ? 'false' : 'true';
     document.getElementById('inputSettingRekHtm').value = cfg.rekening_tiket_htm || '';
+
+    const prevWrap = document.getElementById('previewQrisTiketWrap');
+    const prevImg = document.getElementById('previewQrisTiketImg');
+    if (cfg.qris_tiket_htm && prevWrap && prevImg) {
+        prevImg.src = cfg.qris_tiket_htm;
+        prevWrap.classList.remove('hidden');
+    } else if (prevWrap) {
+        prevWrap.classList.add('hidden');
+    }
+
+    const searchInp = document.getElementById('inputSearchTiketHtm');
+    const statusSel = document.getElementById('filterStatusTiketHtm');
+    if (searchInp && !searchInp.dataset.bound) {
+        searchInp.dataset.bound = '1';
+        searchInp.addEventListener('input', () => renderFilteredTicketOrders());
+    }
+    if (statusSel && !statusSel.dataset.bound) {
+        statusSel.dataset.bound = '1';
+        statusSel.addEventListener('change', () => renderFilteredTicketOrders());
+    }
 
     await loadTransaksiTiketHtm();
 }
@@ -1106,6 +1235,64 @@ async function buildClubTicketRecapData() {
     return { tixRows, recapList };
 }
 
+function renderFilteredTicketOrders() {
+    const container = document.getElementById('listTransaksiTiketContainer');
+    if (!container) return;
+
+    const keyword = (document.getElementById('inputSearchTiketHtm')?.value || '').trim().toLowerCase();
+    const filterStatus = document.getElementById('filterStatusTiketHtm')?.value || 'ALL';
+
+    const filtered = [...cachedRawTicketRows].reverse().filter(r => {
+        const st = String(r.status_pembayaran || 'Pending');
+        if (filterStatus !== 'ALL' && st.toLowerCase() !== filterStatus.toLowerCase()) {
+            return false;
+        }
+        if (keyword) {
+            const hay = [r.kode_tiket, r.nama_pembeli, r.klub_asal, r.nama_atlet, r.tipe_tiket, r.no_wa]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+            if (!hay.includes(keyword)) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-400 text-center py-6 border border-dashed border-slate-200 rounded-xl">Tidak ada pemesanan tiket yang cocok dengan filter.</p>';
+        return;
+    }
+
+    container.innerHTML = filtered.map(r => {
+        const st = String(r.status_pembayaran || 'Pending');
+        const isLunas = st.toLowerCase() === 'lunas';
+        const isDitolak = st.toLowerCase() === 'ditolak';
+        const statusText = isLunas ? 'TERVERIFIKASI' : (isDitolak ? 'DITOLAK' : 'MENUNGGU VERIFIKASI');
+        const badgeCls = isLunas
+            ? 'bg-emerald-100 text-emerald-800'
+            : (isDitolak ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800');
+
+        return `
+            <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1 text-xs">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-mono font-black text-slate-900 dark:text-white">${r.kode_tiket}</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${badgeCls}">${statusText}</span>
+                        <span class="font-black text-amber-700 dark:text-amber-400">${r.tipe_tiket || 'Tiket Gelang'} • ${r.jumlah_tiket} Tiket (Rp ${Number(r.total_harga || 0).toLocaleString('id-ID')})</span>
+                    </div>
+                    <p class="font-bold text-slate-700 dark:text-slate-300 uppercase">${r.klub_asal} ${r.nama_atlet ? `(${r.nama_atlet})` : ''}</p>
+                    <p class="text-[11px] text-slate-500">Pemesan: ${r.nama_pembeli} (${r.no_wa || '-'})</p>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                    ${r.bukti_url ? `<a href="${r.bukti_url}" target="_blank" class="px-2.5 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-bold hover:bg-blue-100">Cek Bukti</a>` : ''}
+                    ${isLunas ? `<button type="button" onclick="window.cetakTiketSatuan(${r.id})" class="px-2.5 py-1.5 bg-slate-900 text-white rounded-lg text-[11px] font-bold hover:bg-slate-700">🖨️ Struk</button>` : ''}
+                    ${!isLunas ? `<button type="button" onclick="window.verifTiketHtm(${r.id}, 'Lunas')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold">ACC Lunas</button>` : ''}
+                    ${!isDitolak ? `<button type="button" onclick="window.verifTiketHtm(${r.id}, 'Ditolak')" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-[11px] font-bold">Tolak</button>` : ''}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
 async function loadTransaksiTiketHtm() {
     const container = document.getElementById('listTransaksiTiketContainer');
     const rekapBox = document.getElementById('rekapKlubTiketContainer');
@@ -1117,6 +1304,7 @@ async function loadTransaksiTiketHtm() {
 
     try {
         const { tixRows: rows, recapList } = await buildClubTicketRecapData();
+        cachedRawTicketRows = rows;
 
         const totalLunas = rows
             .filter(r => String(r.status_pembayaran || '').toLowerCase() === 'lunas')
@@ -1152,42 +1340,39 @@ async function loadTransaksiTiketHtm() {
             }
         }
 
-        if (rows.length === 0) {
-            container.innerHTML = '<p class="text-xs text-slate-400 text-center py-6 border border-dashed border-slate-200 rounded-xl">Belum ada pemesanan tiket masuk.</p>';
-            return;
-        }
-
-        const sortedRows = [...rows].reverse();
-        container.innerHTML = sortedRows.map(r => {
-            const st = String(r.status_pembayaran || 'Pending');
-            const isLunas = st.toLowerCase() === 'lunas';
-            const isDitolak = st.toLowerCase() === 'ditolak';
-            const statusText = isLunas ? 'TERVERIFIKASI' : (isDitolak ? 'DITOLAK' : 'MENUNGGU VERIFIKASI');
-            const badgeCls = isLunas
-                ? 'bg-emerald-100 text-emerald-800'
-                : (isDitolak ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800');
-
-            return `
-                <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="space-y-1 text-xs">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="font-mono font-black text-slate-900 dark:text-white">${r.kode_tiket}</span>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${badgeCls}">${statusText}</span>
-                            <span class="font-black text-amber-700 dark:text-amber-400">${r.tipe_tiket || 'Tiket Gelang'} • ${r.jumlah_tiket} Tiket (Rp ${Number(r.total_harga || 0).toLocaleString('id-ID')})</span>
-                        </div>
-                        <p class="font-bold text-slate-700 dark:text-slate-300 uppercase">${r.klub_asal} ${r.nama_atlet ? `(${r.nama_atlet})` : ''}</p>
-                        <p class="text-[11px] text-slate-500">Pemesan: ${r.nama_pembeli} (${r.no_wa || '-'})</p>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        ${r.bukti_url ? `<a href="${r.bukti_url}" target="_blank" class="px-2.5 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-bold hover:bg-blue-100">Cek Bukti</a>` : ''}
-                        ${!isLunas ? `<button type="button" onclick="window.verifTiketHtm(${r.id}, 'Lunas')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold">ACC Lunas</button>` : ''}
-                        ${!isDitolak ? `<button type="button" onclick="window.verifTiketHtm(${r.id}, 'Ditolak')" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-[11px] font-bold">Tolak</button>` : ''}
-                    </div>
-                </div>
-            `;
-        }).join('');
+        renderFilteredTicketOrders();
     } catch (err) {
         container.innerHTML = `<p class="text-xs text-red-500 font-bold text-center py-4">Gagal memuat pemesanan: ${err.message}</p>`;
+    }
+}
+
+async function syncVerifiedTicketToCashflow(ticketRow) {
+    if (!ticketRow || Number(ticketRow.total_harga || 0) <= 0) return;
+    try {
+        const cfg = currentEventData?.config || {};
+        const syncedCodes = Array.isArray(cfg.synced_ticket_codes) ? cfg.synced_ticket_codes : [];
+        if (syncedCodes.includes(ticketRow.kode_tiket)) return;
+
+        const desc = `Tiket HTM (${ticketRow.tipe_tiket || 'Tiket Gelang'}) x${ticketRow.jumlah_tiket} - ${ticketRow.klub_asal} [${ticketRow.kode_tiket}]`;
+        const todayStr = new Date().toISOString().slice(0, 10);
+
+        await supabaseClient.from('event_cashflow').insert([{
+            event_id: currentEventId,
+            tipe: 'MASUK',
+            kategori: 'Tiket HTM',
+            keterangan: desc,
+            nominal: Number(ticketRow.total_harga || 0),
+            tanggal: todayStr
+        }]);
+
+        const nextConfig = {
+            ...cfg,
+            synced_ticket_codes: [...syncedCodes, ticketRow.kode_tiket]
+        };
+        await supabaseClient.from('events').update({ config: nextConfig }).eq('id', currentEventId);
+        currentEventData.config = nextConfig;
+    } catch (e) {
+        console.warn('[SCS] Sync cashflow tiket dilewati:', e?.message || e);
     }
 }
 
@@ -1199,10 +1384,68 @@ window.verifTiketHtm = async function(ticketId, newStatus) {
             .eq('id', ticketId)
             .eq('event_id', currentEventId);
         if (error) throw error;
+
+        if (String(newStatus).toLowerCase() === 'lunas') {
+            const targetRow = cachedRawTicketRows.find(r => String(r.id) === String(ticketId));
+            if (targetRow) await syncVerifiedTicketToCashflow(targetRow);
+        }
+
         await loadTransaksiTiketHtm();
     } catch (err) {
         alert("Gagal memperbarui status pemesanan: " + err.message);
     }
+};
+
+window.cetakTiketSatuan = function(ticketId) {
+    const t = cachedRawTicketRows.find(r => String(r.id) === String(ticketId));
+    if (!t) return alert("Data tiket tidak ditemukan.");
+
+    const printWin = window.open('', '_blank');
+    if (!printWin) return alert("Popup diblokir browser. Izinkan pop-up untuk mencetak struk tiket.");
+
+    printWin.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Struk Tiket Gelang - ${t.kode_tiket}</title>
+    <style>
+        @page { size: A6 portrait; margin: 10mm; }
+        body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 0; }
+        .card { border: 2px solid #0f172a; border-radius: 12px; padding: 14px; }
+        .top { border-bottom: 2px dashed #94a3b8; padding-bottom: 10px; margin-bottom: 10px; text-align: center; }
+        .badge { display: inline-block; background: #dcfce7; color: #166534; font-size: 10px; font-weight: bold; padding: 3px 8px; border-radius: 99px; }
+        h1 { font-size: 14px; margin: 6px 0 2px; text-transform: uppercase; }
+        .kode { font-family: monospace; font-size: 20px; font-weight: 900; letter-spacing: 1px; margin: 4px 0; }
+        .row { display: flex; justify-content: space-between; font-size: 11px; padding: 4px 0; border-bottom: 1px solid #f1f5f9; }
+        .qty-box { margin-top: 10px; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 8px; text-align: center; }
+        .no-print { text-align: right; margin-bottom: 8px; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()" style="padding:6px 12px; background:#0f172a; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">🖨️ Print</button>
+    </div>
+    <div class="card">
+        <div class="top">
+            <span class="badge">✅ TERVERIFIKASI LUNAS</span>
+            <h1>${eventTitle}</h1>
+            <div class="kode">${t.kode_tiket}</div>
+        </div>
+        <div class="row"><span>Pemesan:</span><strong>${t.nama_pembeli}</strong></div>
+        <div class="row"><span>Klub / Sekolah:</span><strong>${t.klub_asal}</strong></div>
+        <div class="row"><span>Atlet Terkait:</span><strong>${t.nama_atlet || 'Kolektif Klub'}</strong></div>
+        <div class="row"><span>Tipe Tiket:</span><strong>${t.tipe_tiket || 'Tiket Gelang'}</strong></div>
+        <div class="row"><span>Total Bayar:</span><strong>Rp ${Number(t.total_harga || 0).toLocaleString('id-ID')}</strong></div>
+        <div class="qty-box">
+            <div style="font-size:10px; font-weight:bold; text-transform:uppercase;">Jatah Pengambilan Loket</div>
+            <div style="font-size:20px; font-weight:900;">${t.jumlah_tiket} TIKET GELANG</div>
+        </div>
+    </div>
+    <script>window.onload = () => setTimeout(() => window.print(), 250);</script>
+</body>
+</html>`);
+    printWin.document.close();
 };
 
 window.cetakRekapTiketPerKlub = async function() {

@@ -218,6 +218,36 @@
                 </div>
             </div>
 
+            <!-- LINK EVENT STORE (TIKET, MERCH & BOOTH) -->
+            <div class="bg-white dark:bg-slate-800 border border-cyan-200 dark:border-cyan-900/50 rounded-2xl p-4 md:p-5 mb-6 shadow-sm">
+                <div class="flex justify-between items-start mb-3 gap-2">
+                    <div>
+                        <h3 class="font-extrabold text-cyan-700 dark:text-cyan-400 flex items-center gap-2 pl-1">🛍️ Event Store (Tiket, Merch & Booth)</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 pl-1 mt-0.5">Satu pintu pemesanan tiket gelang, merchandise resmi & sewa booth kuliner.</p>
+                    </div>
+                    <button id="btnKelolaEventStore" type="button" class="shrink-0 text-[11px] font-black bg-cyan-100 hover:bg-cyan-200 text-cyan-900 px-3 py-1.5 rounded-lg transition cursor-pointer">
+                        🏪 Kelola Store
+                    </button>
+                </div>
+                
+                <div class="flex flex-col gap-3">
+                    <div class="flex shadow-sm rounded-xl overflow-hidden">
+                        <input type="text" id="publicStoreLinkInput" class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 border-r-0 font-mono text-xs md:text-sm text-slate-700 dark:text-slate-300 outline-none" readonly>
+                        <button id="btnCopyStoreLink" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-3 font-bold text-xs md:text-sm transition-colors flex items-center justify-center min-w-[70px] border-r border-cyan-700">Copy</button>
+                        <button id="btnOpenStoreLink" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-3 font-bold text-xs md:text-sm transition-colors flex items-center justify-center min-w-[70px]">Open</button>
+                    </div>
+                    <div class="flex gap-2 mt-1">
+                        <button id="btnShareNative_Store" class="flex-1 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                            Bagikan
+                        </button>
+                        <button id="btnPreviewQR_Store" class="flex-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 py-2.5 rounded-xl font-bold text-xs md:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm">
+                            <span>🔳</span> QR Code
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <button id="btnLiveResult" class="group bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-slate-200 dark:border-slate-700 hover:-translate-y-1 hover:border-red-300 dark:hover:border-red-500/50 transition-all text-left flex items-start gap-4 cursor-pointer">
                     <div class="w-12 h-12 shrink-0 rounded-xl bg-red-50 dark:bg-red-900/30 flex items-center justify-center text-2xl">⏱️</div>
@@ -588,6 +618,17 @@
                         </div>
                     </div>
 
+                    <div class="pt-1 border-t border-amber-200/70 dark:border-slate-700">
+                        <label class="block text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase mb-1">Gambar QRIS Pembayaran Tiket (Opsional)</label>
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                            <input type="file" id="inputQrisTiketFile" accept="image/jpeg,image/png,image/webp" class="w-full text-xs file:bg-slate-800 file:text-white file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:font-bold file:mr-2 file:cursor-pointer bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl p-1">
+                            <div id="previewQrisTiketWrap" class="hidden flex items-center gap-2 shrink-0 bg-white dark:bg-slate-800 p-1.5 rounded-xl border border-slate-200 dark:border-slate-600">
+                                <img id="previewQrisTiketImg" src="" alt="QRIS" class="w-12 h-12 object-contain rounded">
+                                <button type="button" id="btnHapusQrisTiket" class="px-2 py-1 bg-red-50 text-red-600 rounded-lg text-[10px] font-black hover:bg-red-100">Hapus</button>
+                            </div>
+                        </div>
+                    </div>
+
                     <button type="button" id="btnSimpanSettingHtm" class="w-full bg-slate-900 dark:bg-amber-500 dark:text-slate-900 text-white font-black py-2.5 px-4 rounded-xl text-xs hover:opacity-90 transition cursor-pointer">
                         💾 Simpan Pengaturan Tiket
                     </button>
@@ -615,13 +656,24 @@
                         <h4 class="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider">Verifikasi Pemesanan Tiket</h4>
                         <span id="badgeRingkasanTiket" class="text-[11px] font-black text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">0 Tiket Terverifikasi</span>
                     </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-3">
+                        <div class="sm:col-span-8">
+                            <input type="text" id="inputSearchTiketHtm" placeholder="🔍 Cari kode ORD, nama pemesan, atlet, atau klub..." class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div class="sm:col-span-4">
+                            <select id="filterStatusTiketHtm" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold outline-none">
+                                <option value="ALL">Semua Status</option>
+                                <option value="Pending">⏳ Pending</option>
+                                <option value="Lunas">✅ Lunas</option>
+                                <option value="Ditolak">❌ Ditolak</option>
+                            </select>
+                        </div>
+                    </div>
                     <div id="listTransaksiTiketContainer" class="space-y-2.5">
                         <p class="text-xs text-slate-400 text-center py-6">Memuat daftar pemesanan...</p>
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
         </div>
     </div>
 
