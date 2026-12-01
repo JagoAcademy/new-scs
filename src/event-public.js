@@ -1842,10 +1842,55 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function loadTagihan() {
         if (!currentEvent || currentEvent?.config?.is_maintenance) return;
 
-        let query = supabaseClient.from('event_registrations').select('*').eq('event_id', currentEvent.id).order('created_at', { ascending: false }); 
-        
+        let query = supabaseClient.from('event_registrations').select('*').eq('event_id', currentEvent.id).order('created_at', { ascending: false });
+
         if (isKlubLoggedIn) {
             const namaKlub = loggedInClubData.club_name || loggedInClubData.nama_klub;
+
+            try {
+                const { data: clubAthletes } = await supabaseClient
+                    .from('athletes')
+                    .select('f1_id')
+                    .eq('club_id', loggedInClubData.id);
+
+                const clubF1Ids = (clubAthletes || []).map(a => a.f1_id).filter(Boolean);
+
+                if (clubF1Ids.length > 0) {
+                    const guestKey = `scs_guest_${currentEvent.id}`;
+                    const guestIds = JSON.parse(localStorage.getItem(guestKey) || '[]');
+                    const guestIdSet = new Set(guestIds.map(String));
+
+                    const { data: eventRegs } = await supabaseClient
+                        .from('event_registrations')
+                        .select('id, f1_id, klub_asal, status_pembayaran')
+                        .eq('event_id', currentEvent.id)
+                        .in('f1_id', clubF1Ids);
+
+                    const idsToClaim = (eventRegs || [])
+                        .filter(r => r.klub_asal !== namaKlub && (r.status_pembayaran === 'Belum Bayar' || guestIdSet.has(String(r.id))))
+                        .map(r => r.id);
+
+                    if (idsToClaim.length > 0) {
+                        await supabaseClient
+                            .from('event_registrations')
+                            .update({ klub_asal: namaKlub })
+                            .in('id', idsToClaim);
+
+                        if (guestIds.length > 0) {
+                            const claimedSet = new Set(idsToClaim.map(String));
+                            const remainingGuestIds = guestIds.filter(gId => !claimedSet.has(String(gId)));
+                            if (remainingGuestIds.length > 0) {
+                                localStorage.setItem(guestKey, JSON.stringify(remainingGuestIds));
+                            } else {
+                                localStorage.removeItem(guestKey);
+                            }
+                        }
+                    }
+                }
+            } catch (syncErr) {
+                console.warn('[SCS-F1] Sinkronisasi antrian tamu ke klub dilewati:', syncErr?.message || syncErr);
+            }
+
             query = query.eq('klub_asal', namaKlub);
         } else {
             const guestIds = JSON.parse(localStorage.getItem(`scs_guest_${currentEvent.id}`) || '[]');
