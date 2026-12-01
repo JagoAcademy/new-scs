@@ -1483,28 +1483,77 @@ if (btnSaveAthlete) {
         btnSaveAthlete.disabled = true;
 
         try {
-            const dateObj = new Date(inputDOB);
-            const yy = dateObj.getFullYear().toString().slice(-2);
-            const mm = ('0' + (dateObj.getMonth() + 1)).slice(-2);
-            const random3 = Math.floor(Math.random() * 900) + 100;
-            const generatedF1Id = `F1-${yy}${mm}${random3}`;
+            const cleanNama = inputNama.trim().replace(/\s+/g, ' ');
+            const normalizedTarget = cleanNama.toLowerCase();
 
-            const { error } = await supabaseClient
+            const { data: sameDobList, error: checkErr } = await supabaseClient
                 .from('athletes')
-                .insert([{
-                    f1_id: generatedF1Id,
-                    full_name: inputNama,
-                    dob: inputDOB,
-                    gender: inputGender,
-                    club_id: currentClubId 
-                }]);
+                .select('f1_id, full_name, club_id')
+                .eq('dob', inputDOB);
+            if (checkErr) throw checkErr;
 
-            if (error) {
-                if (error.code === '23505') throw new Error("Gagal! Atlet dengan Nama dan Tanggal Lahir tersebut sudah terdaftar di database.");
-                throw error;
+            const matched = (sameDobList || []).find(
+                a => (a.full_name || '').trim().replace(/\s+/g, ' ').toLowerCase() === normalizedTarget
+            );
+
+            let generatedF1Id = null;
+            let infoPrefix = 'Berhasil!';
+
+            if (matched) {
+                if (matched.club_id === currentClubId) {
+                    throw new Error(`Atlet ini sudah terdaftar di klub Anda dengan F1 ID: ${matched.f1_id}`);
+                } else if (!matched.club_id) {
+                    const { error: linkErr } = await supabaseClient
+                        .from('athletes')
+                        .update({ club_id: currentClubId })
+                        .eq('f1_id', matched.f1_id);
+                    if (linkErr) throw linkErr;
+                    generatedF1Id = matched.f1_id;
+                    infoPrefix = 'Atlet dari pendaftaran lomba otomatis ditautkan!';
+                } else {
+                    throw new Error(`Atlet dengan Nama & Tgl Lahir ini sudah terdaftar di klub lain (F1 ID: ${matched.f1_id}). Gunakan fitur Tautkan Atlet jika berpindah klub.`);
+                }
+            } else {
+                const parts = inputDOB.split('-');
+                const yy = (parts[0] || '00').slice(-2);
+                const mm = (parts[1] || '00').padStart(2, '0');
+
+                for (let attempt = 0; attempt < 25; attempt++) {
+                    const suffix = attempt < 15
+                        ? (Math.floor(Math.random() * 900) + 100)
+                        : (Math.floor(Math.random() * 9000) + 1000);
+                    const candidate = `F1-${yy}${mm}${suffix}`;
+                    const { data: idUsed } = await supabaseClient
+                        .from('athletes')
+                        .select('f1_id')
+                        .eq('f1_id', candidate)
+                        .maybeSingle();
+                    if (!idUsed) {
+                        generatedF1Id = candidate;
+                        break;
+                    }
+                }
+                if (!generatedF1Id) {
+                    generatedF1Id = `F1-${yy}${mm}${Date.now().toString().slice(-5)}`;
+                }
+
+                const { error } = await supabaseClient
+                    .from('athletes')
+                    .insert([{
+                        f1_id: generatedF1Id,
+                        full_name: cleanNama,
+                        dob: inputDOB,
+                        gender: inputGender,
+                        club_id: currentClubId 
+                    }]);
+
+                if (error) {
+                    if (error.code === '23505') throw new Error("Gagal! Atlet dengan Nama dan Tanggal Lahir tersebut sudah terdaftar di database.");
+                    throw error;
+                }
             }
 
-            statusMsg.innerText = `Berhasil! F1 ID: ${generatedF1Id}`;
+            statusMsg.innerText = `${infoPrefix} F1 ID: ${generatedF1Id}`;
             statusMsg.className = "text-sm font-bold text-center rounded-lg p-3 bg-green-100 text-green-600 block";
 
             document.getElementById('inputNama').value = '';
@@ -1556,11 +1605,10 @@ if (btnProsesExcel) {
 
                 excelData.shift();
 
-                const athletesToInsert = [];
-
+                const parsedRows = [];
                 excelData.forEach(row => {
                     if (row.length >= 2) {
-                        const nama = row[0];
+                        const rawNama = row[0];
                         let dob = row[1];
                         let gender = row[2] || 'Putra';
 
@@ -1569,38 +1617,105 @@ if (btnProsesExcel) {
                             dob = dateObj.toISOString().split('T')[0];
                         }
 
-                        if (nama && dob) {
-                            const dateD = new Date(dob);
-                            const yy = dateD.getFullYear().toString().slice(-2);
-                            const mm = ('0' + (dateD.getMonth() + 1)).slice(-2);
-                            const random3 = Math.floor(Math.random() * 900) + 100;
-                            const generatedF1Id = `F1-${yy}${mm}${random3}`;
-
-                            athletesToInsert.push({
-                                f1_id: generatedF1Id,
-                                full_name: nama,
-                                dob: dob,
-                                gender: gender,
-                                club_id: currentClubId 
-                            });
+                        const cleanNama = String(rawNama || '').trim().replace(/\s+/g, ' ');
+                        const cleanDob = String(dob || '').trim();
+                        if (cleanNama && cleanDob) {
+                            parsedRows.push({ nama: cleanNama, dob: cleanDob, gender });
                         }
                     }
                 });
 
-                if (athletesToInsert.length === 0) throw new Error("Data kosong atau format tabel salah.");
+                if (parsedRows.length === 0) throw new Error("Data kosong atau format tabel salah.");
 
-                btnProsesExcel.innerHTML = `Menyuntik ${athletesToInsert.length} atlet ke Database...`;
-
-                const { error } = await supabaseClient
+                const uniqueDobs = [...new Set(parsedRows.map(r => r.dob))];
+                const { data: existingByDob } = await supabaseClient
                     .from('athletes')
-                    .insert(athletesToInsert);
+                    .select('f1_id, full_name, dob, club_id')
+                    .in('dob', uniqueDobs);
 
-                if (error) {
-                    if (error.code === '23505') throw new Error("Gagal! Terdapat atlet duplikat di dalam file Excel Anda.");
-                    throw error;
+                const existingMap = new Map();
+                const reservedIds = new Set();
+                (existingByDob || []).forEach(a => {
+                    reservedIds.add(a.f1_id);
+                    const key = `${(a.full_name || '').trim().replace(/\s+/g, ' ').toLowerCase()}|||${a.dob}`;
+                    existingMap.set(key, a);
+                });
+
+                const athletesToInsert = [];
+                const guestIdsToLink = [];
+                let skippedCount = 0;
+
+                for (const item of parsedRows) {
+                    const key = `${item.nama.toLowerCase()}|||${item.dob}`;
+                    const matched = existingMap.get(key);
+
+                    if (matched) {
+                        if (!matched.club_id) {
+                            guestIdsToLink.push(matched.f1_id);
+                            matched.club_id = currentClubId;
+                        } else {
+                            skippedCount++;
+                        }
+                        continue;
+                    }
+
+                    const parts = item.dob.split('-');
+                    const yy = (parts[0] || '00').slice(-2);
+                    const mm = (parts[1] || '00').padStart(2, '0');
+                    let generatedF1Id = null;
+
+                    for (let attempt = 0; attempt < 25; attempt++) {
+                        const suffix = attempt < 15
+                            ? (Math.floor(Math.random() * 900) + 100)
+                            : (Math.floor(Math.random() * 9000) + 1000);
+                        const candidate = `F1-${yy}${mm}${suffix}`;
+                        if (reservedIds.has(candidate)) continue;
+
+                        const { data: idUsed } = await supabaseClient
+                            .from('athletes')
+                            .select('f1_id')
+                            .eq('f1_id', candidate)
+                            .maybeSingle();
+                        if (!idUsed) {
+                            generatedF1Id = candidate;
+                            reservedIds.add(candidate);
+                            break;
+                        }
+                    }
+
+                    if (!generatedF1Id) {
+                        generatedF1Id = `F1-${yy}${mm}${Date.now().toString().slice(-5)}`;
+                        reservedIds.add(generatedF1Id);
+                    }
+
+                    existingMap.set(key, { f1_id: generatedF1Id, full_name: item.nama, dob: item.dob, club_id: currentClubId });
+                    athletesToInsert.push({
+                        f1_id: generatedF1Id,
+                        full_name: item.nama,
+                        dob: item.dob,
+                        gender: item.gender,
+                        club_id: currentClubId 
+                    });
                 }
 
-                statusMsg.innerText = `Berhasil import ${athletesToInsert.length} atlet baru!`;
+                if (guestIdsToLink.length > 0) {
+                    btnProsesExcel.innerHTML = `Menautkan ${guestIdsToLink.length} atlet eks-tamu...`;
+                    const { error: linkBatchErr } = await supabaseClient
+                        .from('athletes')
+                        .update({ club_id: currentClubId })
+                        .in('f1_id', guestIdsToLink);
+                    if (linkBatchErr) throw linkBatchErr;
+                }
+
+                if (athletesToInsert.length > 0) {
+                    btnProsesExcel.innerHTML = `Menyuntik ${athletesToInsert.length} atlet baru ke Database...`;
+                    const { error } = await supabaseClient
+                        .from('athletes')
+                        .insert(athletesToInsert);
+                    if (error) throw error;
+                }
+
+                statusMsg.innerText = `Selesai! ${athletesToInsert.length} baru, ${guestIdsToLink.length} ditautkan${skippedCount ? `, ${skippedCount} duplikat dilewati` : ''}.`;
                 statusMsg.className = "text-sm font-bold text-center rounded-lg p-3 bg-green-100 text-green-600 block mt-3";
 
                 document.getElementById('inputExcel').value = '';

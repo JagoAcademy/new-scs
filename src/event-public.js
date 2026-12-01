@@ -3,23 +3,7 @@ import { supabaseClient } from './supabase.js';
 // ==========================================
 // HELPER: CARI ATAU TERBITKAN F1 ID OTOMATIS (ATLET TAMU)
 // ==========================================
-async function generateOrFindF1Id(supabase, { nama, dob, gender, aktaUrl = null }) {
-    const cleanName = (nama || '').trim();
-    const cleanDob = (dob || '').trim();
-
-    if (cleanName && cleanDob) {
-        const { data: existingList } = await supabase
-            .from('athletes')
-            .select('f1_id')
-            .ilike('full_name', cleanName)
-            .eq('dob', cleanDob)
-            .limit(1);
-
-        if (existingList && existingList.length > 0 && existingList[0].f1_id) {
-            return existingList[0].f1_id;
-        }
-    }
-
+async function allocateUniqueF1Id(supabase, cleanDob) {
     let yy = '00';
     let mm = '00';
     if (cleanDob) {
@@ -29,22 +13,79 @@ async function generateOrFindF1Id(supabase, { nama, dob, gender, aktaUrl = null 
             mm = parts[1].padStart(2, '0');
         }
     }
-    const random3 = Math.floor(Math.random() * 900) + 100;
-    const newF1Id = `F1-${yy}${mm}${random3}`;
 
-    try {
-        await supabase.from('athletes').insert([{
+    for (let attempt = 0; attempt < 25; attempt++) {
+        const suffix = attempt < 15
+            ? (Math.floor(Math.random() * 900) + 100)
+            : (Math.floor(Math.random() * 9000) + 1000);
+        const candidate = `F1-${yy}${mm}${suffix}`;
+
+        const { data: existingId, error: checkErr } = await supabase
+            .from('athletes')
+            .select('f1_id')
+            .eq('f1_id', candidate)
+            .maybeSingle();
+
+        if (!checkErr && !existingId) {
+            return candidate;
+        }
+    }
+    return `F1-${yy}${mm}${Date.now().toString().slice(-5)}`;
+}
+
+async function generateOrFindF1Id(supabase, { nama, dob, gender, aktaUrl = null }) {
+    const cleanName = (nama || '').trim().replace(/\s+/g, ' ');
+    const cleanDob = (dob || '').trim();
+
+    if (cleanName && cleanDob) {
+        const { data: sameDobList } = await supabase
+            .from('athletes')
+            .select('f1_id, full_name, club_id, akta_url')
+            .eq('dob', cleanDob);
+
+        const normalizedTarget = cleanName.toLowerCase();
+        const matched = (sameDobList || []).find(
+            a => (a.full_name || '').trim().replace(/\s+/g, ' ').toLowerCase() === normalizedTarget
+        );
+
+        if (matched && matched.f1_id) {
+            if (aktaUrl && !matched.akta_url && !matched.club_id) {
+                await supabase.from('athletes').update({ akta_url: aktaUrl }).eq('f1_id', matched.f1_id);
+            }
+            return matched.f1_id;
+        }
+    }
+
+    for (let retry = 0; retry < 3; retry++) {
+        const newF1Id = await allocateUniqueF1Id(supabase, cleanDob);
+        const { error: insertAthErr } = await supabase.from('athletes').insert([{
             f1_id: newF1Id,
             full_name: cleanName,
             dob: cleanDob || null,
             gender: gender || null,
             akta_url: aktaUrl || null
         }]);
-    } catch (e) {
-        console.warn('[SCS-F1] Insert ke master athletes dilewati:', e?.message || e);
+
+        if (!insertAthErr) {
+            return newF1Id;
+        }
+
+        if (insertAthErr.code === '23505' && cleanName && cleanDob) {
+            const { data: recheckList } = await supabase
+                .from('athletes')
+                .select('f1_id, full_name')
+                .eq('dob', cleanDob);
+            const matched = (recheckList || []).find(
+                a => (a.full_name || '').trim().replace(/\s+/g, ' ').toLowerCase() === cleanName.toLowerCase()
+            );
+            if (matched && matched.f1_id) return matched.f1_id;
+            continue;
+        }
+
+        throw new Error('Gagal menerbitkan F1 ID unik: ' + insertAthErr.message);
     }
 
-    return newF1Id;
+    throw new Error('Gagal mengalokasikan F1 ID unik setelah beberapa percobaan.');
 }
 
 
@@ -1094,25 +1135,50 @@ document.addEventListener('DOMContentLoaded', async () => {
             btnSaveQuickAdd.disabled = true;
 
             try {
-                const dateObj = new Date(inputDOB);
-                const yy = dateObj.getFullYear().toString().slice(-2);
-                const mm = ('0' + (dateObj.getMonth() + 1)).slice(-2);
-                const random3 = Math.floor(Math.random() * 900) + 100;
-                const generatedF1Id = `F1-${yy}${mm}${random3}`;
+                const cleanNama = inputNama.trim().replace(/\s+/g, ' ');
+                const normalizedTarget = cleanNama.toLowerCase();
 
-                const { error } = await supabaseClient
+                const { data: sameDobList, error: checkErr } = await supabaseClient
                     .from('athletes')
-                    .insert([{
-                        f1_id: generatedF1Id,
-                        full_name: inputNama,
-                        dob: inputDOB,
-                        gender: inputGender,
-                        club_id: loggedInClubData.id 
-                    }]);
+                    .select('f1_id, full_name, club_id')
+                    .eq('dob', inputDOB);
+                if (checkErr) throw checkErr;
 
-                if (error) {
-                    if (error.code === '23505') throw new Error("Atlet dengan Nama dan Tgl Lahir ini sudah terdaftar!");
-                    throw error;
+                const matched = (sameDobList || []).find(
+                    a => (a.full_name || '').trim().replace(/\s+/g, ' ').toLowerCase() === normalizedTarget
+                );
+
+                let generatedF1Id = null;
+
+                if (matched) {
+                    if (matched.club_id === loggedInClubData.id) {
+                        generatedF1Id = matched.f1_id;
+                    } else if (!matched.club_id) {
+                        const { error: linkErr } = await supabaseClient
+                            .from('athletes')
+                            .update({ club_id: loggedInClubData.id })
+                            .eq('f1_id', matched.f1_id);
+                        if (linkErr) throw linkErr;
+                        generatedF1Id = matched.f1_id;
+                    } else {
+                        throw new Error(`Atlet ini sudah terdaftar di klub lain dengan F1 ID: ${matched.f1_id}. Silakan tautkan lewat Dashboard.`);
+                    }
+                } else {
+                    generatedF1Id = await allocateUniqueF1Id(supabaseClient, inputDOB);
+                    const { error } = await supabaseClient
+                        .from('athletes')
+                        .insert([{
+                            f1_id: generatedF1Id,
+                            full_name: cleanNama,
+                            dob: inputDOB,
+                            gender: inputGender,
+                            club_id: loggedInClubData.id 
+                        }]);
+
+                    if (error) {
+                        if (error.code === '23505') throw new Error("Atlet dengan Nama dan Tgl Lahir ini sudah terdaftar!");
+                        throw error;
+                    }
                 }
 
                 statusMsg.innerText = "✅ Atlet Berhasil Ditambahkan!";
