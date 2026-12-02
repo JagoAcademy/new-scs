@@ -34,7 +34,7 @@
             <span class="text-[11px] font-black tracking-widest text-amber-400 uppercase">🎙️ EVENT CALLER • PASKIBRA MODE</span>
         </div>
         <button id="btnTestChime" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-[11px] font-bold px-3 py-1.5 rounded-lg cursor-pointer">
-            🔔 Tes Bel
+            📯 Tes Peluit
         </button>
     </nav>
 
@@ -201,9 +201,17 @@
                     <input type="range" id="rangePause" min="200" max="1200" step="50" value="550" class="w-full accent-amber-400">
                 </div>
 
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 mb-1">Jenis Audio Pembuka Panggilan</label>
+                    <select id="selectChimeType" class="w-full bg-slate-950 border border-slate-700 text-amber-300 text-xs font-bold rounded-xl px-3 py-2.5 outline-none">
+                        <option value="peluit" selected>📯 Peluit Wasit Panjang (peluit-panjang.mp3)</option>
+                        <option value="bel">🔔 Bel Protokol 3 Nada (Sintesis)</option>
+                    </select>
+                </div>
+
                 <label class="inline-flex items-center gap-2 text-xs text-slate-300 font-bold cursor-pointer pt-1">
                     <input type="checkbox" id="chkUseChime" checked class="w-4 h-4 rounded text-amber-400">
-                    <span>Bunyikan Bel Protokol 3 Nada sebelum bicara</span>
+                    <span>Bunyikan Peluit / Bel Protokol sebelum bicara</span>
                 </label>
             </div>
         </div>

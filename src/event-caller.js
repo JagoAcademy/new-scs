@@ -12,13 +12,13 @@ function normalizeText(val) {
 }
 
 // ==========================================
-// 1. WEB AUDIO API: BEL PROTOKOL 3 NADA STABIL
+// 1. AUDIO PEMBUKA: PELUIT PANJANG & BEL PROTOKOL 3 NADA
 // ==========================================
-function playProtocolChime() {
-    return new Promise((resolve) => {
-        const chk = document.getElementById('chkUseChime');
-        if (chk && !chk.checked) return resolve();
+const peluitPanjangAudio = new Audio('/assets/sounds/peluit-panjang.mp3');
+peluitPanjangAudio.preload = 'auto';
 
+function playThreeToneBell() {
+    return new Promise((resolve) => {
         try {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return resolve();
@@ -49,6 +49,49 @@ function playProtocolChime() {
             }, 950);
         } catch (_) {
             resolve();
+        }
+    });
+}
+
+function playProtocolChime() {
+    const chk = document.getElementById('chkUseChime');
+    if (chk && !chk.checked) return Promise.resolve();
+
+    const chimeType = document.getElementById('selectChimeType')?.value || 'peluit';
+    if (chimeType === 'bel') {
+        return playThreeToneBell();
+    }
+
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            peluitPanjangAudio.removeEventListener('ended', finish);
+            peluitPanjangAudio.removeEventListener('error', onErr);
+            resolve();
+        };
+        const onErr = () => {
+            if (settled) return;
+            settled = true;
+            peluitPanjangAudio.removeEventListener('ended', finish);
+            peluitPanjangAudio.removeEventListener('error', onErr);
+            playThreeToneBell().then(resolve);
+        };
+
+        try {
+            peluitPanjangAudio.pause();
+            peluitPanjangAudio.currentTime = 0;
+            peluitPanjangAudio.addEventListener('ended', finish, { once: true });
+            peluitPanjangAudio.addEventListener('error', onErr, { once: true });
+
+            const playPromise = peluitPanjangAudio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(() => onErr());
+            }
+            setTimeout(finish, 2400);
+        } catch (_) {
+            onErr();
         }
     });
 }
@@ -197,7 +240,7 @@ async function runSpeechSequence(chunks, playChimeFirst = true) {
     statusBox?.classList.remove('hidden');
 
     if (playChimeFirst) {
-        if (spokenLabel) spokenLabel.innerText = '🔔 Bel Protokol Panggilan...';
+        if (spokenLabel) spokenLabel.innerText = '📯 Bunyi Peluit / Bel Protokol...';
         await playProtocolChime();
     }
 
