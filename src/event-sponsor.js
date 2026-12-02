@@ -9,12 +9,13 @@ let eventSponsorsDeal = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
     const urlParams = new URLSearchParams(window.location.search);
-    currentEventId = urlParams.get('id');
+    currentEventId = urlParams.get('id') || urlParams.get('event_id') || sessionStorage.getItem('scs_active_event_id');
 
     if (!currentEventId) return window.location.replace('/dashboard.html');
+    sessionStorage.setItem('scs_active_event_id', currentEventId);
     
     const btnBack = document.getElementById('btnBackDashboard');
-    if (btnBack) btnBack.href = `/event-dashboard.html?id=${currentEventId}`;
+    if (btnBack) btnBack.href = `/event-dashboard.html?id=${encodeURIComponent(currentEventId)}`;
 
     document.querySelectorAll('.btn-close-modal').forEach(btn => btn.onclick = (e) => e.target.closest('.fixed').classList.add('hidden'));
 
@@ -22,15 +23,32 @@ document.addEventListener('DOMContentLoaded', async () => {
         const { data: { session } } = await supabaseClient.auth.getSession();
         if (!session) return window.location.replace('/auth.html');
         
-        const { data: eventData, error } = await supabaseClient.from('events').select('owner_id, event_name, event_tier, is_pro').eq('id', currentEventId).single();
-        if (error || !eventData) throw new Error("Event tidak ditemukan.");
+        const { data: eventData, error } = await supabaseClient
+            .from('events')
+            .select('*')
+            .eq('id', currentEventId)
+            .single();
+
+        if (error || !eventData) {
+            throw new Error(error ? `Gagal memuat event: ${error.message}` : "Event tidak ditemukan.");
+        }
 
         currentEventName = eventData.event_name;
         const rawTier = String(eventData.event_tier || 'FREEMIUM').toUpperCase();
         currentEventTier = (Boolean(eventData.is_pro) || rawTier === 'PRO') ? 'PRO' : rawTier;
         
         const allowedAdmins = ['radityaraja@gmail.com', 'fajar@f1swimming.com'];
-        const isAuthorized = eventData.owner_id === session.user.id || allowedAdmins.includes(session.user.email);
+        let isAuthorized = eventData.owner_id === session.user.id || allowedAdmins.includes(session.user.email);
+
+        if (!isAuthorized) {
+            const { data: collabData } = await supabaseClient
+                .from('event_collaborators')
+                .select('id')
+                .eq('event_id', currentEventId)
+                .eq('user_id', session.user.id)
+                .maybeSingle();
+            if (collabData) isAuthorized = true;
+        }
         
         if (!isAuthorized) {
             alert("Akses Ditolak.");
@@ -65,7 +83,7 @@ async function fetchSponsorData() {
         const { data: subs } = await supabaseClient.from('sponsor_submissions').select('*').eq('event_id', currentEventId);
         sponsorSubmissions = subs || [];
 
-        const { data: deals } = await supabaseClient.from('event_sponsors').select('sponsor_ids').eq('event_id', currentEventId).single();
+        const { data: deals } = await supabaseClient.from('event_sponsors').select('sponsor_ids').eq('event_id', currentEventId).maybeSingle();
         eventSponsorsDeal = deals ? (deals.sponsor_ids || []) : [];
 
         populateFilters();

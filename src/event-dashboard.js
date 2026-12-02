@@ -93,7 +93,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const urlParams = new URLSearchParams(window.location.search);
-    currentEventId = urlParams.get('id');
+    currentEventId = urlParams.get('id') || urlParams.get('event_id');
+    if (currentEventId) sessionStorage.setItem('scs_active_event_id', currentEventId);
 
     if (!currentEventId) {
         alert("ID Event tidak ditemukan! Mengembalikan ke Dashboard Utama.");
@@ -708,7 +709,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btnSuperProSponsor = document.getElementById('btnSuperProSponsor');
         if (btnSuperProSponsor) {
             btnSuperProSponsor.onclick = () => {
-                window.location.href = `/event-sponsor.html?id=${currentEventId}`;
+                sessionStorage.setItem('scs_active_event_id', currentEventId);
+                window.location.href = `/event-sponsor.html?id=${encodeURIComponent(currentEventId)}`;
             };
         }
 
