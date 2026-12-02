@@ -34,7 +34,7 @@
             <span class="text-[11px] font-black tracking-widest text-amber-400 uppercase">🎙️ EVENT CALLER • PASKIBRA MODE</span>
         </div>
         <button id="btnTestChime" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-[11px] font-bold px-3 py-1.5 rounded-lg cursor-pointer">
-            📯 Tes Peluit
+            🔔 Tes Bel
         </button>
     </nav>
 
@@ -135,6 +135,29 @@
             </div>
         </div>
 
+                <!-- PANEL ABA-ABA START TERPISAH (STARTER DECK) -->
+        <div id="panelStarterAba" class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 md:p-5 space-y-3 shadow-lg">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-xs md:text-sm font-black uppercase tracking-wider text-emerald-400">⏱️ Panel Aba-Aba Start (Starter)</h2>
+                    <p class="text-[11px] text-slate-400">Tombol langsung terpisah dari panggilan atlet — ketuk sesuai urutan aba-aba.</p>
+                </div>
+                <span id="starterStatusBadge" class="text-[10px] font-black uppercase bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700">STANDBY</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button id="btnAbaWhistle" type="button" class="bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-slate-950 font-black py-3.5 px-4 rounded-xl shadow-md text-xs md:text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+                    <span>📯</span> <span>1. PELUIT PANJANG</span>
+                </button>
+                <button id="btnAbaMarks" type="button" class="bg-sky-500 hover:bg-sky-600 active:scale-[0.98] text-slate-950 font-black py-3.5 px-4 rounded-xl shadow-md text-xs md:text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+                    <span>🗣️</span> <span>2. TAKE YOUR MARKS</span>
+                </button>
+                <button id="btnAbaBeep" type="button" class="bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-slate-950 font-black py-3.5 px-4 rounded-xl shadow-md text-xs md:text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+                    <span>🚨</span> <span>3. BEEP START</span>
+                </button>
+            </div>
+        </div>
+
         <!-- KARTU LINTASAN AKTIF -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 md:p-5 shadow-lg">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -201,17 +224,9 @@
                     <input type="range" id="rangePause" min="200" max="1200" step="50" value="550" class="w-full accent-amber-400">
                 </div>
 
-                <div>
-                    <label class="block text-[11px] font-bold text-slate-400 mb-1">Jenis Audio Pembuka Panggilan</label>
-                    <select id="selectChimeType" class="w-full bg-slate-950 border border-slate-700 text-amber-300 text-xs font-bold rounded-xl px-3 py-2.5 outline-none">
-                        <option value="peluit" selected>📯 Peluit Wasit Panjang (peluit-panjang.mp3)</option>
-                        <option value="bel">🔔 Bel Protokol 3 Nada (Sintesis)</option>
-                    </select>
-                </div>
-
                 <label class="inline-flex items-center gap-2 text-xs text-slate-300 font-bold cursor-pointer pt-1">
                     <input type="checkbox" id="chkUseChime" checked class="w-4 h-4 rounded text-amber-400">
-                    <span>Bunyikan Peluit / Bel Protokol sebelum bicara</span>
+                    <span>Bunyikan Bel Protokol 3 Nada sebelum panggilan atlet</span>
                 </label>
             </div>
         </div>

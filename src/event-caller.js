@@ -12,13 +12,28 @@ function normalizeText(val) {
 }
 
 // ==========================================
-// 1. AUDIO PEMBUKA: PELUIT PANJANG & BEL PROTOKOL 3 NADA
+// 1. BEL PROTOKOL PANGGILAN & AUDIO ABA-ABA START TERPISAH
 // ==========================================
-const peluitPanjangAudio = new Audio('/assets/sounds/peluit-panjang.mp3');
-peluitPanjangAudio.preload = 'auto';
+const audioTakeYourMarks = new Audio('/assets/sounds/take-your-marks.mp3');
+audioTakeYourMarks.preload = 'auto';
 
-function playThreeToneBell() {
+const audioBeepStart = new Audio('/assets/sounds/beep-start.mp3');
+audioBeepStart.preload = 'auto';
+
+function setStarterBadge(label, active = false) {
+    const badge = document.getElementById('starterStatusBadge');
+    if (!badge) return;
+    badge.innerText = label;
+    badge.className = active
+        ? 'text-[10px] font-black uppercase bg-emerald-400 text-slate-950 px-2.5 py-1 rounded-lg animate-pulse'
+        : 'text-[10px] font-black uppercase bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700';
+}
+
+function playProtocolChime() {
     return new Promise((resolve) => {
+        const chk = document.getElementById('chkUseChime');
+        if (chk && !chk.checked) return resolve();
+
         try {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return resolve();
@@ -53,47 +68,114 @@ function playThreeToneBell() {
     });
 }
 
-function playProtocolChime() {
-    const chk = document.getElementById('chkUseChime');
-    if (chk && !chk.checked) return Promise.resolve();
+function playRefereeLongWhistle() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const duration = 1.25;
 
-    const chimeType = document.getElementById('selectChimeType')?.value || 'peluit';
-    if (chimeType === 'bel') {
-        return playThreeToneBell();
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const masterGain = ctx.createGain();
+
+        // Karakter peluit wasit tanpa biji (Fox 40 dual-tone + trill)
+        osc1.type = 'sine';
+        osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(2820, now);
+        osc2.frequency.setValueAtTime(3090, now);
+
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(38, now);
+        lfoGain.gain.setValueAtTime(55, now);
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc1.frequency);
+        lfoGain.connect(osc2.frequency);
+
+        masterGain.gain.setValueAtTime(0.0001, now);
+        masterGain.gain.exponentialRampToValueAtTime(0.32, now + 0.04);
+        masterGain.gain.setValueAtTime(0.30, now + duration - 0.12);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc1.connect(masterGain);
+        osc2.connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        setStarterBadge('📯 PELUIT PANJANG', true);
+        osc1.start(now);
+        osc2.start(now);
+        lfo.start(now);
+
+        osc1.stop(now + duration);
+        osc2.stop(now + duration);
+        lfo.stop(now + duration);
+
+        setTimeout(() => {
+            ctx.close().catch(() => {});
+            setStarterBadge('STANDBY', false);
+        }, duration * 1000 + 60);
+    } catch (_) {}
+}
+
+function playElectronicStartBeepFallback() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(980, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.35, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.45);
+        setTimeout(() => ctx.close().catch(() => {}), 500);
+    } catch (_) {}
+}
+
+function triggerTakeYourMarks() {
+    setStarterBadge('🗣️ TAKE YOUR MARKS', true);
+    try {
+        audioTakeYourMarks.pause();
+        audioTakeYourMarks.currentTime = 0;
+        audioTakeYourMarks.onended = () => setStarterBadge('STANDBY', false);
+        audioTakeYourMarks.onerror = () => setStarterBadge('STANDBY', false);
+        audioTakeYourMarks.play().catch(() => setStarterBadge('STANDBY', false));
+    } catch (_) {
+        setStarterBadge('STANDBY', false);
     }
+}
 
-    return new Promise((resolve) => {
-        let settled = false;
-        const finish = () => {
-            if (settled) return;
-            settled = true;
-            peluitPanjangAudio.removeEventListener('ended', finish);
-            peluitPanjangAudio.removeEventListener('error', onErr);
-            resolve();
+function triggerBeepStart() {
+    setStarterBadge('🚨 BEEP START!', true);
+    try {
+        audioBeepStart.pause();
+        audioBeepStart.currentTime = 0;
+        audioBeepStart.onended = () => setStarterBadge('STANDBY', false);
+        audioBeepStart.onerror = () => {
+            playElectronicStartBeepFallback();
+            setTimeout(() => setStarterBadge('STANDBY', false), 450);
         };
-        const onErr = () => {
-            if (settled) return;
-            settled = true;
-            peluitPanjangAudio.removeEventListener('ended', finish);
-            peluitPanjangAudio.removeEventListener('error', onErr);
-            playThreeToneBell().then(resolve);
-        };
-
-        try {
-            peluitPanjangAudio.pause();
-            peluitPanjangAudio.currentTime = 0;
-            peluitPanjangAudio.addEventListener('ended', finish, { once: true });
-            peluitPanjangAudio.addEventListener('error', onErr, { once: true });
-
-            const playPromise = peluitPanjangAudio.play();
-            if (playPromise && typeof playPromise.catch === 'function') {
-                playPromise.catch(() => onErr());
-            }
-            setTimeout(finish, 2400);
-        } catch (_) {
-            onErr();
-        }
-    });
+        audioBeepStart.play().catch(() => {
+            playElectronicStartBeepFallback();
+            setTimeout(() => setStarterBadge('STANDBY', false), 450);
+        });
+    } catch (_) {
+        playElectronicStartBeepFallback();
+        setTimeout(() => setStarterBadge('STANDBY', false), 450);
+    }
 }
 
 // ==========================================
@@ -240,7 +322,7 @@ async function runSpeechSequence(chunks, playChimeFirst = true) {
     statusBox?.classList.remove('hidden');
 
     if (playChimeFirst) {
-        if (spokenLabel) spokenLabel.innerText = '📯 Bunyi Peluit / Bel Protokol...';
+        if (spokenLabel) spokenLabel.innerText = '🔔 Bel Protokol Panggilan...';
         await playProtocolChime();
     }
 
@@ -661,6 +743,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('btnStopSpeak').addEventListener('click', stopSpeaking);
     document.getElementById('btnSpeakNextSeri').addEventListener('click', () => goNextSeri(true));
     document.getElementById('btnTestChime').addEventListener('click', () => playProtocolChime());
+    document.getElementById('btnAbaWhistle')?.addEventListener('click', playRefereeLongWhistle);
+    document.getElementById('btnAbaMarks')?.addEventListener('click', triggerTakeYourMarks);
+    document.getElementById('btnAbaBeep')?.addEventListener('click', triggerBeepStart);
     document.getElementById('btnReloadStartlist').addEventListener('click', fetchStartlistData);
 
     document.querySelectorAll('input[name="callMode"]').forEach(r => {
