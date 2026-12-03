@@ -13,6 +13,268 @@ let simulateAllParticipants = false;
 let makerAllRegistrations = [];
 let publicLineupRegistrations = [];
 let clubLogoMap = new Map();
+let pinnedMedals = []; // [{ type: 'kontingen' | 'individu', key: string }]
+let prevMedalSnapshot = new Map(); // key -> totalMedals
+let pinPulseKeys = new Set();
+let pinPollingTimer = null;
+let wakeLockSentinel = null;
+
+function getPinStorageKey() {
+    return `scs_pinned_medal_${resolvedEventId || 'default'}`;
+}
+
+function loadPinnedFromStorage() {
+    try {
+        const raw = localStorage.getItem(getPinStorageKey());
+        const parsed = raw ? JSON.parse(raw) : [];
+        pinnedMedals = Array.isArray(parsed)
+            ? parsed.filter(it => it && (it.type === 'kontingen' || it.type === 'individu') && typeof it.key === 'string')
+            : [];
+    } catch (_) {
+        pinnedMedals = [];
+    }
+}
+
+function savePinnedToStorage() {
+    try {
+        localStorage.setItem(getPinStorageKey(), JSON.stringify(pinnedMedals));
+    } catch (_) {}
+}
+
+function isItemPinned(type, key) {
+    return pinnedMedals.some(p => p.type === type && p.key === key);
+}
+
+async function syncScreenWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+        if (pinnedMedals.length > 0) {
+            if (!wakeLockSentinel && document.visibilityState === 'visible') {
+                wakeLockSentinel = await navigator.wakeLock.request('screen');
+                wakeLockSentinel.addEventListener('release', () => {
+                    wakeLockSentinel = null;
+                });
+            }
+        } else if (wakeLockSentinel) {
+            await wakeLockSentinel.release();
+            wakeLockSentinel = null;
+        }
+    } catch (_) {}
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && pinnedMedals.length > 0) {
+        syncScreenWakeLock();
+        silentRefreshMedals();
+    }
+});
+
+function ensurePinPollingLoop() {
+    if (pinnedMedals.length > 0 && !pinPollingTimer) {
+        pinPollingTimer = setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                silentRefreshMedals();
+            }
+        }, 30000);
+    } else if (pinnedMedals.length === 0 && pinPollingTimer) {
+        clearInterval(pinPollingTimer);
+        pinPollingTimer = null;
+    }
+}
+
+async function silentRefreshMedals() {
+    if (!resolvedEventId) return;
+    try {
+        const [lineupRows, lbRes] = await Promise.all([
+            fetchParticipantLineup(resolvedEventId),
+            supabaseClient
+                .from('event_leaderboard')
+                .select('*')
+                .eq('event_id', resolvedEventId)
+                .in('peringkat', [1, 2, 3])
+                .order('nomor_lomba', { ascending: true })
+                .order('peringkat', { ascending: true })
+        ]);
+
+        if (Array.isArray(lineupRows) && lineupRows.length > 0) {
+            publicLineupRegistrations = lineupRows;
+        }
+        if (!lbRes.error && Array.isArray(lbRes.data)) {
+            rawMedals = lbRes.data;
+        }
+
+        applyMakerSimulationState();
+        detectPinnedMedalChanges();
+        renderAllViews();
+    } catch (_) {}
+}
+
+function detectPinnedMedalChanges() {
+    const sortedK = computeOlympicRanks([...kontingenList].sort(sortStandings));
+    const sortedI = computeOlympicRanks([...individuList].sort(sortStandings));
+    const newPulses = new Set();
+
+    pinnedMedals.forEach(pin => {
+        const snapId = `${pin.type}::${pin.key}`;
+        const item = pin.type === 'kontingen'
+            ? sortedK.find(k => k.key === pin.key)
+            : sortedI.find(i => i.key === pin.key);
+        if (!item) return;
+
+        const prevTotal = prevMedalSnapshot.get(snapId);
+        if (typeof prevTotal === 'number' && item.total > prevTotal) {
+            newPulses.add(snapId);
+        }
+        prevMedalSnapshot.set(snapId, item.total);
+    });
+
+    if (newPulses.size > 0) {
+        pinPulseKeys = newPulses;
+        setTimeout(() => {
+            pinPulseKeys.clear();
+            renderFloatingPinBar();
+        }, 5000);
+    }
+}
+
+window.toggleMedalPin = function(type, encodedKey) {
+    const key = decodeURIComponent(encodedKey || '');
+    if (!key) return;
+
+    const idx = pinnedMedals.findIndex(p => p.type === type && p.key === key);
+    if (idx >= 0) {
+        pinnedMedals.splice(idx, 1);
+        prevMedalSnapshot.delete(`${type}::${key}`);
+    } else {
+        pinnedMedals.push({ type, key });
+        const list = type === 'kontingen' ? kontingenList : individuList;
+        const found = list.find(it => it.key === key);
+        prevMedalSnapshot.set(`${type}::${key}`, found ? found.total : 0);
+    }
+
+    savePinnedToStorage();
+    syncScreenWakeLock();
+    ensurePinPollingLoop();
+    renderAllViews();
+};
+
+window.clearAllMedalPins = function() {
+    pinnedMedals = [];
+    prevMedalSnapshot.clear();
+    pinPulseKeys.clear();
+    savePinnedToStorage();
+    syncScreenWakeLock();
+    ensurePinPollingLoop();
+    renderAllViews();
+};
+
+window.focusPinnedItem = function(type, encodedKey) {
+    const key = decodeURIComponent(encodedKey || '');
+    switchTab(type === 'individu' ? 'individu' : 'kontingen');
+    setTimeout(() => {
+        const row = document.querySelector(`[data-pin-row="${CSS.escape(`${type}::${key}`)}"]`);
+        if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.classList.add('ring-2', 'ring-amber-400', 'bg-amber-50');
+            setTimeout(() => row.classList.remove('ring-2', 'ring-amber-400', 'bg-amber-50'), 2200);
+        }
+    }, 60);
+};
+
+function renderFloatingPinBar() {
+    let bar = document.getElementById('floatingMedalPinBar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'floatingMedalPinBar';
+        bar.className = 'fixed bottom-3 left-3 right-3 z-50 max-w-5xl mx-auto hidden';
+        document.body.appendChild(bar);
+    }
+
+    if (pinnedMedals.length === 0) {
+        bar.classList.add('hidden');
+        document.body.classList.remove('pb-40');
+        return;
+    }
+
+    const sortedK = computeOlympicRanks([...kontingenList].sort(sortStandings));
+    const sortedI = computeOlympicRanks([...individuList].sort(sortStandings));
+
+    const cardsHtml = pinnedMedals.map(pin => {
+        const snapId = `${pin.type}::${pin.key}`;
+        const isPulsing = pinPulseKeys.has(snapId);
+        const encKey = encodeURIComponent(pin.key);
+
+        if (pin.type === 'kontingen') {
+            const k = sortedK.find(x => x.key === pin.key);
+            if (!k) return '';
+            return `
+                <div onclick="window.focusPinnedItem('kontingen', '${encKey}')" class="shrink-0 flex items-center gap-2.5 bg-slate-900/95 hover:bg-slate-800 border ${isPulsing ? 'border-amber-400 ring-2 ring-amber-400/60 animate-pulse' : 'border-slate-700'} rounded-xl px-3 py-2 cursor-pointer transition">
+                    ${renderClubMiniBadge(k.label, k.isIndividuGroup, 'w-7 h-7 text-[10px]')}
+                    <div class="min-w-0 max-w-[135px] sm:max-w-[180px]">
+                        <div class="flex items-center gap-1">
+                            <span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-blue-500/25 text-blue-200 uppercase">Rank ${escapeHtml(k.displayRank)}</span>
+                            ${isPulsing ? '<span class="text-[9px] font-black text-amber-300">+MEDALI!</span>' : ''}
+                        </div>
+                        <p class="text-[11px] font-black text-white uppercase truncate mt-0.5">${escapeHtml(k.label)}</p>
+                    </div>
+                    <div class="flex items-center gap-1 text-[10px] font-black tabular-nums pl-1 border-l border-slate-700">
+                        <span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950" title="Emas">G:${k.emas}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-slate-300 text-slate-900" title="Perak">S:${k.perak}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-orange-600 text-white" title="Perunggu">B:${k.perunggu}</span>
+                    </div>
+                    <button type="button" onclick="event.stopPropagation(); window.toggleMedalPin('kontingen', '${encKey}')" class="ml-0.5 w-6 h-6 rounded-lg bg-white/10 hover:bg-red-500/80 text-slate-300 hover:text-white font-black text-xs flex items-center justify-center transition cursor-pointer" title="Lepas Pin">&times;</button>
+                </div>
+            `;
+        } else {
+            const ind = sortedI.find(x => x.key === pin.key);
+            if (!ind) return '';
+            return `
+                <div onclick="window.focusPinnedItem('individu', '${encKey}')" class="shrink-0 flex items-center gap-2.5 bg-slate-900/95 hover:bg-slate-800 border ${isPulsing ? 'border-amber-400 ring-2 ring-amber-400/60 animate-pulse' : 'border-slate-700'} rounded-xl px-3 py-2 cursor-pointer transition">
+                    ${renderClubMiniBadge(ind.klubLabel, ind.klubLabel === 'Individu / Non-Klub', 'w-7 h-7 text-[10px]')}
+                    <div class="min-w-0 max-w-[135px] sm:max-w-[180px]">
+                        <div class="flex items-center gap-1">
+                            <span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-emerald-500/25 text-emerald-200 uppercase">Atlet #${escapeHtml(ind.displayRank)}</span>
+                            ${isPulsing ? '<span class="text-[9px] font-black text-amber-300">+MEDALI!</span>' : ''}
+                        </div>
+                        <p class="text-[11px] font-black text-white uppercase truncate mt-0.5">${escapeHtml(ind.label)}</p>
+                    </div>
+                    <div class="flex items-center gap-1 text-[10px] font-black tabular-nums pl-1 border-l border-slate-700">
+                        <span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950" title="Emas">G:${ind.emas}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-slate-300 text-slate-900" title="Perak">S:${ind.perak}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-orange-600 text-white" title="Perunggu">B:${ind.perunggu}</span>
+                    </div>
+                    <button type="button" onclick="event.stopPropagation(); window.toggleMedalPin('individu', '${encKey}')" class="ml-0.5 w-6 h-6 rounded-lg bg-white/10 hover:bg-red-500/80 text-slate-300 hover:text-white font-black text-xs flex items-center justify-center transition cursor-pointer" title="Lepas Pin">&times;</button>
+                </div>
+            `;
+        }
+    }).filter(Boolean).join('');
+
+    if (!cardsHtml) {
+        bar.classList.add('hidden');
+        document.body.classList.remove('pb-40');
+        return;
+    }
+
+    bar.innerHTML = `
+        <div class="bg-slate-950/95 backdrop-blur-md text-white rounded-2xl border-2 border-amber-400/80 shadow-2xl p-2.5">
+            <div class="flex items-center justify-between gap-2 px-1 pb-2 border-b border-slate-800/90 text-[10px]">
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-amber-400 uppercase tracking-wider">📌 Live Pin (${pinnedMedals.length})</span>
+                    <span class="inline-flex items-center gap-1 text-emerald-300 font-bold">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Auto 30s
+                    </span>
+                </div>
+                <button type="button" onclick="window.clearAllMedalPins()" class="text-[10px] font-bold text-slate-400 hover:text-red-400 transition cursor-pointer">Hapus Semua</button>
+            </div>
+            <div class="flex items-center gap-2 overflow-x-auto pt-2 pb-0.5">
+                ${cardsHtml}
+            </div>
+        </div>
+    `;
+
+    bar.classList.remove('hidden');
+    document.body.classList.add('pb-40');
+}
 
 function getClubInitials(label) {
     const words = String(label || '')
@@ -614,17 +876,24 @@ function renderAllViews() {
                 `;
             }
 
+            const isPinnedK = isItemPinned('kontingen', k.key);
+            const encKeyK = encodeURIComponent(k.key);
             html += `
-                <tr class="hover:bg-blue-50/40 transition cursor-pointer ${isTop1 ? 'bg-amber-50/50' : ''}" onclick="document.getElementById('${detailId}').classList.toggle('hidden')">
+                <tr data-pin-row="kontingen::${escapeHtml(k.key)}" class="hover:bg-blue-50/40 transition cursor-pointer ${isPinnedK ? 'bg-amber-50/80' : (isTop1 ? 'bg-amber-50/50' : '')}" onclick="document.getElementById('${detailId}').classList.toggle('hidden')">
                     <td class="py-3.5 px-3 text-center">${rankBadgeHtml}</td>
                     <td class="py-3.5 px-3">
-                        <div class="flex items-center gap-2">
-                            ${renderClubMiniBadge(k.label, k.isIndividuGroup, 'w-6 h-6 text-[10px]')}
-                            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                                <span class="font-black text-slate-900 uppercase">${escapeHtml(k.label)}</span>
-                                ${k.isIndividuGroup ? '<span class="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded uppercase">Individu</span>' : ''}
-                                <span class="text-[10px] text-blue-600 font-bold">▾</span>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${renderClubMiniBadge(k.label, k.isIndividuGroup, 'w-6 h-6 text-[10px]')}
+                                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                                    <span class="font-black text-slate-900 uppercase">${escapeHtml(k.label)}</span>
+                                    ${k.isIndividuGroup ? '<span class="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded uppercase">Individu</span>' : ''}
+                                    <span class="text-[10px] text-blue-600 font-bold">▾</span>
+                                </div>
                             </div>
+                            <button type="button" onclick="event.stopPropagation(); window.toggleMedalPin('kontingen', '${encKeyK}')" class="shrink-0 px-2 py-1 rounded-lg border text-[10px] font-black transition cursor-pointer ${isPinnedK ? 'bg-amber-400 border-amber-500 text-slate-950 shadow-xs' : 'bg-slate-100 hover:bg-amber-100 border-slate-200 text-slate-500 hover:text-amber-900'}" title="${isPinnedK ? 'Lepas Pin Klub' : 'Pin Klub ke Layar Bawah'}">
+                                ${isPinnedK ? '📌 Pinned' : '📌'}
+                            </button>
                         </div>
                     </td>
                     <td class="py-3.5 px-2 text-center font-bold text-slate-500">${k.athleteCount}</td>
@@ -670,11 +939,15 @@ function renderAllViews() {
                     .join('')
                 : `<span class="inline-block text-[10px] font-semibold text-slate-400 mt-0.5">${escapeHtml([ind.kelompokUmur, ind.gender].filter(Boolean).join(' • ') || 'Terdaftar')}</span>`;
 
+            const isPinnedI = isItemPinned('individu', ind.key);
+            const encKeyI = encodeURIComponent(ind.key);
             html += `
-                <tr class="hover:bg-blue-50/40 transition ${isTop1 ? 'bg-amber-50/50' : ''}">
+                <tr data-pin-row="individu::${escapeHtml(ind.key)}" class="hover:bg-blue-50/40 transition ${isPinnedI ? 'bg-amber-50/80' : (isTop1 ? 'bg-amber-50/50' : '')}">
                     <td class="py-3.5 px-3 text-center font-black ${hasMedals ? 'text-amber-600' : 'text-slate-400'}">${ind.displayRank}</td>
                     <td class="py-3.5 px-3">
-                        <p class="font-black text-slate-900 uppercase flex items-center gap-1.5 flex-wrap">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="font-black text-slate-900 uppercase flex items-center gap-1.5 flex-wrap">
                             <span>${escapeHtml(ind.label)}</span>
                             ${(isEventMaker && simulateAllParticipants) ? (
                                 ind.hasAntrian && !ind.hasLunas
@@ -691,6 +964,11 @@ function renderAllViews() {
                             <p class="text-[11px] font-bold text-slate-500 truncate">${escapeHtml(ind.klubLabel)}</p>
                         </div>
                         <div>${badgesNomor}</div>
+                            </div>
+                            <button type="button" onclick="window.toggleMedalPin('individu', '${encKeyI}')" class="shrink-0 px-2 py-1 rounded-lg border text-[10px] font-black transition cursor-pointer ${isPinnedI ? 'bg-amber-400 border-amber-500 text-slate-950 shadow-xs' : 'bg-slate-100 hover:bg-amber-100 border-slate-200 text-slate-500 hover:text-amber-900'}" title="${isPinnedI ? 'Lepas Pin Atlet' : 'Pin Atlet ke Layar Bawah'}">
+                                ${isPinnedI ? '📌 Pinned' : '📌'}
+                            </button>
+                        </div>
                     </td>
                     <td class="py-3.5 px-2 text-center font-bold text-slate-500">${ind.entryCount}</td>
                     <td class="py-3.5 px-2 text-center font-black ${ind.emas > 0 ? 'text-amber-600' : 'text-slate-300'}">${ind.emas}</td>
@@ -759,6 +1037,8 @@ function renderAllViews() {
         }
         panelRincian.innerHTML = rincianHtml;
     }
+
+    renderFloatingPinBar();
 }
 
 function switchTab(tabName) {
@@ -906,6 +1186,10 @@ async function loadMedalData() {
         rawMedals = (!lbRes.error && Array.isArray(lbRes.data)) ? lbRes.data : [];
 
         applyMakerSimulationState();
+        loadPinnedFromStorage();
+        detectPinnedMedalChanges();
+        syncScreenWakeLock();
+        ensurePinPollingLoop();
 
         loadingEl.classList.add('hidden');
         switchTab(activeTab);
