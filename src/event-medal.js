@@ -12,6 +12,76 @@ let isEventMaker = false;
 let simulateAllParticipants = false;
 let makerAllRegistrations = [];
 let publicLineupRegistrations = [];
+let clubLogoMap = new Map();
+
+function getClubInitials(label) {
+    const words = String(label || '')
+        .replace(/[^a-zA-Z0-9\s]/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (words.length === 0) return '🏊';
+    if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+    return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+function getClubBadgeTint(label) {
+    const tints = [
+        'bg-blue-100 text-blue-800 border-blue-200',
+        'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'bg-amber-100 text-amber-900 border-amber-200',
+        'bg-indigo-100 text-indigo-800 border-indigo-200',
+        'bg-cyan-100 text-cyan-800 border-cyan-200',
+        'bg-rose-100 text-rose-800 border-rose-200'
+    ];
+    let hash = 0;
+    const str = String(label || '');
+    for (let i = 0; i < str.length; i++) {
+        hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+    }
+    return tints[hash % tints.length];
+}
+
+function renderClubMiniBadge(clubLabel, isIndividuGroup = false, sizeClass = 'w-6 h-6 text-[10px]') {
+    const clean = String(clubLabel || '').trim();
+    const key = clean.toLowerCase().replace(/\s+/g, ' ');
+    const logoUrl = !isIndividuGroup ? (clubLogoMap.get(clean.toLowerCase()) || clubLogoMap.get(key) || '') : '';
+    const initials = isIndividuGroup ? '👤' : getClubInitials(clean);
+    const tint = isIndividuGroup
+        ? 'bg-purple-100 text-purple-700 border-purple-200'
+        : getClubBadgeTint(clean);
+
+    const fallbackSpan = `<span class="w-full h-full flex items-center justify-center font-black leading-none ${tint}">${escapeHtml(initials)}</span>`;
+
+    if (logoUrl) {
+        return `<span class="inline-flex items-center justify-center ${sizeClass} rounded-full bg-white border border-slate-200 shadow-xs overflow-hidden shrink-0 select-none" title="${escapeHtml(clean)}">
+            <img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(clean)}" class="w-full h-full object-contain p-0.5" loading="lazy" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';">
+            <span style="display:none" class="w-full h-full items-center justify-center font-black leading-none ${tint}">${escapeHtml(initials)}</span>
+        </span>`;
+    }
+
+    return `<span class="inline-flex items-center justify-center ${sizeClass} rounded-full border shadow-xs overflow-hidden shrink-0 select-none" title="${escapeHtml(clean)}">${fallbackSpan}</span>`;
+}
+
+async function fetchClubLogos() {
+    try {
+        const { data, error } = await supabaseClient
+            .from('clubs')
+            .select('*');
+        if (error || !Array.isArray(data)) return;
+
+        const nextMap = new Map();
+        data.forEach(c => {
+            const rawName = String(c.club_name || c.nama_klub || c.name || '').trim();
+            const logoUrl = String(c.logo_url || c.logo || c.club_logo || c.image_url || c.avatar_url || '').trim();
+            if (rawName && logoUrl) {
+                nextMap.set(rawName.toLowerCase(), logoUrl);
+                nextMap.set(rawName.toLowerCase().replace(/\s+/g, ' '), logoUrl);
+            }
+        });
+        clubLogoMap = nextMap;
+    } catch (_) {}
+}
 
 function escapeHtml(str) {
     return String(str ?? '')
@@ -548,10 +618,13 @@ function renderAllViews() {
                 <tr class="hover:bg-blue-50/40 transition cursor-pointer ${isTop1 ? 'bg-amber-50/50' : ''}" onclick="document.getElementById('${detailId}').classList.toggle('hidden')">
                     <td class="py-3.5 px-3 text-center">${rankBadgeHtml}</td>
                     <td class="py-3.5 px-3">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="font-black text-slate-900 uppercase">${escapeHtml(k.label)}</span>
-                            ${k.isIndividuGroup ? '<span class="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded uppercase">Individu</span>' : ''}
-                            <span class="text-[10px] text-blue-600 font-bold">▾</span>
+                        <div class="flex items-center gap-2">
+                            ${renderClubMiniBadge(k.label, k.isIndividuGroup, 'w-6 h-6 text-[10px]')}
+                            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                                <span class="font-black text-slate-900 uppercase">${escapeHtml(k.label)}</span>
+                                ${k.isIndividuGroup ? '<span class="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded uppercase">Individu</span>' : ''}
+                                <span class="text-[10px] text-blue-600 font-bold">▾</span>
+                            </div>
                         </div>
                     </td>
                     <td class="py-3.5 px-2 text-center font-bold text-slate-500">${k.athleteCount}</td>
@@ -613,7 +686,10 @@ function renderAllViews() {
                                         : '<span class="text-[9px] font-black bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded uppercase">Lunas</span>')
                             ) : ''}
                         </p>
-                        <p class="text-[11px] font-bold text-slate-500">🏠 ${escapeHtml(ind.klubLabel)}</p>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            ${renderClubMiniBadge(ind.klubLabel, ind.klubLabel === 'Individu / Non-Klub', 'w-4 h-4 text-[8px]')}
+                            <p class="text-[11px] font-bold text-slate-500 truncate">${escapeHtml(ind.klubLabel)}</p>
+                        </div>
                         <div>${badgesNomor}</div>
                     </td>
                     <td class="py-3.5 px-2 text-center font-bold text-slate-500">${ind.entryCount}</td>
@@ -662,7 +738,10 @@ function renderAllViews() {
                         <span class="text-2xl">${getMedalIcon(item.peringkat)}</span>
                         <div>
                             <p class="font-black text-slate-800 text-xs md:text-sm uppercase">${escapeHtml(item.nama_peserta)}</p>
-                            <p class="text-[11px] font-bold text-slate-500">🏠 ${escapeHtml(normalizeKontingenLabel(item.klub_asal).label)}</p>
+                            <div class="flex items-center gap-1.5 mt-0.5">
+                                ${renderClubMiniBadge(normalizeKontingenLabel(item.klub_asal).label, normalizeKontingenLabel(item.klub_asal).isIndividuGroup, 'w-4 h-4 text-[8px]')}
+                                <p class="text-[11px] font-bold text-slate-500 truncate">${escapeHtml(normalizeKontingenLabel(item.klub_asal).label)}</p>
+                            </div>
                         </div>
                     </div>
                     <span class="font-mono text-xs font-black bg-sky-100 text-sky-800 px-2.5 py-1 rounded-lg">⏱️ ${escapeHtml(item.catatan_waktu || '-')}</span>
@@ -770,7 +849,8 @@ async function loadMedalData() {
                 .in('peringkat', [1, 2, 3])
                 .order('nomor_lomba', { ascending: true })
                 .order('peringkat', { ascending: true }),
-            supabaseClient.auth.getSession()
+            supabaseClient.auth.getSession(),
+            fetchClubLogos()
         ]);
 
         const currentUserId = sessionRes?.data?.session?.user?.id || null;
