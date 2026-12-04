@@ -47,3 +47,38 @@ self.addEventListener('fetch', (event) => {
             })
     );
 });
+
+// --- OFFLINE FALLBACK UNTUK PRINT STARTLIST (NON-DESTRUCTIVE) ---
+self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (req.method !== 'GET') return;
+
+    const url = new URL(req.url);
+    if (url.origin !== self.location.origin) return;
+
+    const isStartlistOrAsset =
+        url.pathname.includes('print-startlist') ||
+        url.pathname.startsWith('/assets/') ||
+        url.pathname.startsWith('/book/');
+
+    if (!isStartlistOrAsset) return;
+
+    event.respondWith(
+        fetch(req)
+            .then((networkRes) => {
+                if (networkRes && networkRes.ok) {
+                    const copy = networkRes.clone();
+                    caches.open('f1s-startlist-assets-v1').then((cache) => cache.put(req, copy));
+                }
+                return networkRes;
+            })
+            .catch(async () => {
+                const cache = await caches.open('f1s-startlist-assets-v1');
+                const cachedExact = await cache.match(req);
+                if (cachedExact) return cachedExact;
+                const cachedIgnoreSearch = await cache.match(req, { ignoreSearch: true });
+                if (cachedIgnoreSearch) return cachedIgnoreSearch;
+                return caches.match(req, { ignoreSearch: true });
+            })
+    );
+});
