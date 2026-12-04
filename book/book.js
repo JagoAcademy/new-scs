@@ -1,5 +1,16 @@
 import { supabaseClient } from '../src/supabase.js';
 
+function getAthleteUniqueKey(row) {
+    const f1Id = String(row.f1_id || '').trim().toUpperCase();
+    if (f1Id) return `F1:${f1Id}`;
+    const nama = String(row.nama_peserta || '').trim().toUpperCase();
+    const klub = String(row.klub_asal || 'INDIVIDU').trim().toUpperCase();
+    const ku = String(row.kelompok_umur || '').trim().toUpperCase();
+    const gender = String(row.gender || '').trim().toUpperCase();
+    return `GUEST:${nama}|${klub}|${ku}|${gender}`;
+}
+
+
 let LINTASAN_MAX = 10; 
 let currentEventId = null;
 let currentEventData = null;
@@ -312,16 +323,17 @@ async function fetchAndSyncParticipants(showFeedback = false) {
 
     const rows = peserta || [];
     prepareData(rows);
+    const uniqueAthleteCount = new Set(rows.map(getAthleteUniqueKey)).size;
 
     const badgeEl = document.getElementById('badgePesertaLunas');
     if (badgeEl) {
-        badgeEl.innerText = `${rows.length} Atlet Lunas`;
+        badgeEl.innerText = `${uniqueAthleteCount} Atlet Lunas`;
     }
 
     if (showFeedback) {
         renderSidebarList();
         renderKertasA4();
-        alert(`✅ Data peserta berhasil diperbarui!\n\n• Total pendaftar Lunas: ${rows.length} atlet (${allFlattenedData.length} nomor lomba).\n• Urutan acara tetap terjaga. Klik "💾 Kunci Start List" untuk menyimpan hasil update ke database.`);
+        alert(`✅ Data peserta berhasil diperbarui!\n\n• Total pendaftar Lunas: ${uniqueAthleteCount} atlet (${allFlattenedData.length} nomor lomba).\n• Urutan acara tetap terjaga. Klik "💾 Kunci Start List" untuk menyimpan hasil update ke database.`);
     }
 }
 

@@ -1,5 +1,16 @@
 import { supabaseClient } from './supabase.js';
 
+function getAthleteUniqueKey(row) {
+    const f1Id = String(row.f1_id || '').trim().toUpperCase();
+    if (f1Id) return `F1:${f1Id}`;
+    const nama = String(row.nama_peserta || '').trim().toUpperCase();
+    const klub = String(row.klub_asal || 'INDIVIDU').trim().toUpperCase();
+    const ku = String(row.kelompok_umur || '').trim().toUpperCase();
+    const gender = String(row.gender || '').trim().toUpperCase();
+    return `GUEST:${nama}|${klub}|${ku}|${gender}`;
+}
+
+
 let currentEventId = null;
 let currentPayMethod = 'transfer';
 let eventTitle = '';
@@ -762,6 +773,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                             clubRecapMap.set(key, {
                                 klub: label,
                                 jumlahPeserta: 0,
+                                athleteKeys: new Set(),
                                 totalNomorLomba: 0,
                                 tiketLunas: 0,
                                 tiketPending: 0,
@@ -777,7 +789,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                         if (!isLunas) return;
 
                         const bucket = getClubBucket(row.klub_asal);
-                        bucket.jumlahPeserta += 1;
+                        bucket.athleteKeys.add(getAthleteUniqueKey(row));
+                        bucket.jumlahPeserta = bucket.athleteKeys.size;
                         const countNomor = Array.isArray(row.nomor_lomba) ? row.nomor_lomba.length : 0;
                         bucket.totalNomorLomba += countNomor;
                         bucket.biayaLomba += Number(row.total_biaya || 0);
@@ -924,13 +937,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function loadEventStats() {
     try {
-        const { count: countPeserta, error: errPeserta } = await supabaseClient
+        const { data: rowsPeserta, error: errPeserta } = await supabaseClient
             .from('event_registrations')
-            .select('*', { count: 'exact', head: true })
+            .select('f1_id, nama_peserta, klub_asal, kelompok_umur, gender')
             .eq('event_id', currentEventId)
             .eq('status_pembayaran', 'Lunas');
         
-        if (!errPeserta) document.getElementById('statPeserta').innerText = countPeserta || 0;
+        if (!errPeserta) {
+            const uniqueCount = new Set((rowsPeserta || []).map(getAthleteUniqueKey)).size;
+            document.getElementById('statPeserta').innerText = uniqueCount;
+        }
 
         const { data: heatsData, error: errHeats } = await supabaseClient
             .from('event_heats')
@@ -1167,7 +1183,7 @@ async function buildClubTicketRecapData() {
     const [regRes, tixRes] = await Promise.all([
         supabaseClient
             .from('event_registrations')
-            .select('id, klub_asal, nama_peserta, status_pembayaran')
+            .select('id, f1_id, klub_asal, nama_peserta, kelompok_umur, gender, status_pembayaran')
             .eq('event_id', currentEventId),
         supabaseClient
             .from('event_tickets')
@@ -1188,6 +1204,7 @@ async function buildClubTicketRecapData() {
             clubMap.set(key, {
                 klub: clean,
                 pesertaCount: 0,
+                athleteKeys: new Set(),
                 tiketLunas: 0,
                 tiketPending: 0,
                 totalNominalLunas: 0,
@@ -1200,7 +1217,9 @@ async function buildClubTicketRecapData() {
 
     regRows.forEach(r => {
         if (String(r.status_pembayaran || '').toLowerCase() === 'lunas') {
-            ensureClub(r.klub_asal).pesertaCount += 1;
+            const clubEntry = ensureClub(r.klub_asal);
+            clubEntry.athleteKeys.add(getAthleteUniqueKey(r));
+            clubEntry.pesertaCount = clubEntry.athleteKeys.size;
         }
     });
 
