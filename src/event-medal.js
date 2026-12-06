@@ -342,9 +342,7 @@ function buildAggregations(medals, registrations) {
     registrations.forEach(reg => {
         const klubInfo = normalizeKontingenLabel(reg.klub_asal);
         const nama = String(reg.nama_peserta || 'Tanpa Nama').trim();
-        const athleteUid = reg.f1_id
-            ? `f1_${String(reg.f1_id).trim().toLowerCase()}`
-            : `nm_${nama.toLowerCase()}__${klubInfo.key}`;
+        const athleteUid = `${nama.toLowerCase().replace(/\s+/g, ' ')}__${klubInfo.key}`;
         const entries = countNomorLomba(reg.nomor_lomba);
 
         uniqueGlobalAthletes.add(athleteUid);
@@ -790,12 +788,23 @@ function applyMakerSimulationState() {
     const lunasList = makerAllRegistrations.filter(r => String(r.status_pembayaran || '').toLowerCase() === 'lunas');
     const antrianList = makerAllRegistrations.filter(r => String(r.status_pembayaran || '').toLowerCase() !== 'lunas');
 
+    const toUniqueAthleteKey = (r) => {
+        const klubInfo = normalizeKontingenLabel(r.klub_asal);
+        const nama = String(r.nama_peserta || 'Tanpa Nama').trim().toLowerCase().replace(/\s+/g, ' ');
+        return `${nama}__${klubInfo.key}`;
+    };
+    const lunasAthleteSet = new Set(lunasList.map(toUniqueAthleteKey));
+    const antrianOnlySet = new Set(
+        antrianList.map(toUniqueAthleteKey).filter(k => !lunasAthleteSet.has(k))
+    );
+    const totalUniqueAthletes = new Set([...lunasAthleteSet, ...antrianOnlySet]);
+
     const statsEl = document.getElementById('makerSimulasiStats');
     const labelEl = document.getElementById('labelSimulasiPeserta');
     const badgeEl = document.getElementById('makerSimulasiBadge');
 
     if (statsEl) {
-        statsEl.innerHTML = `Data terdaftar: <strong class="text-emerald-700">${lunasList.length} Lunas</strong> • <strong class="text-amber-700">${antrianList.length} Antrian</strong> (Belum Bayar / Proses) • Total Simulasi: <strong class="text-slate-900">${makerAllRegistrations.length} Data</strong>.`;
+        statsEl.innerHTML = `Peserta unik: <strong class="text-emerald-700">${lunasAthleteSet.size} Lunas</strong> • <strong class="text-amber-700">${antrianOnlySet.size} Antrian Baru</strong> • Total Simulasi: <strong class="text-slate-900">${totalUniqueAthletes.size} Atlet</strong> (${makerAllRegistrations.length} baris).`;
     }
     if (labelEl) {
         labelEl.innerText = simulateAllParticipants ? 'Semua (Lunas + Antrian)' : 'Lunas Saja';
