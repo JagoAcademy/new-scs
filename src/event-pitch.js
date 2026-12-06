@@ -504,7 +504,7 @@ function renderFilmstrip() {
     container.innerHTML = slides.map((s, idx) => {
         const active = idx === activeSlideIndex;
         return `
-            <button type="button" data-idx="${idx}" class="canvas-thumb min-w-[130px] lg:w-full text-left p-2 rounded-xl border transition shrink-0 ${active ? 'bg-slate-800 border-cyan-400 ring-2 ring-cyan-400/30' : 'bg-slate-950 border-slate-800 hover:border-slate-600'}">
+            <button type="button" data-idx="${idx}" class="canvas-thumb min-w-[130px] md:min-w-0 md:w-full text-left p-2 rounded-xl border transition shrink-0 ${active ? 'bg-slate-800 border-cyan-400 ring-2 ring-cyan-400/30' : 'bg-slate-950 border-slate-800 hover:border-slate-600'}">
                 <div class="flex items-center justify-between mb-1">
                     <span class="text-[10px] font-black uppercase ${active ? 'text-cyan-300' : 'text-slate-400'}">Canvas ${idx + 1}</span>
                     <span class="text-[9px] font-mono text-slate-500">${esc(s.theme)}</span>
@@ -671,36 +671,36 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
 
     if (layout === 'cover') {
         const heroLogoBox = logoUrl
-            ? `<img src="${esc(logoUrl)}" class="max-h-20 sm:max-h-28 w-auto object-contain bg-white rounded-2xl p-3 shadow-xl mx-auto">`
-            : `<div class="px-5 py-4 rounded-2xl border-2 border-dashed border-current/25 text-center">
-                <p class="text-[10px] font-black uppercase tracking-widest opacity-65">OFFICIAL PARTNER</p>
-                <p style="${t.accentStyle}" class="text-lg sm:text-2xl font-black mt-1">${esc(brandName)}</p>
+            ? `<img src="${esc(logoUrl)}" class="max-h-14 md:max-h-20 xl:max-h-24 w-auto object-contain bg-white rounded-xl p-2.5 shadow-lg mx-auto">`
+            : `<div class="px-4 py-3 rounded-2xl border-2 border-dashed border-current/25 text-center">
+                <p class="text-[9px] font-black uppercase tracking-widest opacity-65">OFFICIAL PARTNER</p>
+                <p style="${t.accentStyle}" class="text-base md:text-xl xl:text-2xl font-black mt-0.5">${esc(brandName)}</p>
                </div>`;
 
         bodyHtml = `
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center my-auto">
-                <div class="lg:col-span-7 space-y-2.5 sm:space-y-4">
-                    <h2 class="text-xl sm:text-3xl lg:text-4xl font-black leading-tight tracking-tight">${esc(slide.title)}</h2>
-                    <p style="${t.subStyle}" class="text-xs sm:text-sm leading-relaxed">${esc(slide.subtitle)}</p>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 xl:gap-6 items-center my-auto min-h-0">
+                <div class="md:col-span-7 space-y-2 md:space-y-2.5 xl:space-y-3.5">
+                    <h2 class="text-lg md:text-2xl xl:text-4xl font-black leading-tight tracking-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-[11px] md:text-xs xl:text-sm leading-relaxed line-clamp-3">${esc(slide.subtitle)}</p>
                     ${items.length > 0 ? `
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 md:gap-2 pt-0.5">
                             ${items.slice(0, 3).map(it => `
-                                <div style="${t.cardStyle}" class="rounded-xl border px-3 py-2">
-                                    <p style="${t.accentStyle}" class="text-[8px] font-black uppercase tracking-wider">${esc(it.tag)}</p>
-                                    <p class="text-[11px] sm:text-xs font-black mt-0.5 leading-tight">${esc(it.heading)}</p>
+                                <div style="${t.cardStyle}" class="rounded-xl border px-2.5 py-1.5 md:py-2">
+                                    <p style="${t.accentStyle}" class="text-[7px] md:text-[8px] font-black uppercase tracking-wider truncate">${esc(it.tag)}</p>
+                                    <p class="text-[10px] md:text-[11px] xl:text-xs font-black mt-0.5 leading-tight line-clamp-2">${esc(it.heading)}</p>
                                 </div>
                             `).join('')}
                         </div>
                     ` : ''}
                 </div>
-                <div class="lg:col-span-5">
-                    <div style="${t.cardStyle}" class="rounded-2xl sm:rounded-3xl border p-4 sm:p-6 flex flex-col items-center justify-center text-center gap-3">
+                <div class="md:col-span-5">
+                    <div style="${t.cardStyle}" class="rounded-2xl border p-3 md:p-4 xl:p-5 flex flex-col items-center justify-center text-center gap-2">
                         ${slide.imageUrl
-                            ? `<img src="${esc(slide.imageUrl)}" class="w-full h-32 sm:h-40 object-cover rounded-xl shadow">`
+                            ? `<img src="${esc(slide.imageUrl)}" class="w-full h-24 md:h-28 xl:h-36 object-cover rounded-xl shadow">`
                             : heroLogoBox}
-                        <div class="pt-1">
-                            <p class="text-[9px] font-black uppercase tracking-widest opacity-70">PREPARED EXCLUSIVELY FOR</p>
-                            <p class="text-xs sm:text-sm font-black uppercase mt-0.5">${esc(brandName)}</p>
+                        <div>
+                            <p class="text-[8px] font-black uppercase tracking-widest opacity-70">PREPARED EXCLUSIVELY FOR</p>
+                            <p class="text-[11px] md:text-xs xl:text-sm font-black uppercase mt-0.5">${esc(brandName)}</p>
                         </div>
                     </div>
                 </div>
@@ -788,8 +788,8 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
             : `<span class="text-[8px] font-black text-amber-700 uppercase">${esc(brandName)}</span>`;
 
         bodyHtml = `
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center my-auto">
-                <div class="lg:col-span-7 space-y-2.5 sm:space-y-3.5">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 xl:gap-6 items-center my-auto">
+                <div class="md:col-span-7 space-y-2 xl:space-y-3">
                     <h2 class="text-lg sm:text-2xl lg:text-3xl font-black leading-tight">${esc(slide.title)}</h2>
                     <p style="${t.subStyle}" class="text-xs sm:text-sm leading-relaxed">${esc(slide.subtitle)}</p>
                     <div class="space-y-2 pt-1">
@@ -804,7 +804,7 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
                         `).join('')}
                     </div>
                 </div>
-                <div class="lg:col-span-5 flex justify-center">
+                <div class="md:col-span-5 flex justify-center">
                     <div class="w-full max-w-[260px] rounded-[1.75rem] bg-slate-900 border-4 border-slate-700 p-2.5 shadow-2xl text-slate-900">
                         <div class="bg-red-600 text-white text-center py-1.5 rounded-t-xl">
                             <p class="text-[9px] font-black tracking-widest uppercase">🔴 LIVE RESULT SCS</p>
@@ -843,8 +843,8 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
                </div>`;
 
         bodyHtml = `
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center my-auto">
-                <div class="lg:col-span-5 space-y-2.5">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 xl:gap-6 items-center my-auto">
+                <div class="md:col-span-5 space-y-2">
                     <h2 class="text-lg sm:text-2xl font-black leading-tight">${esc(slide.title)}</h2>
                     <p style="${t.subStyle}" class="text-xs sm:text-sm leading-relaxed">${esc(slide.subtitle)}</p>
                     <div class="space-y-1.5 pt-1">
@@ -856,7 +856,7 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
                         `).join('')}
                     </div>
                 </div>
-                <div class="lg:col-span-7">
+                <div class="md:col-span-7">
                     ${visualBox}
                 </div>
             </div>
@@ -907,7 +907,7 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
     }
 
     return `
-        <div style="${t.bgStyle}" class="w-full h-full p-5 sm:p-8 lg:p-10 flex flex-col justify-between relative overflow-hidden">
+        <div style="${t.bgStyle}" class="w-full h-full p-4 md:p-5 xl:p-9 flex flex-col justify-between relative overflow-hidden">
             ${headerBar}
             ${bodyHtml}
             ${footerBar}
