@@ -618,8 +618,11 @@ window.loadInvoiceManualQueue = async function() {
                 </div>
                 
                 <div class="flex gap-2 mt-3 pt-3 border-t border-slate-200">
-                    <button onclick="lunasiInvoicePembukuan(${inv.id}, '${inv.no_invoice}', '${inv.nama_murid}', ${totalVal})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2.5 rounded-lg text-xs transition shadow-sm">
+                    <button onclick="lunasiInvoicePembukuan(${inv.id}, '${inv.no_invoice}', '${inv.nama_murid}', ${totalVal})" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2.5 rounded-lg text-xs transition shadow-sm">
                         ✅ Tandai Lunas & Masuk ke Kas
+                    </button>
+                    <button onclick="window.hapusInvoicePembukuan(${inv.id})" class="bg-red-500 hover:bg-red-600 text-white font-bold px-3 py-2.5 rounded-lg text-xs transition shadow-sm" title="Hapus Invoice">
+                        🗑️ Hapus
                     </button>
                 </div>
             </div>`;
@@ -665,6 +668,23 @@ window.cetakUlangInvoice = function(idInvoice) {
     document.getElementById('page-dashboard').classList.remove('block');
     document.getElementById('page-invoice-print').classList.remove('hidden');
     document.getElementById('page-invoice-print').classList.add('block');
+};
+
+window.hapusInvoicePembukuan = async function(idInvoice) {
+    const inv = pendingInvoices.find(i => i.id === idInvoice);
+    const label = inv ? `${inv.no_invoice} (${inv.nama_murid})` : `#${idInvoice}`;
+    if (!confirm(`🗑️ Yakin ingin menghapus invoice ${label}?\nData invoice akan dihapus permanen dari database!`)) return;
+
+    try {
+        const { error } = await supaJR.from('invoices').delete().eq('id', idInvoice);
+        if (error) throw error;
+
+        alert("🗑️ Invoice berhasil dihapus!");
+        loadInvoiceManualQueue();
+    } catch (e) {
+        alert("Gagal menghapus invoice: " + e.message);
+        console.error(e);
+    }
 };
 
 window.lunasiInvoicePembukuan = async function(idInvoice, noInvoice, namaSiswa, total) {
