@@ -2,7 +2,7 @@ import { supabaseClient } from './supabase.js';
 
 let currentEventId = null;
 let allHeats = [];
-let currentSelectedEventNumber = null;
+let currentSelectedEventNumber = 'ALL';
 let activeSponsors = [];
 let activeRegFilter = null;
 
@@ -268,6 +268,7 @@ async function fetchHeatsData(isFirstLoad = false) {
 
         if (isFirstLoad) {
             populateEventDropdown();
+            renderResults(currentSelectedEventNumber);
         } else {
             if (currentSelectedEventNumber) {
                 renderResults(currentSelectedEventNumber);
@@ -282,7 +283,7 @@ async function fetchHeatsData(isFirstLoad = false) {
 
 function populateEventDropdown() {
     const selectEvent = document.getElementById('selectEvent');
-    selectEvent.innerHTML = '<option value="">-- Pilih Nomor Lomba --</option>';
+    selectEvent.innerHTML = '<option value="ALL">-- Semua Nomor Lomba --</option>';
 
     const uniqueEvents = [...new Map(allHeats.map(item => [item.event_number, item])).values()];
     uniqueEvents.forEach(ev => {
@@ -291,14 +292,8 @@ function populateEventDropdown() {
     });
 
     selectEvent.addEventListener('change', (e) => {
-        currentSelectedEventNumber = e.target.value;
+        currentSelectedEventNumber = e.target.value || 'ALL';
         renderResults(currentSelectedEventNumber);
-    });
-
-    document.getElementById('btnShowAll').addEventListener('click', () => {
-        selectEvent.value = "";
-        currentSelectedEventNumber = 'ALL';
-        renderResults('ALL');
     });
 }
 
