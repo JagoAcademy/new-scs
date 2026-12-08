@@ -411,7 +411,8 @@ function renderResults(eventNumber) {
                 matchedSponsors = activeSponsors;
             }
 
-            const spIndex = index % matchedSponsors.length;
+            const evNum = parseInt(heat.event_number) || 1;
+            const spIndex = Math.abs(evNum - 1) % matchedSponsors.length;
             const sp = matchedSponsors[spIndex];
             const spLogo = sp.logo_url || '/images/logo.png';
             const link = sp.link_url || '#';
