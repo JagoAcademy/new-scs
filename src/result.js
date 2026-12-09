@@ -221,17 +221,23 @@ async function fetchSponsors() {
             const logo = sp.logo_url || '/images/logo.png';
             const link = sp.link_url || '#';
 
+            const hasValidLink = link && link !== '#';
+            const ctaTitle = hasValidLink ? `${sp.sponsor_name} - Kunjungi Website` : sp.sponsor_name;
             html += `
-                <button onclick="trackSponsorClick(${sp.id}, '${escapeHtml(link)}')" 
-                   class="bg-white p-2 rounded-xl border border-slate-100 shadow-sm flex items-center justify-center shrink-0 transition-transform hover:scale-105 cursor-pointer outline-none focus:outline-none" 
+                <a href="${escapeHtml(link)}"
+                   ${hasValidLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
+                   onclick="event.preventDefault(); trackSponsorClick(${sp.id}, '${escapeHtml(link)}')" 
+                   title="${escapeHtml(ctaTitle)}"
+                   aria-label="${escapeHtml(ctaTitle)}"
+                   class="sponsor-cta-box relative group bg-white p-2.5 rounded-xl border border-blue-200/80 shadow-sm flex items-center justify-center shrink-0 outline-none focus:outline-none" 
                    style="aspect-ratio: 16/9; width: ${boxWidth}; max-width: 100%;">
+                    ${hasValidLink ? '<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-black flex items-center justify-center shadow-sm group-hover:bg-blue-700 transition-colors">↗</span>' : ''}
                     <img src="${escapeHtml(logo)}" 
-                         alt="${escapeHtml(sp.sponsor_name)}" 
-                         title="${escapeHtml(sp.sponsor_name)}" 
+                         alt="${escapeHtml(sp.sponsor_name)} - Official Sponsor" 
                          class="w-full h-full object-contain pointer-events-none"
                          loading="lazy"
-                         onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[10px] font-black text-slate-400 text-center uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
-                </button>
+                         onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\'text-[10px] font-black text-slate-500 text-center uppercase\'>${escapeHtml(sp.sponsor_name)}</span>';">
+                </a>
             `;
         });
 
@@ -417,25 +423,33 @@ function renderResults(eventNumber) {
             const spLogo = sp.logo_url || '/images/logo.png';
             const link = sp.link_url || '#';
 
+            const hasEventSpLink = link && link !== '#';
+            const eventSpTitle = hasEventSpLink ? `${sp.sponsor_name} - Kunjungi Website` : sp.sponsor_name;
             eventSponsorHeader = `
-                <button onclick="trackSponsorClick(${sp.id}, '${escapeHtml(link)}')" class="w-full outline-none focus:outline-none cursor-pointer flex items-center justify-between bg-slate-50 hover:bg-amber-50/80 transition-colors border-b border-slate-200 px-4 py-3 -mx-3 -mt-3 md:-mx-4 md:-mt-4 mb-3 rounded-t-xl group">
+                <a href="${escapeHtml(link)}"
+                   ${hasEventSpLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
+                   onclick="event.preventDefault(); trackSponsorClick(${sp.id}, '${escapeHtml(link)}')"
+                   title="${escapeHtml(eventSpTitle)}"
+                   aria-label="${escapeHtml(eventSpTitle)}"
+                   class="w-full outline-none focus:outline-none cursor-pointer flex items-center justify-between bg-slate-50 hover:bg-blue-50/70 transition-colors border-b border-slate-200 px-4 py-3 -mx-3 -mt-3 md:-mx-4 md:-mt-4 mb-3 rounded-t-xl group">
                     <div class="flex flex-col md:flex-row md:items-center gap-0.5 md:gap-2 flex-1 min-w-0 pr-4 text-left">
-                        <span class="text-[9px] md:text-[10px] font-black text-slate-400 group-hover:text-amber-500 uppercase tracking-widest transition-colors shrink-0">
+                        <span class="text-[9px] md:text-[10px] font-black text-slate-400 group-hover:text-blue-600 uppercase tracking-widest transition-colors shrink-0">
                             Supported By:
                         </span>
-                        <span class="text-xs md:text-sm font-bold text-slate-700 group-hover:text-amber-700 truncate transition-colors leading-tight">
+                        <span class="text-xs md:text-sm font-bold text-slate-700 group-hover:text-blue-800 truncate transition-colors leading-tight">
                             ${escapeHtml(sp.sponsor_name)}
                         </span>
+                        ${hasEventSpLink ? '<span class="inline-flex items-center gap-0.5 text-[9px] font-bold text-blue-600 bg-blue-100/80 px-1.5 py-0.5 rounded w-fit mt-0.5 md:mt-0">Visit ↗</span>' : ''}
                     </div>
-                    <div class="bg-white p-1.5 rounded-lg border border-slate-200 shadow-sm flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" 
+                    <div class="sponsor-cta-box relative bg-white p-1.5 rounded-lg border border-blue-200/80 shadow-sm flex items-center justify-center shrink-0" 
                          style="aspect-ratio: 16/9; width: 72px;">
-                        <img src="${escapeHtml(spLogo)}" 
-                             alt="${escapeHtml(sp.sponsor_name)}" 
+                        <img src="${escapeHtml(logo)}" 
+                             alt="${escapeHtml(sp.sponsor_name)} - Official Sponsor" 
                              class="w-full h-full object-contain pointer-events-none" 
                              loading="lazy" 
-                             onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[8px] font-bold text-slate-400 text-center leading-tight uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
+                             onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\'text-[8px] font-bold text-slate-500 text-center leading-tight uppercase\'>${escapeHtml(sp.sponsor_name)}</span>';">
                     </div>
-                </button>
+                </a>
             `;
         }
 

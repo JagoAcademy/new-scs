@@ -8,6 +8,29 @@
     <style>
         .spin-anim { animation: spin 1s linear infinite; }
         @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .sponsor-cta-box {
+            transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease, border-color 0.25s ease;
+            animation: sponsorPulse 2.6s infinite ease-in-out;
+            cursor: pointer;
+        }
+        .sponsor-cta-box:hover {
+            transform: scale(1.08);
+            filter: brightness(1.06);
+            border-color: #3b82f6;
+            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.22);
+            animation: none;
+        }
+        @keyframes sponsorPulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.35);
+            }
+            50% {
+                transform: scale(1.04);
+                box-shadow: 0 0 0 7px rgba(59, 130, 246, 0);
+            }
+        }
     </style>
 </head>
 <body class="bg-slate-50 font-sans text-slate-800 pb-20">
