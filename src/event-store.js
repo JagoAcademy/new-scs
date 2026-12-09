@@ -6,18 +6,20 @@ let activeParticipants = [];
 let ticketTypes = [];
 let selectedTicketType = { id: 'gelang_default', nama: 'Tiket Gelang', harga: 0 };
 
-let storeStalls = []; // [{ id, name, pin, created_at }]
+let storeStalls = []; // [{ id, category: 'food'|'swimwear', name, pin, created_at }]
 let foodMenuProducts = [];
+let swimwearProducts = [];
 let merchProducts = [];
 let boothSlots = [];
 let storeOrders = [];
 let storeCart = {}; // { itemId: qty }
 
 let activePublicTab = 'ticket';
-let selectedPublicStallFilter = 'ALL';
+let selectedPublicFoodStallFilter = 'ALL';
+let selectedPublicSwimStallFilter = 'ALL';
 let activeAdminSubTab = 'stalls';
 let adminAccessRole = null; // null | 'panitia' | 'stall'
-let activeStallSession = null; // { id, name, pin } jika role === 'stall'
+let activeStallSession = null; // { id, category, name, pin } jika role === 'stall'
 
 const el = (id) => document.getElementById(id);
 const formatRp = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
@@ -118,7 +120,7 @@ async function resolveEventId() {
 }
 
 function switchPublicTab(tabName) {
-    activePublicTab = ['ticket', 'food', 'merch', 'booth'].includes(tabName) ? tabName : 'ticket';
+    activePublicTab = ['ticket', 'food', 'swimwear', 'merch', 'booth'].includes(tabName) ? tabName : 'ticket';
 
     document.querySelectorAll('.store-nav-tab').forEach((btn) => {
         const t = btn.getAttribute('data-store-tab');
@@ -130,6 +132,8 @@ function switchPublicTab(tabName) {
                     ? 'bg-amber-500 text-slate-950 font-black shadow-xs'
                     : t === 'food'
                     ? 'bg-emerald-600 text-white font-black shadow-xs'
+                    : t === 'swimwear'
+                    ? 'bg-sky-600 text-white font-black shadow-xs'
                     : t === 'merch'
                     ? 'bg-cyan-500 text-slate-950 font-black shadow-xs'
                     : 'bg-orange-500 text-white font-black shadow-xs';
@@ -141,6 +145,7 @@ function switchPublicTab(tabName) {
 
     el('sectionTabTicket').classList.toggle('hidden', activePublicTab !== 'ticket');
     el('sectionTabFood').classList.toggle('hidden', activePublicTab !== 'food');
+    el('sectionTabSwimwear').classList.toggle('hidden', activePublicTab !== 'swimwear');
     el('sectionTabMerch').classList.toggle('hidden', activePublicTab !== 'merch');
     el('sectionTabBooth').classList.toggle('hidden', activePublicTab !== 'booth');
 
@@ -169,7 +174,6 @@ async function initEventStore() {
     await loadAllStoreData();
     switchPublicTab(initialTab);
 
-    // 1. Jika dibuka via Link Khusus Panitia (?admin=1)
     if (isAdminMode) {
         const { data: { session } } = await supabaseClient.auth.getSession();
         if (session) {
@@ -188,17 +192,16 @@ async function initEventStore() {
         return;
     }
 
-    // 2. Jika dibuka via Link Khusus Stall / Tenant (?stall=STL-XXX)
     if (stallParamId) {
         const foundStall = storeStalls.find((s) => String(s.id) === String(stallParamId));
         if (!foundStall) {
             showStoreAlert('Link Stall/Tenant tidak ditemukan atau sudah dihapus panitia.', 'error');
             return;
         }
-        const input = prompt(`Masukkan PIN Akses untuk Stall "${foundStall.name}":`);
+        const input = prompt(`Masukkan PIN Akses untuk "${foundStall.name}":`);
         if (input !== null && input.trim() === String(foundStall.pin)) {
             adminAccessRole = 'stall';
-            activeStallSession = foundStall;
+            activeStallSession = { category: 'food', ...foundStall };
             openStoreAdminPanel();
         } else if (input !== null) {
             showStoreAlert(`PIN untuk "${foundStall.name}" salah!`, 'error');
@@ -276,12 +279,15 @@ async function loadAllStoreData() {
 
         storeStalls = Array.isArray(cfg.store_stalls) ? cfg.store_stalls : [];
         foodMenuProducts = Array.isArray(cfg.store_food_menu) ? cfg.store_food_menu : [];
+        swimwearProducts = Array.isArray(cfg.store_swimwear_products) ? cfg.store_swimwear_products : [];
         merchProducts = Array.isArray(cfg.store_merch_products) ? cfg.store_merch_products : [];
         boothSlots = Array.isArray(cfg.store_booth_slots) ? cfg.store_booth_slots : [];
         storeOrders = Array.isArray(cfg.store_orders) ? cfg.store_orders : [];
 
-        renderFoodStallFilters();
+        renderStallFilterChips('food');
+        renderStallFilterChips('swimwear');
         renderFoodCatalog();
+        renderSwimwearCatalog();
         renderMerchCatalog();
         renderBoothCatalog();
         renderAdminStallsList();
@@ -304,6 +310,7 @@ async function saveStoreConfigJsonb(extraPatch = {}) {
         ...(latestRow?.config || eventRecord?.config || {}),
         store_stalls: storeStalls,
         store_food_menu: foodMenuProducts,
+        store_swimwear_products: swimwearProducts,
         store_merch_products: merchProducts,
         store_booth_slots: boothSlots,
         store_orders: storeOrders,
@@ -517,10 +524,11 @@ function updateStoreTicketTotal() {
     el('stTixProofStar').classList.toggle('hidden', total <= 0);
 }
 
-// ==================== CATALOG CARDS (F&B, MERCH, BOOTH + DISKON ONLINE) ====================
+// ==================== CATALOG CARDS (F&B, SWIMWEAR, MERCH, BOOTH) ====================
 function getAllCatalogItems() {
     return [
         ...foodMenuProducts.map((f) => ({ ...f, category: 'food' })),
+        ...swimwearProducts.map((s) => ({ ...s, category: 'swimwear' })),
         ...merchProducts.map((p) => ({ ...p, category: 'merch' })),
         ...boothSlots.map((b) => ({ ...b, category: 'booth' }))
     ];
@@ -542,33 +550,43 @@ function renderPriceBlockHtml(item, accentClass = 'text-emerald-700') {
     `;
 }
 
-function renderFoodStallFilters() {
-    const wrap = el('foodStallFilterWrap');
-    if (storeStalls.length <= 1) {
+function renderStallFilterChips(cat) {
+    const isSwim = cat === 'swimwear';
+    const wrap = el(isSwim ? 'swimStallFilterWrap' : 'foodStallFilterWrap');
+    const matchingStalls = storeStalls.filter((s) => (s.category || 'food') === cat);
+    if (matchingStalls.length <= 1) {
         wrap.classList.add('hidden');
         return;
     }
     wrap.classList.remove('hidden');
+    const currentFilter = isSwim ? selectedPublicSwimStallFilter : selectedPublicFoodStallFilter;
+    const activeColor = isSwim ? 'bg-sky-600 text-white border-sky-600' : 'bg-emerald-600 text-white border-emerald-600';
+
     const chips = [
-        { id: 'ALL', name: 'Semua Stand' },
-        ...storeStalls.map((s) => ({ id: s.id, name: s.name }))
+        { id: 'ALL', name: isSwim ? 'Semua Store' : 'Semua Stand' },
+        ...matchingStalls.map((s) => ({ id: s.id, name: s.name }))
     ];
     wrap.innerHTML = chips
         .map((c) => {
-            const active = selectedPublicStallFilter === c.id;
+            const active = currentFilter === c.id;
             return `<button type="button" data-filter-stall="${escapeHtml(c.id)}" class="px-3 py-1.5 rounded-full text-[11px] font-black shrink-0 border transition ${
-                active
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                active ? activeColor : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
             }">${escapeHtml(c.name)}</button>`;
         })
         .join('');
 
     wrap.querySelectorAll('[data-filter-stall]').forEach((btn) => {
         btn.onclick = () => {
-            selectedPublicStallFilter = btn.getAttribute('data-filter-stall');
-            renderFoodStallFilters();
-            renderFoodCatalog();
+            const chosen = btn.getAttribute('data-filter-stall');
+            if (isSwim) {
+                selectedPublicSwimStallFilter = chosen;
+                renderStallFilterChips('swimwear');
+                renderSwimwearCatalog();
+            } else {
+                selectedPublicFoodStallFilter = chosen;
+                renderStallFilterChips('food');
+                renderFoodCatalog();
+            }
         };
     });
 }
@@ -576,9 +594,9 @@ function renderFoodStallFilters() {
 function renderFoodCatalog() {
     const grid = el('foodCatalogGrid');
     const list =
-        selectedPublicStallFilter === 'ALL'
+        selectedPublicFoodStallFilter === 'ALL'
             ? foodMenuProducts
-            : foodMenuProducts.filter((f) => String(f.stall_id) === String(selectedPublicStallFilter));
+            : foodMenuProducts.filter((f) => String(f.stall_id) === String(selectedPublicFoodStallFilter));
 
     if (list.length === 0) {
         grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
@@ -618,6 +636,58 @@ function renderFoodCatalog() {
                 </div>
                 <div class="px-3 pb-3">
                     ${renderCartButtonHtml(f.id, stok, inCart, '+ Pesan Promo')}
+                </div>
+            </div>`;
+        })
+        .join('');
+    bindCatalogCartButtons(grid);
+}
+
+function renderSwimwearCatalog() {
+    const grid = el('swimwearCatalogGrid');
+    const list =
+        selectedPublicSwimStallFilter === 'ALL'
+            ? swimwearProducts
+            : swimwearProducts.filter((s) => String(s.stall_id) === String(selectedPublicSwimStallFilter));
+
+    if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+            Koleksi swimwear & perlengkapan renang belum diunggah tenant.
+        </div>`;
+        return;
+    }
+
+    grid.innerHTML = list
+        .map((s) => {
+            const inCart = storeCart[s.id] || 0;
+            const stok = Number(s.qty || 0);
+            const habis = stok <= 0;
+            const disc = calcDiscountInfo(s.price, s.normal_price);
+            const stallObj = storeStalls.find((st) => String(st.id) === String(s.stall_id));
+            const stallLabel = stallObj?.name || s.stall_name || '';
+            const img = s.image_url || 'https://placehold.co/400x400/e0f2fe/0369a1?text=Swimwear';
+            return `
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs flex flex-col justify-between ${habis ? 'opacity-65' : ''}">
+                <div>
+                    <div class="relative aspect-square bg-sky-50">
+                        <img src="${escapeHtml(img)}" class="w-full h-full object-cover" loading="lazy">
+                        ${disc.hasDiscount ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-black bg-red-600 text-white shadow-xs">DISKON ${disc.pct}%</span>` : ''}
+                        <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-black ${habis ? 'bg-red-600 text-white' : 'bg-slate-900/80 text-white'}">
+                            ${habis ? 'Habis' : `Stok: ${stok}`}
+                        </span>
+                    </div>
+                    <div class="p-3">
+                        <div class="flex flex-wrap gap-1">
+                            ${stallLabel ? `<span class="text-[10px] font-black text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">🩱 ${escapeHtml(stallLabel)}</span>` : ''}
+                            ${s.variant ? `<span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(s.variant)}</span>` : ''}
+                        </div>
+                        <h3 class="text-xs font-black text-slate-900 mt-1.5 line-clamp-2">${escapeHtml(s.name)}</h3>
+                        ${s.description ? `<p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(s.description)}</p>` : ''}
+                        ${renderPriceBlockHtml(s, 'text-sky-700')}
+                    </div>
+                </div>
+                <div class="px-3 pb-3">
+                    ${renderCartButtonHtml(s.id, stok, inCart, '+ Pilih Produk')}
                 </div>
             </div>`;
         })
@@ -733,6 +803,7 @@ function bindCatalogCartButtons(container) {
             }
             storeCart[id] = cur + 1;
             renderFoodCatalog();
+            renderSwimwearCatalog();
             renderMerchCatalog();
             renderBoothCatalog();
             updateFloatingCart();
@@ -745,6 +816,7 @@ function bindCatalogCartButtons(container) {
             storeCart[id] -= 1;
             if (storeCart[id] <= 0) delete storeCart[id];
             renderFoodCatalog();
+            renderSwimwearCatalog();
             renderMerchCatalog();
             renderBoothCatalog();
             updateFloatingCart();
@@ -792,7 +864,14 @@ el('btnOpenStoreCheckout').onclick = () => {
             total += sub;
             const disc = calcDiscountInfo(item.price, item.normal_price);
             if (disc.hasDiscount) totalSavings += disc.diff * qty;
-            const tag = item.category === 'food' ? 'F&B' : item.category === 'booth' ? 'BOOTH' : 'MERCH';
+            const tag =
+                item.category === 'food'
+                    ? 'F&B'
+                    : item.category === 'swimwear'
+                    ? 'SWIMWEAR'
+                    : item.category === 'booth'
+                    ? 'BOOTH'
+                    : 'MERCH';
             return `<div class="flex justify-between">
                 <span>[${tag}] ${escapeHtml(item.name)} <strong>x${qty}</strong></span>
                 <span class="font-black">${formatRp(sub)}</span>
@@ -827,6 +906,7 @@ el('formStoreCheckout').addEventListener('submit', async (e) => {
 
         const cfg = freshEv?.config || {};
         foodMenuProducts = Array.isArray(cfg.store_food_menu) ? cfg.store_food_menu : [];
+        swimwearProducts = Array.isArray(cfg.store_swimwear_products) ? cfg.store_swimwear_products : [];
         merchProducts = Array.isArray(cfg.store_merch_products) ? cfg.store_merch_products : [];
         boothSlots = Array.isArray(cfg.store_booth_slots) ? cfg.store_booth_slots : [];
         storeOrders = Array.isArray(cfg.store_orders) ? cfg.store_orders : [];
@@ -837,6 +917,10 @@ el('formStoreCheckout').addEventListener('submit', async (e) => {
         for (const [id, reqQty] of Object.entries(storeCart)) {
             let target = foodMenuProducts.find((f) => f.id === id);
             let cat = 'food';
+            if (!target) {
+                target = swimwearProducts.find((s) => s.id === id);
+                cat = 'swimwear';
+            }
             if (!target) {
                 target = merchProducts.find((p) => p.id === id);
                 cat = 'merch';
@@ -891,6 +975,7 @@ el('formStoreCheckout').addEventListener('submit', async (e) => {
         el('formStoreCheckout').reset();
         el('modalStoreCheckout').classList.add('hidden');
         renderFoodCatalog();
+        renderSwimwearCatalog();
         renderMerchCatalog();
         renderBoothCatalog();
         renderAdminStoreList();
@@ -914,25 +999,30 @@ function openStoreAdminPanel() {
     el('storeHeaderModeTag').classList.remove('hidden');
 
     const isStall = adminAccessRole === 'stall' && activeStallSession;
-    el('storeHeaderModeTag').textContent = isStall ? `Stall: ${activeStallSession.name}` : 'Panel Panitia';
+    const stallCat = isStall ? activeStallSession.category || 'food' : null;
+    const isSwimStall = stallCat === 'swimwear';
+
+    el('storeHeaderModeTag').textContent = isStall ? `Tenant: ${activeStallSession.name}` : 'Panel Panitia';
     el('adminModeBadge').textContent = isStall
-        ? `🏪 Portal Tenant: ${activeStallSession.name}`
+        ? `${isSwimStall ? '🩱' : '🏪'} Portal Tenant: ${activeStallSession.name}`
         : '⚙️ Panel Panitia Event Store';
     el('adminModeTitle').textContent = isStall
-        ? 'Input Menu Makanan, Harga Promo Online & Cek Pesanan'
-        : 'Buat Stall/Tenant, Kelola Merch, Booth & Pesanan';
+        ? isSwimStall
+            ? 'Input Produk Swimwear, Harga Promo & Cek Pesanan'
+            : 'Input Menu Makanan, Harga Promo Online & Cek Pesanan'
+        : 'Buat Tenant, Kelola F&B, Swimwear, Merch & Pesanan';
 
     document.querySelectorAll('.admin-sub-tab').forEach((btn) => {
         const sub = btn.getAttribute('data-admin-sub');
-        const hideForStall = isStall && ['stalls', 'merch', 'booth'].includes(sub);
+        const hideForStall = isStall && sub !== stallCat && sub !== 'orders';
         btn.classList.toggle('hidden', hideForStall);
     });
 
     el('adminSubTabsBar').className = isStall
         ? 'grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-xl'
-        : 'grid grid-cols-5 gap-1 bg-slate-200/80 p-1 rounded-xl';
+        : 'grid grid-cols-6 gap-1 bg-slate-200/80 p-1 rounded-xl';
 
-    switchAdminSubTab(isStall ? 'food' : 'stalls');
+    switchAdminSubTab(isStall ? stallCat : 'stalls');
 }
 
 function switchAdminSubTab(sub) {
@@ -948,7 +1038,7 @@ function switchAdminSubTab(sub) {
     });
 
     el('adminPanelStalls').classList.toggle('hidden', sub !== 'stalls');
-    el('adminPanelCatalogEditor').classList.toggle('hidden', !['food', 'merch', 'booth'].includes(sub));
+    el('adminPanelCatalogEditor').classList.toggle('hidden', !['food', 'swimwear', 'merch', 'booth'].includes(sub));
     el('adminPanelOrders').classList.toggle('hidden', sub !== 'orders');
 
     if (sub === 'stalls') {
@@ -961,19 +1051,20 @@ function switchAdminSubTab(sub) {
     }
 }
 
-function populateAdminStallDropdown(selectedId = '') {
+function populateAdminStallDropdown(cat = 'food', selectedId = '') {
     const sel = el('inpStoreItemStallId');
     if (adminAccessRole === 'stall' && activeStallSession) {
         sel.innerHTML = `<option value="${escapeHtml(activeStallSession.id)}">${escapeHtml(activeStallSession.name)}</option>`;
         return;
     }
-    if (storeStalls.length === 0) {
-        sel.innerHTML = '<option value="">-- Umum / Panitia (Belum ada Stall) --</option>';
+    const matching = storeStalls.filter((s) => (s.category || 'food') === cat);
+    if (matching.length === 0) {
+        sel.innerHTML = `<option value="">-- Umum / Panitia (Belum ada Tenant ${cat === 'swimwear' ? 'Swimwear' : 'F&B'}) --</option>`;
         return;
     }
     sel.innerHTML =
         '<option value="">-- Pilih Stall / Tenant --</option>' +
-        storeStalls
+        matching
             .map(
                 (s) =>
                     `<option value="${escapeHtml(s.id)}" ${String(s.id) === String(selectedId) ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
@@ -994,14 +1085,15 @@ function updateLiveDiscountPreview() {
 function resetStoreItemForm(cat = activeAdminSubTab) {
     el('formStoreItem').reset();
     el('editStoreItemId').value = '';
-    el('editStoreItemCategory').value = ['food', 'booth'].includes(cat) ? cat : 'merch';
+    el('editStoreItemCategory').value = ['food', 'swimwear', 'booth'].includes(cat) ? cat : 'merch';
     el('btnCancelStoreItemEdit').classList.add('hidden');
     el('wrapPreviewStoreItem').classList.add('hidden');
     updateLiveDiscountPreview();
 
-    const showStallPicker = cat === 'food' && adminAccessRole === 'panitia';
+    const isTenantCat = cat === 'food' || cat === 'swimwear';
+    const showStallPicker = isTenantCat && adminAccessRole === 'panitia';
     el('wrapSelectStallForFood').classList.toggle('hidden', !showStallPicker);
-    if (cat === 'food') populateAdminStallDropdown();
+    if (isTenantCat) populateAdminStallDropdown(cat);
 
     if (cat === 'food') {
         el('formStoreItemTitle').textContent = '+ Tambah Menu Makanan / Minuman';
@@ -1011,6 +1103,14 @@ function resetStoreItemForm(cat = activeAdminSubTab) {
         el('inpStoreItemVariant').placeholder = 'Contoh: Free Es Teh • Ambil Jam 12.00';
         el('lblStoreItemQty').textContent = 'Kuota Porsi Tersedia *';
         el('adminListTitle').textContent = 'Daftar Menu F&B Aktif';
+    } else if (cat === 'swimwear') {
+        el('formStoreItemTitle').textContent = '+ Tambah Produk Swimwear & Gear';
+        el('lblStoreItemName').textContent = 'Nama Produk Swimwear / Gear *';
+        el('inpStoreItemName').placeholder = 'Contoh: Jammer Racing Pro / Kacamata Anti-Fog';
+        el('lblStoreItemVariant').textContent = 'Ukuran / Warna';
+        el('inpStoreItemVariant').placeholder = 'Contoh: Size 28, 30, 32 • Warna Navy/Black';
+        el('lblStoreItemQty').textContent = 'Stok Produk *';
+        el('adminListTitle').textContent = 'Daftar Produk Swimwear Aktif';
     } else if (cat === 'booth') {
         el('formStoreItemTitle').textContent = '+ Tambah Slot Sewa Booth Kuliner';
         el('lblStoreItemName').textContent = 'Nama Paket Booth *';
@@ -1035,19 +1135,20 @@ function setupAdminStoreEvents() {
         btn.onclick = () => switchAdminSubTab(btn.getAttribute('data-admin-sub'));
     });
 
-    // Panitia Create Stall / Tenant + PIN
     el('formCreateStall').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const category = el('inpStallCategory').value || 'food';
         const name = el('inpStallName').value.trim();
         const pin = el('inpStallPin').value.trim();
         if (!name || !pin) return;
 
         const btn = el('btnSaveStall');
         btn.disabled = true;
-        btn.textContent = '⏳ Menyimpan Stall...';
+        btn.textContent = '⏳ Menyimpan Tenant...';
         try {
             const newStall = {
                 id: 'STL-' + Date.now().toString(36).toUpperCase(),
+                category,
                 name,
                 pin,
                 created_at: new Date().toISOString()
@@ -1056,13 +1157,14 @@ function setupAdminStoreEvents() {
             await saveStoreConfigJsonb();
             el('formCreateStall').reset();
             renderAdminStallsList();
-            renderFoodStallFilters();
-            showStoreAlert(`Stall "${name}" berhasil dibuat! Salin link khususnya untuk dikirim ke tenant.`, 'success');
+            renderStallFilterChips('food');
+            renderStallFilterChips('swimwear');
+            showStoreAlert(`Tenant "${name}" (${category === 'swimwear' ? 'Swimwear' : 'F&B'}) berhasil dibuat!`, 'success');
         } catch (err) {
-            showStoreAlert('Gagal membuat stall: ' + err.message, 'error');
+            showStoreAlert('Gagal membuat tenant: ' + err.message, 'error');
         } finally {
             btn.disabled = false;
-            btn.textContent = '✅ Simpan Stall & Buat Link Akses Tenant';
+            btn.textContent = '✅ Simpan Tenant & Buat Link Akses';
         }
     });
 
@@ -1087,7 +1189,14 @@ function setupAdminStoreEvents() {
         try {
             const editId = el('editStoreItemId').value;
             const cat = el('editStoreItemCategory').value;
-            const listRef = cat === 'food' ? foodMenuProducts : cat === 'booth' ? boothSlots : merchProducts;
+            const listRef =
+                cat === 'food'
+                    ? foodMenuProducts
+                    : cat === 'swimwear'
+                    ? swimwearProducts
+                    : cat === 'booth'
+                    ? boothSlots
+                    : merchProducts;
 
             const name = el('inpStoreItemName').value.trim();
             const variant = el('inpStoreItemVariant').value.trim();
@@ -1099,7 +1208,7 @@ function setupAdminStoreEvents() {
 
             let stallId = '';
             let stallName = '';
-            if (cat === 'food') {
+            if (cat === 'food' || cat === 'swimwear') {
                 if (adminAccessRole === 'stall' && activeStallSession) {
                     stallId = activeStallSession.id;
                     stallName = activeStallSession.name;
@@ -1134,7 +1243,14 @@ function setupAdminStoreEvents() {
                     };
                 }
             } else {
-                const prefix = cat === 'food' ? 'FNB-' : cat === 'booth' ? 'BTH-' : 'MRC-';
+                const prefix =
+                    cat === 'food'
+                        ? 'FNB-'
+                        : cat === 'swimwear'
+                        ? 'SWM-'
+                        : cat === 'booth'
+                        ? 'BTH-'
+                        : 'MRC-';
                 listRef.unshift({
                     id: prefix + Date.now().toString(36).toUpperCase(),
                     stall_id: stallId,
@@ -1152,10 +1268,11 @@ function setupAdminStoreEvents() {
             await saveStoreConfigJsonb();
             resetStoreItemForm(cat);
             renderFoodCatalog();
+            renderSwimwearCatalog();
             renderMerchCatalog();
             renderBoothCatalog();
             renderAdminStoreList();
-            showStoreAlert('Menu / Produk berhasil disimpan!', 'success');
+            showStoreAlert('Produk berhasil disimpan ke Event Store!', 'success');
         } catch (err) {
             showStoreAlert('Gagal menyimpan item: ' + err.message, 'error');
         } finally {
@@ -1174,13 +1291,23 @@ function renderAdminStallsList() {
 
     box.innerHTML = storeStalls
         .map((st) => {
+            const cat = st.category || 'food';
+            const isSwim = cat === 'swimwear';
             const tenantUrl = `${window.location.origin}${window.location.pathname}?id=${currentEventId}&stall=${st.id}`;
             return `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div>
-                    <p class="text-xs font-black text-slate-900">🏪 ${escapeHtml(st.name)}</p>
-                    <p class="text-[11px] text-slate-600 mt-0.5">PIN Akses: <span class="font-mono font-black bg-white px-2 py-0.5 rounded border border-slate-300">${escapeHtml(st.pin)}</span></p>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${isSwim ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}">
+                            ${isSwim ? '🩱 SWIMWEAR' : '🍱 F&B'}
+                        </span>
+                        <p class="text-xs font-black text-slate-900">${escapeHtml(st.name)}</p>
+                    </div>
+                    <p class="text-[11px] text-slate-600 mt-1">PIN Akses: <span class="font-mono font-black bg-white px-2 py-0.5 rounded border border-slate-300">${escapeHtml(st.pin)}</span></p>
                 </div>
                 <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" data-toggle-cat="${escapeHtml(st.id)}" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold">
+                        Ubah ke ${isSwim ? 'F&B' : 'Swimwear'}
+                    </button>
                     <button type="button" data-copy-stall="${escapeHtml(tenantUrl)}" data-stall-name="${escapeHtml(st.name)}" data-stall-pin="${escapeHtml(st.pin)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
                         📋 Salin Link & PIN
                     </button>
@@ -1192,12 +1319,26 @@ function renderAdminStallsList() {
         })
         .join('');
 
+    box.querySelectorAll('[data-toggle-cat]').forEach((btn) => {
+        btn.onclick = async () => {
+            const id = btn.getAttribute('data-toggle-cat');
+            const st = storeStalls.find((x) => String(x.id) === String(id));
+            if (!st) return;
+            st.category = (st.category || 'food') === 'swimwear' ? 'food' : 'swimwear';
+            await saveStoreConfigJsonb();
+            renderAdminStallsList();
+            renderStallFilterChips('food');
+            renderStallFilterChips('swimwear');
+            showStoreAlert(`Kategori "${st.name}" diubah ke ${st.category === 'swimwear' ? 'Swimwear' : 'F&B'}.`, 'success');
+        };
+    });
+
     box.querySelectorAll('[data-copy-stall]').forEach((btn) => {
         btn.onclick = () => {
             const url = btn.getAttribute('data-copy-stall');
             const sName = btn.getAttribute('data-stall-name');
             const sPin = btn.getAttribute('data-stall-pin');
-            const msg = `Link Input Menu & Promo Online (${sName}):\n${url}\nPIN Akses: ${sPin}`;
+            const msg = `Link Input Produk & Promo Online (${sName}):\n${url}\nPIN Akses: ${sPin}`;
             navigator.clipboard?.writeText(msg);
             showStoreAlert(`Link & PIN untuk "${sName}" berhasil disalin!`, 'success');
         };
@@ -1210,7 +1351,8 @@ function renderAdminStallsList() {
             storeStalls = storeStalls.filter((x) => String(x.id) !== String(id));
             await saveStoreConfigJsonb();
             renderAdminStallsList();
-            renderFoodStallFilters();
+            renderStallFilterChips('food');
+            renderStallFilterChips('swimwear');
         };
     });
 }
@@ -1220,12 +1362,13 @@ function renderAdminStoreList() {
     let items =
         activeAdminSubTab === 'food'
             ? foodMenuProducts
+            : activeAdminSubTab === 'swimwear'
+            ? swimwearProducts
             : activeAdminSubTab === 'booth'
             ? boothSlots
             : merchProducts;
 
-    // Jika dibuka oleh Tenant Stall tertentu, hanya tampilkan menu milik stall tersebut
-    if (adminAccessRole === 'stall' && activeStallSession && activeAdminSubTab === 'food') {
+    if (adminAccessRole === 'stall' && activeStallSession) {
         items = items.filter((it) => String(it.stall_id) === String(activeStallSession.id));
     }
 
@@ -1270,7 +1413,9 @@ function renderAdminStoreList() {
             el('inpStoreItemPrice').value = item.price;
             el('inpStoreItemQty').value = item.qty;
             el('inpStoreItemDesc').value = item.description || '';
-            if (activeAdminSubTab === 'food') populateAdminStallDropdown(item.stall_id || '');
+            if (activeAdminSubTab === 'food' || activeAdminSubTab === 'swimwear') {
+                populateAdminStallDropdown(activeAdminSubTab, item.stall_id || '');
+            }
             el('formStoreItemTitle').textContent = 'Edit: ' + item.name;
             el('btnCancelStoreItemEdit').classList.remove('hidden');
             updateLiveDiscountPreview();
@@ -1286,10 +1431,12 @@ function renderAdminStoreList() {
             const id = btn.getAttribute('data-st-del');
             if (!confirm('Hapus item ini dari store?')) return;
             if (activeAdminSubTab === 'food') foodMenuProducts = foodMenuProducts.filter((x) => x.id !== id);
+            else if (activeAdminSubTab === 'swimwear') swimwearProducts = swimwearProducts.filter((x) => x.id !== id);
             else if (activeAdminSubTab === 'booth') boothSlots = boothSlots.filter((x) => x.id !== id);
             else merchProducts = merchProducts.filter((x) => x.id !== id);
             await saveStoreConfigJsonb();
             renderFoodCatalog();
+            renderSwimwearCatalog();
             renderMerchCatalog();
             renderBoothCatalog();
             renderAdminStoreList();
@@ -1299,11 +1446,12 @@ function renderAdminStoreList() {
 
 function renderAdminStoreOrders() {
     const isStall = adminAccessRole === 'stall' && activeStallSession;
+    const stallCat = isStall ? activeStallSession.category || 'food' : null;
     const visibleOrders = isStall
         ? storeOrders.filter(
               (o) =>
                   Array.isArray(o.items) &&
-                  o.items.some((it) => it.category === 'food' && String(it.stall_id) === String(activeStallSession.id))
+                  o.items.some((it) => it.category === stallCat && String(it.stall_id) === String(activeStallSession.id))
           )
         : storeOrders;
 
@@ -1326,11 +1474,18 @@ function renderAdminStoreOrders() {
                 ? 'bg-red-100 text-red-700'
                 : 'bg-amber-100 text-amber-800';
             const relevantItems = isStall
-                ? (o.items || []).filter((it) => it.category === 'food' && String(it.stall_id) === String(activeStallSession.id))
+                ? (o.items || []).filter((it) => it.category === stallCat && String(it.stall_id) === String(activeStallSession.id))
                 : o.items || [];
             const itemsLi = relevantItems
                 .map((it) => {
-                    const tag = it.category === 'food' ? 'F&B' : it.category === 'booth' ? 'BOOTH' : 'MERCH';
+                    const tag =
+                        it.category === 'food'
+                            ? 'F&B'
+                            : it.category === 'swimwear'
+                            ? 'SWIMWEAR'
+                            : it.category === 'booth'
+                            ? 'BOOTH'
+                            : 'MERCH';
                     const stInfo = it.stall_name ? ` (${escapeHtml(it.stall_name)})` : '';
                     return `<li>[${tag}]${stInfo} ${escapeHtml(it.name)} x${it.qty} (${formatRp(it.subtotal)})</li>`;
                 })
@@ -1381,6 +1536,8 @@ function renderAdminStoreOrders() {
                 const target =
                     it.category === 'food'
                         ? foodMenuProducts.find((f) => f.id === it.item_id)
+                        : it.category === 'swimwear'
+                        ? swimwearProducts.find((s) => s.id === it.item_id)
                         : it.category === 'booth'
                         ? boothSlots.find((b) => b.id === it.item_id)
                         : merchProducts.find((p) => p.id === it.item_id);
@@ -1389,6 +1546,7 @@ function renderAdminStoreOrders() {
             ord.status = 'Dibatalkan';
             await saveStoreConfigJsonb();
             renderFoodCatalog();
+            renderSwimwearCatalog();
             renderMerchCatalog();
             renderBoothCatalog();
             renderAdminStoreList();
