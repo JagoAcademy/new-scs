@@ -103,7 +103,54 @@ function generateSpearheadPattern(lanes) {
 }
 
 // ==================== INIT & DATA FETCHING ====================
+const ALLOWED_ADMINS = [
+    'radityaraja@gmail.com',
+    'fajar@f1swimming.com',
+    'jagorenangakademi@gmail.com',
+    'indra@f1swimming.com',
+    'donybaktiar.me@gmail.com'
+];
+
+function tendangUserAsing(email) {
+    document.body.innerHTML = `
+        <div style="height:100vh;width:100vw;display:flex;flex-direction:column;align-items:center;justify-content:center;background-color:#0f172a;color:#f87171;font-family:sans-serif;text-align:center;position:fixed;top:0;left:0;z-index:999999;">
+            <span style="font-size:5rem;margin-bottom:16px;">🛑</span>
+            <h1 style="font-size:1.75rem;font-weight:900;text-transform:uppercase;margin-bottom:8px;">Akses Internal F1Swimming!</h1>
+            <p style="color:#94a3b8;font-size:0.875rem;">Email (${escapeHtml(email || 'Guest')}) tidak memiliki izin akses Super Admin.</p>
+        </div>`;
+    setTimeout(() => window.location.replace('/dashboard.html'), 2500);
+}
+
+function tendangUser() {
+    document.body.innerHTML = `
+        <div style="height:100vh;width:100vw;display:flex;flex-direction:column;align-items:center;justify-content:center;background-color:#0f172a;color:#f87171;font-family:sans-serif;text-align:center;position:fixed;top:0;left:0;z-index:999999;">
+            <span style="font-size:5rem;margin-bottom:16px;">🗿</span>
+            <h1 style="font-size:2rem;font-weight:900;text-transform:uppercase;">Boss Pintunya lewat Super Admin 🤣</h1>
+        </div>`;
+    setTimeout(() => window.location.replace('/admin.html'), 2000);
+}
+
+async function verifySuperAdminSession() {
+    if (sessionStorage.getItem('aztec_key') !== 'buka_sesame') {
+        tendangUser();
+        return false;
+    }
+    const { data: { user }, error } = await supabaseClient.auth.getUser();
+    if (error || !user) {
+        window.location.replace('/auth.html');
+        return false;
+    }
+    if (!ALLOWED_ADMINS.includes(user.email)) {
+        tendangUserAsing(user.email);
+        return false;
+    }
+    return true;
+}
+
 async function initSimulation() {
+    const isAllowed = await verifySuperAdminSession();
+    if (!isAllowed) return;
+
     bindUIEvents();
 
     const [evRes, spRes, clubsRes] = await Promise.all([

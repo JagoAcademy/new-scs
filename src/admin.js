@@ -1011,6 +1011,7 @@ function renderEventsGod(eventsArray) {
                     <div class="inline-flex items-center gap-1.5">
                         <a href="/event-dashboard.html?id=${ev.id}" target="_blank" class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-[11px] transition">Panel Event</a>
                         <a href="/event-peserta.html?id=${ev.id}" target="_blank" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold rounded-lg text-[11px] transition">Peserta</a>
+                        <a href="/sponsor/simulation.html?id=${ev.id}" onclick="sessionStorage.setItem('aztec_key', 'buka_sesame')" target="_blank" class="px-2.5 py-1.5 bg-purple-600/80 hover:bg-purple-500 text-white font-bold rounded-lg text-[11px] transition">🧪 Simulasi</a>
                     </div>
                 </td>
             </tr>
