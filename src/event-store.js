@@ -6,14 +6,18 @@ let activeParticipants = [];
 let ticketTypes = [];
 let selectedTicketType = { id: 'gelang_default', nama: 'Tiket Gelang', harga: 0 };
 
+let storeStalls = []; // [{ id, name, pin, created_at }]
 let foodMenuProducts = [];
 let merchProducts = [];
 let boothSlots = [];
 let storeOrders = [];
 let storeCart = {}; // { itemId: qty }
+
 let activePublicTab = 'ticket';
-let activeAdminSubTab = 'food';
-let adminAccessRole = null; // 'panitia' | 'vendor'
+let selectedPublicStallFilter = 'ALL';
+let activeAdminSubTab = 'stalls';
+let adminAccessRole = null; // null | 'panitia' | 'stall'
+let activeStallSession = null; // { id, name, pin } jika role === 'stall'
 
 const el = (id) => document.getElementById(id);
 const formatRp = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
@@ -153,8 +157,8 @@ async function initEventStore() {
 
     const params = new URLSearchParams(window.location.search);
     const initialTab = (params.get('tab') || 'ticket').toLowerCase();
-    const autoAdmin = params.get('admin') === '1';
-    const autoVendor = params.get('vendor') === '1';
+    const isAdminMode = params.get('admin') === '1';
+    const stallParamId = params.get('stall');
 
     document.querySelectorAll('.store-nav-tab').forEach((btn) => {
         btn.addEventListener('click', () => switchPublicTab(btn.getAttribute('data-store-tab')));
@@ -165,14 +169,40 @@ async function initEventStore() {
     await loadAllStoreData();
     switchPublicTab(initialTab);
 
-    if (autoAdmin) {
+    // 1. Jika dibuka via Link Khusus Panitia (?admin=1)
+    if (isAdminMode) {
         const { data: { session } } = await supabaseClient.auth.getSession();
         if (session) {
             adminAccessRole = 'panitia';
             openStoreAdminPanel();
+        } else {
+            const panitiaPin = String(eventRecord?.config?.store_pin || eventRecord?.config?.admin_pin || '1234');
+            const input = prompt(`Masukkan PIN Panitia untuk ${eventRecord?.event_name || 'Event Store'}:`);
+            if (input !== null && input.trim() === panitiaPin) {
+                adminAccessRole = 'panitia';
+                openStoreAdminPanel();
+            } else if (input !== null) {
+                showStoreAlert('PIN Panitia salah! Menampilkan etalase publik.', 'error');
+            }
         }
-    } else if (autoVendor) {
-        el('btnToggleVendorPortal').click();
+        return;
+    }
+
+    // 2. Jika dibuka via Link Khusus Stall / Tenant (?stall=STL-XXX)
+    if (stallParamId) {
+        const foundStall = storeStalls.find((s) => String(s.id) === String(stallParamId));
+        if (!foundStall) {
+            showStoreAlert('Link Stall/Tenant tidak ditemukan atau sudah dihapus panitia.', 'error');
+            return;
+        }
+        const input = prompt(`Masukkan PIN Akses untuk Stall "${foundStall.name}":`);
+        if (input !== null && input.trim() === String(foundStall.pin)) {
+            adminAccessRole = 'stall';
+            activeStallSession = foundStall;
+            openStoreAdminPanel();
+        } else if (input !== null) {
+            showStoreAlert(`PIN untuk "${foundStall.name}" salah!`, 'error');
+        }
     }
 }
 
@@ -198,6 +228,7 @@ async function loadAllStoreData() {
 
         const cfg = eventRecord.config || {};
         el('storeHeaderEventName').textContent = eventRecord.event_name || 'EVENT RENANG';
+        el('btnViewPublicStore').href = `${window.location.pathname}?id=${currentEventId}`;
 
         const lokasi = [cfg.nama_kolam, eventRecord.kota, eventRecord.provinsi].filter(Boolean).join(' • ');
         const jadwal = eventRecord.start_date || eventRecord.event_date || '';
@@ -206,8 +237,6 @@ async function loadAllStoreData() {
         if (cfg.nama_kolam) {
             el('foodBannerTitle').textContent = `🍱 Menu Makanan & Minuman (${cfg.nama_kolam})`;
         }
-
-        el('displayVendorPin').textContent = String(cfg.store_vendor_pin || '8888');
 
         const rekText =
             cfg.rekening_tiket_htm ||
@@ -245,14 +274,17 @@ async function loadAllStoreData() {
             updateStoreTicketTotal();
         }
 
+        storeStalls = Array.isArray(cfg.store_stalls) ? cfg.store_stalls : [];
         foodMenuProducts = Array.isArray(cfg.store_food_menu) ? cfg.store_food_menu : [];
         merchProducts = Array.isArray(cfg.store_merch_products) ? cfg.store_merch_products : [];
         boothSlots = Array.isArray(cfg.store_booth_slots) ? cfg.store_booth_slots : [];
         storeOrders = Array.isArray(cfg.store_orders) ? cfg.store_orders : [];
 
+        renderFoodStallFilters();
         renderFoodCatalog();
         renderMerchCatalog();
         renderBoothCatalog();
+        renderAdminStallsList();
         renderAdminStoreList();
         renderAdminStoreOrders();
     } catch (err) {
@@ -270,6 +302,7 @@ async function saveStoreConfigJsonb(extraPatch = {}) {
 
     const mergedConfig = {
         ...(latestRow?.config || eventRecord?.config || {}),
+        store_stalls: storeStalls,
         store_food_menu: foodMenuProducts,
         store_merch_products: merchProducts,
         store_booth_slots: boothSlots,
@@ -509,21 +542,59 @@ function renderPriceBlockHtml(item, accentClass = 'text-emerald-700') {
     `;
 }
 
+function renderFoodStallFilters() {
+    const wrap = el('foodStallFilterWrap');
+    if (storeStalls.length <= 1) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    wrap.classList.remove('hidden');
+    const chips = [
+        { id: 'ALL', name: 'Semua Stand' },
+        ...storeStalls.map((s) => ({ id: s.id, name: s.name }))
+    ];
+    wrap.innerHTML = chips
+        .map((c) => {
+            const active = selectedPublicStallFilter === c.id;
+            return `<button type="button" data-filter-stall="${escapeHtml(c.id)}" class="px-3 py-1.5 rounded-full text-[11px] font-black shrink-0 border transition ${
+                active
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+            }">${escapeHtml(c.name)}</button>`;
+        })
+        .join('');
+
+    wrap.querySelectorAll('[data-filter-stall]').forEach((btn) => {
+        btn.onclick = () => {
+            selectedPublicStallFilter = btn.getAttribute('data-filter-stall');
+            renderFoodStallFilters();
+            renderFoodCatalog();
+        };
+    });
+}
+
 function renderFoodCatalog() {
     const grid = el('foodCatalogGrid');
-    if (foodMenuProducts.length === 0) {
+    const list =
+        selectedPublicStallFilter === 'ALL'
+            ? foodMenuProducts
+            : foodMenuProducts.filter((f) => String(f.stall_id) === String(selectedPublicStallFilter));
+
+    if (list.length === 0) {
         grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
-            Menu makanan & minuman dari pihak venue belum diunggah.
+            Menu makanan & minuman belum tersedia.
         </div>`;
         return;
     }
 
-    grid.innerHTML = foodMenuProducts
+    grid.innerHTML = list
         .map((f) => {
             const inCart = storeCart[f.id] || 0;
             const stok = Number(f.qty || 0);
             const habis = stok <= 0;
             const disc = calcDiscountInfo(f.price, f.normal_price);
+            const stallObj = storeStalls.find((s) => String(s.id) === String(f.stall_id));
+            const stallLabel = stallObj?.name || f.stall_name || '';
             const img = f.image_url || 'https://placehold.co/400x300/d1fae5/065f46?text=Menu+F%26B';
             return `
             <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs flex flex-col justify-between ${habis ? 'opacity-65' : ''}">
@@ -536,8 +607,11 @@ function renderFoodCatalog() {
                         </span>
                     </div>
                     <div class="p-3">
-                        ${f.variant ? `<span class="text-[10px] font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">${escapeHtml(f.variant)}</span>` : ''}
-                        <h3 class="text-xs font-black text-slate-900 mt-1 line-clamp-2">${escapeHtml(f.name)}</h3>
+                        <div class="flex flex-wrap gap-1">
+                            ${stallLabel ? `<span class="text-[10px] font-black text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">🏪 ${escapeHtml(stallLabel)}</span>` : ''}
+                            ${f.variant ? `<span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(f.variant)}</span>` : ''}
+                        </div>
+                        <h3 class="text-xs font-black text-slate-900 mt-1.5 line-clamp-2">${escapeHtml(f.name)}</h3>
                         ${f.description ? `<p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(f.description)}</p>` : ''}
                         ${renderPriceBlockHtml(f, 'text-emerald-700')}
                     </div>
@@ -780,6 +854,8 @@ el('formStoreCheckout').addEventListener('submit', async (e) => {
             items.push({
                 item_id: target.id,
                 category: cat,
+                stall_id: target.stall_id || '',
+                stall_name: target.stall_name || '',
                 name: target.name,
                 variant: target.variant || '',
                 price: Number(target.price || 0),
@@ -829,33 +905,34 @@ el('formStoreCheckout').addEventListener('submit', async (e) => {
     }
 });
 
-// ==================== ADMIN & VENDOR PORTAL (PIHAK KE-3 HOTEL NARITA) ====================
+// ==================== PANEL KELOLA (PANITIA & TENANT STALL) ====================
 function openStoreAdminPanel() {
     el('storePublicArea').classList.add('hidden');
     el('storeSideNav').classList.add('hidden');
     el('storeFloatingCart').classList.add('hidden');
     el('storeAdminArea').classList.remove('hidden');
+    el('storeHeaderModeTag').classList.remove('hidden');
 
-    const isVendor = adminAccessRole === 'vendor';
-    el('adminModeBadge').textContent = isVendor
-        ? '🍽️ Portal Vendor F&B / Mitra Venue (Akses Terbatas)'
-        : '⚙️ Panel Panitia Event Store (Full Akses)';
-    el('adminModeTitle').textContent = isVendor
-        ? 'Kelola Menu Makanan, Harga Diskon & Pesanan F&B'
-        : 'Kelola Menu F&B, Merch, Sewa Booth & Pesanan';
+    const isStall = adminAccessRole === 'stall' && activeStallSession;
+    el('storeHeaderModeTag').textContent = isStall ? `Stall: ${activeStallSession.name}` : 'Panel Panitia';
+    el('adminModeBadge').textContent = isStall
+        ? `🏪 Portal Tenant: ${activeStallSession.name}`
+        : '⚙️ Panel Panitia Event Store';
+    el('adminModeTitle').textContent = isStall
+        ? 'Input Menu Makanan, Harga Promo Online & Cek Pesanan'
+        : 'Buat Stall/Tenant, Kelola Merch, Booth & Pesanan';
 
-    // Vendor pihak ke-3 hanya lihat tab Menu F&B dan Pesanan F&B
-    el('panelVendorPinSetting').classList.toggle('hidden', isVendor);
     document.querySelectorAll('.admin-sub-tab').forEach((btn) => {
         const sub = btn.getAttribute('data-admin-sub');
-        const hideForVendor = isVendor && (sub === 'merch' || sub === 'booth');
-        btn.classList.toggle('hidden', hideForVendor);
+        const hideForStall = isStall && ['stalls', 'merch', 'booth'].includes(sub);
+        btn.classList.toggle('hidden', hideForStall);
     });
-    el('adminSubTabsBar').className = isVendor
-        ? 'grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-xl'
-        : 'grid grid-cols-4 gap-1.5 bg-slate-200/80 p-1 rounded-xl';
 
-    switchAdminSubTab(isVendor ? 'food' : activeAdminSubTab);
+    el('adminSubTabsBar').className = isStall
+        ? 'grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-xl'
+        : 'grid grid-cols-5 gap-1 bg-slate-200/80 p-1 rounded-xl';
+
+    switchAdminSubTab(isStall ? 'food' : 'stalls');
 }
 
 function switchAdminSubTab(sub) {
@@ -870,16 +947,38 @@ function switchAdminSubTab(sub) {
         btn.classList.toggle('font-bold', s !== sub);
     });
 
-    if (sub === 'orders') {
-        el('adminPanelCatalogEditor').classList.add('hidden');
-        el('adminPanelOrders').classList.remove('hidden');
+    el('adminPanelStalls').classList.toggle('hidden', sub !== 'stalls');
+    el('adminPanelCatalogEditor').classList.toggle('hidden', !['food', 'merch', 'booth'].includes(sub));
+    el('adminPanelOrders').classList.toggle('hidden', sub !== 'orders');
+
+    if (sub === 'stalls') {
+        renderAdminStallsList();
+    } else if (sub === 'orders') {
         renderAdminStoreOrders();
     } else {
-        el('adminPanelOrders').classList.add('hidden');
-        el('adminPanelCatalogEditor').classList.remove('hidden');
         resetStoreItemForm(sub);
         renderAdminStoreList();
     }
+}
+
+function populateAdminStallDropdown(selectedId = '') {
+    const sel = el('inpStoreItemStallId');
+    if (adminAccessRole === 'stall' && activeStallSession) {
+        sel.innerHTML = `<option value="${escapeHtml(activeStallSession.id)}">${escapeHtml(activeStallSession.name)}</option>`;
+        return;
+    }
+    if (storeStalls.length === 0) {
+        sel.innerHTML = '<option value="">-- Umum / Panitia (Belum ada Stall) --</option>';
+        return;
+    }
+    sel.innerHTML =
+        '<option value="">-- Pilih Stall / Tenant --</option>' +
+        storeStalls
+            .map(
+                (s) =>
+                    `<option value="${escapeHtml(s.id)}" ${String(s.id) === String(selectedId) ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
+            )
+            .join('');
 }
 
 function updateLiveDiscountPreview() {
@@ -900,12 +999,16 @@ function resetStoreItemForm(cat = activeAdminSubTab) {
     el('wrapPreviewStoreItem').classList.add('hidden');
     updateLiveDiscountPreview();
 
+    const showStallPicker = cat === 'food' && adminAccessRole === 'panitia';
+    el('wrapSelectStallForFood').classList.toggle('hidden', !showStallPicker);
+    if (cat === 'food') populateAdminStallDropdown();
+
     if (cat === 'food') {
         el('formStoreItemTitle').textContent = '+ Tambah Menu Makanan / Minuman';
         el('lblStoreItemName').textContent = 'Nama Menu Makanan / Minuman *';
-        el('inpStoreItemName').placeholder = 'Contoh: Paket Nasi Ayam Bakar Hotel Narita';
-        el('lblStoreItemVariant').textContent = 'Nama Resto / Keterangan Paket';
-        el('inpStoreItemVariant').placeholder = 'Contoh: By Resto Hotel Narita • Free Es Teh';
+        el('inpStoreItemName').placeholder = 'Contoh: Paket Nasi Ayam Bakar';
+        el('lblStoreItemVariant').textContent = 'Varian / Keterangan Paket';
+        el('inpStoreItemVariant').placeholder = 'Contoh: Free Es Teh • Ambil Jam 12.00';
         el('lblStoreItemQty').textContent = 'Kuota Porsi Tersedia *';
         el('adminListTitle').textContent = 'Daftar Menu F&B Aktif';
     } else if (cat === 'booth') {
@@ -919,7 +1022,7 @@ function resetStoreItemForm(cat = activeAdminSubTab) {
     } else {
         el('formStoreItemTitle').textContent = '+ Tambah Produk Merchandise';
         el('lblStoreItemName').textContent = 'Nama Produk *';
-        el('inpStoreItemName').placeholder = 'Contoh: Kaos Finisher Event';
+        el('inpStoreItemName').placeholder = 'Contoh: Kaos Official Event';
         el('lblStoreItemVariant').textContent = 'Varian / Ukuran';
         el('inpStoreItemVariant').placeholder = 'Contoh: Size S, M, L, XL';
         el('lblStoreItemQty').textContent = 'Stok Qty *';
@@ -928,56 +1031,39 @@ function resetStoreItemForm(cat = activeAdminSubTab) {
 }
 
 function setupAdminStoreEvents() {
-    el('btnToggleStoreAdmin').onclick = () => {
-        if (adminAccessRole !== 'panitia') {
-            const pin = String(eventRecord?.config?.store_pin || eventRecord?.config?.admin_pin || '1234');
-            const input = prompt('Masukkan PIN Panitia Event Store (Default: 1234):');
-            if (input === null) return;
-            if (input.trim() !== pin) return showStoreAlert('PIN Panitia salah!', 'error');
-            adminAccessRole = 'panitia';
-        }
-        openStoreAdminPanel();
-    };
-
-    el('btnToggleVendorPortal').onclick = () => {
-        if (!adminAccessRole) {
-            const vendorPin = String(eventRecord?.config?.store_vendor_pin || '8888');
-            const input = prompt('Masukkan PIN Vendor / Mitra Venue (Hotel Narita):');
-            if (input === null) return;
-            if (input.trim() !== vendorPin) return showStoreAlert('PIN Vendor salah! Hubungi panitia event.', 'error');
-            adminAccessRole = 'vendor';
-        }
-        openStoreAdminPanel();
-    };
-
-    el('btnCloseStoreAdmin').onclick = () => {
-        el('storeAdminArea').classList.add('hidden');
-        el('storeSideNav').classList.remove('hidden');
-        el('storePublicArea').classList.remove('hidden');
-        updateFloatingCart();
-    };
-
-    el('btnCopyVendorLink').onclick = () => {
-        const url = `${window.location.origin}/event-store.html?id=${currentEventId}&tab=food&vendor=1`;
-        navigator.clipboard?.writeText(url);
-        showStoreAlert(`Link Portal Vendor disalin: ${url} (PIN: ${el('displayVendorPin').textContent})`, 'success');
-    };
-
-    el('btnChangeVendorPin').onclick = async () => {
-        const curPin = String(eventRecord?.config?.store_vendor_pin || '8888');
-        const nextPin = prompt('Masukkan PIN baru untuk Pihak Ke-3 / Vendor F&B:', curPin);
-        if (!nextPin || !nextPin.trim()) return;
-        try {
-            await saveStoreConfigJsonb({ store_vendor_pin: nextPin.trim() });
-            el('displayVendorPin').textContent = nextPin.trim();
-            showStoreAlert('PIN Vendor berhasil diperbarui!', 'success');
-        } catch (err) {
-            showStoreAlert('Gagal ubah PIN: ' + err.message, 'error');
-        }
-    };
-
     document.querySelectorAll('.admin-sub-tab').forEach((btn) => {
         btn.onclick = () => switchAdminSubTab(btn.getAttribute('data-admin-sub'));
+    });
+
+    // Panitia Create Stall / Tenant + PIN
+    el('formCreateStall').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = el('inpStallName').value.trim();
+        const pin = el('inpStallPin').value.trim();
+        if (!name || !pin) return;
+
+        const btn = el('btnSaveStall');
+        btn.disabled = true;
+        btn.textContent = '⏳ Menyimpan Stall...';
+        try {
+            const newStall = {
+                id: 'STL-' + Date.now().toString(36).toUpperCase(),
+                name,
+                pin,
+                created_at: new Date().toISOString()
+            };
+            storeStalls.unshift(newStall);
+            await saveStoreConfigJsonb();
+            el('formCreateStall').reset();
+            renderAdminStallsList();
+            renderFoodStallFilters();
+            showStoreAlert(`Stall "${name}" berhasil dibuat! Salin link khususnya untuk dikirim ke tenant.`, 'success');
+        } catch (err) {
+            showStoreAlert('Gagal membuat stall: ' + err.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '✅ Simpan Stall & Buat Link Akses Tenant';
+        }
     });
 
     el('inpStoreItemNormalPrice').addEventListener('input', updateLiveDiscountPreview);
@@ -1011,6 +1097,18 @@ function setupAdminStoreEvents() {
             const description = el('inpStoreItemDesc').value.trim();
             const imgFile = el('inpStoreItemImg').files[0];
 
+            let stallId = '';
+            let stallName = '';
+            if (cat === 'food') {
+                if (adminAccessRole === 'stall' && activeStallSession) {
+                    stallId = activeStallSession.id;
+                    stallName = activeStallSession.name;
+                } else {
+                    stallId = el('inpStoreItemStallId').value || '';
+                    stallName = storeStalls.find((s) => String(s.id) === String(stallId))?.name || '';
+                }
+            }
+
             let imageUrl = '';
             if (editId) {
                 imageUrl = listRef.find((x) => x.id === editId)?.image_url || '';
@@ -1024,6 +1122,8 @@ function setupAdminStoreEvents() {
                 if (idx !== -1) {
                     listRef[idx] = {
                         ...listRef[idx],
+                        stall_id: stallId,
+                        stall_name: stallName,
                         name,
                         variant,
                         normal_price: normalPrice,
@@ -1037,6 +1137,8 @@ function setupAdminStoreEvents() {
                 const prefix = cat === 'food' ? 'FNB-' : cat === 'booth' ? 'BTH-' : 'MRC-';
                 listRef.unshift({
                     id: prefix + Date.now().toString(36).toUpperCase(),
+                    stall_id: stallId,
+                    stall_name: stallName,
                     name,
                     variant,
                     normal_price: normalPrice,
@@ -1053,7 +1155,7 @@ function setupAdminStoreEvents() {
             renderMerchCatalog();
             renderBoothCatalog();
             renderAdminStoreList();
-            showStoreAlert('Menu / Produk berhasil disimpan ke Event Store!', 'success');
+            showStoreAlert('Menu / Produk berhasil disimpan!', 'success');
         } catch (err) {
             showStoreAlert('Gagal menyimpan item: ' + err.message, 'error');
         } finally {
@@ -1063,14 +1165,69 @@ function setupAdminStoreEvents() {
     });
 }
 
+function renderAdminStallsList() {
+    const box = el('adminStallsList');
+    if (storeStalls.length === 0) {
+        box.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Belum ada Stall/Tenant dibuat. Tambahkan di form atas.</p>';
+        return;
+    }
+
+    box.innerHTML = storeStalls
+        .map((st) => {
+            const tenantUrl = `${window.location.origin}${window.location.pathname}?id=${currentEventId}&stall=${st.id}`;
+            return `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div>
+                    <p class="text-xs font-black text-slate-900">🏪 ${escapeHtml(st.name)}</p>
+                    <p class="text-[11px] text-slate-600 mt-0.5">PIN Akses: <span class="font-mono font-black bg-white px-2 py-0.5 rounded border border-slate-300">${escapeHtml(st.pin)}</span></p>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" data-copy-stall="${escapeHtml(tenantUrl)}" data-stall-name="${escapeHtml(st.name)}" data-stall-pin="${escapeHtml(st.pin)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
+                        📋 Salin Link & PIN
+                    </button>
+                    <button type="button" data-del-stall="${escapeHtml(st.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-600 text-[11px] font-bold">
+                        Hapus
+                    </button>
+                </div>
+            </div>`;
+        })
+        .join('');
+
+    box.querySelectorAll('[data-copy-stall]').forEach((btn) => {
+        btn.onclick = () => {
+            const url = btn.getAttribute('data-copy-stall');
+            const sName = btn.getAttribute('data-stall-name');
+            const sPin = btn.getAttribute('data-stall-pin');
+            const msg = `Link Input Menu & Promo Online (${sName}):\n${url}\nPIN Akses: ${sPin}`;
+            navigator.clipboard?.writeText(msg);
+            showStoreAlert(`Link & PIN untuk "${sName}" berhasil disalin!`, 'success');
+        };
+    });
+
+    box.querySelectorAll('[data-del-stall]').forEach((btn) => {
+        btn.onclick = async () => {
+            const id = btn.getAttribute('data-del-stall');
+            if (!confirm('Hapus stall/tenant ini?')) return;
+            storeStalls = storeStalls.filter((x) => String(x.id) !== String(id));
+            await saveStoreConfigJsonb();
+            renderAdminStallsList();
+            renderFoodStallFilters();
+        };
+    });
+}
+
 function renderAdminStoreList() {
     const box = el('adminStoreItemsList');
-    const items =
+    let items =
         activeAdminSubTab === 'food'
             ? foodMenuProducts
             : activeAdminSubTab === 'booth'
             ? boothSlots
             : merchProducts;
+
+    // Jika dibuka oleh Tenant Stall tertentu, hanya tampilkan menu milik stall tersebut
+    if (adminAccessRole === 'stall' && activeStallSession && activeAdminSubTab === 'food') {
+        items = items.filter((it) => String(it.stall_id) === String(activeStallSession.id));
+    }
 
     if (items.length === 0) {
         box.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada item di kategori ini.</p>`;
@@ -1086,9 +1243,10 @@ function renderAdminStoreList() {
                     <img src="${escapeHtml(img)}" class="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0">
                     <div class="min-w-0">
                         <p class="text-xs font-black text-slate-900 truncate">${escapeHtml(it.name)}</p>
-                        <p class="text-[11px] font-bold text-emerald-700">
+                        ${it.stall_name ? `<p class="text-[10px] font-bold text-emerald-700 truncate">🏪 ${escapeHtml(it.stall_name)}</p>` : ''}
+                        <p class="text-[11px] font-bold text-slate-700">
                             ${disc.hasDiscount ? `<span class="line-through text-slate-400 mr-1">${formatRp(disc.normalPrice)}</span>` : ''}
-                            ${formatRp(it.price)} • <span class="text-slate-600">Stok: ${it.qty}</span>
+                            <span class="text-emerald-700">${formatRp(it.price)}</span> • Stok: ${it.qty}
                         </p>
                     </div>
                 </div>
@@ -1112,6 +1270,7 @@ function renderAdminStoreList() {
             el('inpStoreItemPrice').value = item.price;
             el('inpStoreItemQty').value = item.qty;
             el('inpStoreItemDesc').value = item.description || '';
+            if (activeAdminSubTab === 'food') populateAdminStallDropdown(item.stall_id || '');
             el('formStoreItemTitle').textContent = 'Edit: ' + item.name;
             el('btnCancelStoreItemEdit').classList.remove('hidden');
             updateLiveDiscountPreview();
@@ -1139,16 +1298,20 @@ function renderAdminStoreList() {
 }
 
 function renderAdminStoreOrders() {
-    const isVendor = adminAccessRole === 'vendor';
-    const visibleOrders = isVendor
-        ? storeOrders.filter((o) => Array.isArray(o.items) && o.items.some((it) => it.category === 'food'))
+    const isStall = adminAccessRole === 'stall' && activeStallSession;
+    const visibleOrders = isStall
+        ? storeOrders.filter(
+              (o) =>
+                  Array.isArray(o.items) &&
+                  o.items.some((it) => it.category === 'food' && String(it.stall_id) === String(activeStallSession.id))
+          )
         : storeOrders;
 
     el('adminStoreOrderCount').textContent = visibleOrders.length;
     const box = el('adminStoreOrdersList');
     if (visibleOrders.length === 0) {
         box.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bg-white rounded-2xl border border-slate-200">
-            ${isVendor ? 'Belum ada pesanan Menu F&B masuk.' : 'Belum ada pesanan Store masuk.'}
+            ${isStall ? `Belum ada pesanan masuk untuk ${escapeHtml(activeStallSession.name)}.` : 'Belum ada pesanan Store masuk.'}
         </p>`;
         return;
     }
@@ -1162,11 +1325,14 @@ function renderAdminStoreOrders() {
                 : isBatal
                 ? 'bg-red-100 text-red-700'
                 : 'bg-amber-100 text-amber-800';
-            const relevantItems = isVendor ? (o.items || []).filter((it) => it.category === 'food') : o.items || [];
+            const relevantItems = isStall
+                ? (o.items || []).filter((it) => it.category === 'food' && String(it.stall_id) === String(activeStallSession.id))
+                : o.items || [];
             const itemsLi = relevantItems
                 .map((it) => {
                     const tag = it.category === 'food' ? 'F&B' : it.category === 'booth' ? 'BOOTH' : 'MERCH';
-                    return `<li>[${tag}] ${escapeHtml(it.name)} x${it.qty} (${formatRp(it.subtotal)})</li>`;
+                    const stInfo = it.stall_name ? ` (${escapeHtml(it.stall_name)})` : '';
+                    return `<li>[${tag}]${stInfo} ${escapeHtml(it.name)} x${it.qty} (${formatRp(it.subtotal)})</li>`;
                 })
                 .join('');
             const waNum = String(o.buyer_wa || '').replace(/[^0-9]/g, '').replace(/^0/, '62');
@@ -1187,8 +1353,8 @@ function renderAdminStoreOrders() {
                     <div class="flex items-center gap-1.5">
                         ${o.proof_url ? `<a href="${escapeHtml(o.proof_url)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold">Bukti</a>` : ''}
                         ${waNum ? `<a href="https://wa.me/${waNum}?text=${waMsg}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold">WA</a>` : ''}
-                        ${!isVendor && !isLunas && !isBatal ? `<button type="button" data-ord-acc="${o.order_id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">ACC Lunas</button>` : ''}
-                        ${!isVendor && !isBatal ? `<button type="button" data-ord-cancel="${o.order_id}" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 font-bold">Batalkan</button>` : ''}
+                        ${!isStall && !isLunas && !isBatal ? `<button type="button" data-ord-acc="${o.order_id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">ACC Lunas</button>` : ''}
+                        ${!isStall && !isBatal ? `<button type="button" data-ord-cancel="${o.order_id}" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 font-bold">Batalkan</button>` : ''}
                     </div>
                 </div>
             </div>`;
