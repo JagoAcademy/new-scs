@@ -154,10 +154,7 @@ async function initSimulation() {
     bindUIEvents();
 
     const [evRes, spRes, clubsRes] = await Promise.all([
-        supabaseClient
-            .from('events')
-            .select('*')
-            .order('created_at', { ascending: false })
+        supabaseClient.from('events').select('*').order('id', { ascending: false })
             .limit(40),
         supabaseClient
             .from('master_sponsors')
@@ -180,7 +177,8 @@ async function initSimulation() {
     eventsList = Array.isArray(evRes.data) ? evRes.data : [];
     const sel = el('simEventSelect');
     if (eventsList.length === 0) {
-        sel.innerHTML = '<option value="">Tidak ada event ditemukan</option>';
+        const msg = evRes.error ? 'Error: ' + evRes.error.message : 'Tidak ada event ditemukan';
+        sel.innerHTML = '<option value="">' + msg + '</option>';
         return;
     }
 
