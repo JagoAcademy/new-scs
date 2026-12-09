@@ -131,7 +131,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                                 </p>
                                 
                                 <div class="flex flex-col sm:flex-row justify-center gap-4 max-w-xl mx-auto">
-                                    <a href="/sponsor/sponsor-rate.html" class="flex-1 py-4 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl text-xs transition-all shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 uppercase tracking-wide transform active:scale-95">
+                                    <a href="/sponsor/rate.html" class="flex-1 py-4 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl text-xs transition-all shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 uppercase tracking-wide transform active:scale-95">
                                         📊 LIHAT SPONSOR RATE
                                     </a>
                                     <button class="btnWaAction flex-1 py-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl text-xs transition-all border border-slate-300 flex items-center justify-center gap-2 uppercase tracking-wide transform active:scale-95">

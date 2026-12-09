@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 2. LOGOUT LOGIC
     const logoutAction = async () => {
         await supabaseClient.auth.signOut();
-        window.location.replace('/sponsor/sponsor-auth.html'); 
+        window.location.replace('/sponsor/auth.html'); 
     };
     
     document.getElementById('logoutBtnDesk').addEventListener('click', logoutAction);
@@ -352,7 +352,7 @@ window.openEditBrandModal = function(encodedData) {
 async function fetchSponsorData() {
     try {
         const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
-        if (sessionError || !session) return window.location.replace('/sponsor/sponsor-auth.html');
+        if (sessionError || !session) return window.location.replace('/sponsor/auth.html');
 
         currentUserId = session.user.id; 
         const userEmail = session.user.email;
