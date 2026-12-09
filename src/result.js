@@ -308,26 +308,21 @@ function buildHeatSponsorHeaderHtml(heat) {
            onclick="event.preventDefault(); trackSponsorClick(${sp.id}, '${escapeHtml(link)}')"
            title="${escapeHtml(title)}"
            aria-label="${escapeHtml(title)}"
-           class="w-full outline-none focus:outline-none cursor-pointer flex items-center justify-between bg-slate-50 hover:bg-blue-50/70 transition-colors border-b border-slate-200 px-4 py-2.5 -mx-3 -mt-3 md:-mx-4 md:-mt-4 mb-3 rounded-t-xl group">
-            <div class="flex flex-col flex-1 min-w-0 pr-3 text-left">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-[9px] font-black text-slate-400 group-hover:text-blue-600 uppercase tracking-widest transition-colors shrink-0">
-                        Supported By:
-                    </span>
-                    <span class="text-xs font-black text-slate-700 group-hover:text-blue-800 truncate transition-colors leading-tight">
-                        ${escapeHtml(sp.sponsor_name)}
-                    </span>
-                    ${hasValidLink ? '<span class="inline-flex items-center text-[9px] font-bold text-blue-600 bg-blue-100/80 px-1.5 py-0.5 rounded shrink-0">Visit ↗</span>' : ''}
-                </div>
-                ${tagline ? `<p class="text-[10px] font-medium text-slate-500 truncate mt-0.5">${escapeHtml(tagline)}</p>` : ''}
+           class="w-full outline-none focus:outline-none cursor-pointer flex items-start justify-between gap-3 bg-gradient-to-r from-slate-50 to-blue-50/30 hover:from-blue-50/70 hover:to-blue-50/40 transition-colors border-b border-slate-200/80 px-4 py-3 -mx-3 -mt-3 md:-mx-4 md:-mt-4 mb-3 rounded-t-xl group">
+            <div class="flex-1 min-w-0 text-left">
+                <p class="text-xs md:text-sm font-extrabold text-slate-800 group-hover:text-blue-800 leading-snug break-words transition-colors">
+                    ${escapeHtml(sp.sponsor_name)}
+                </p>
+                ${tagline ? `<p class="text-[11px] font-medium text-slate-600 leading-relaxed break-words mt-1">${escapeHtml(tagline)}</p>` : ''}
+                ${hasValidLink ? '<span class="inline-flex items-center gap-0.5 text-[9px] font-bold text-blue-600 bg-blue-100/80 px-2 py-0.5 rounded-full mt-1.5">Kunjungi ↗</span>' : ''}
             </div>
-            <div class="sponsor-cta-box relative bg-white p-1.5 rounded-lg border border-blue-200/80 shadow-sm flex items-center justify-center shrink-0"
-                 style="aspect-ratio: 16/9; width: 72px;">
+            <div class="sponsor-cta-box relative bg-white p-1.5 rounded-lg border border-blue-200/80 shadow-sm flex items-center justify-center shrink-0 mt-0.5"
+                 style="aspect-ratio: 16/9; width: 74px;">
                 <img src="${escapeHtml(logo)}"
-                     alt="${escapeHtml(sp.sponsor_name)} - Official Sponsor"
+                     alt="${escapeHtml(sp.sponsor_name)}"
                      class="w-full h-full object-contain pointer-events-none"
                      loading="lazy"
-                     onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[8px] font-bold text-slate-500 text-center leading-tight uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
+                     onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\'text-[8px] font-bold text-slate-500 text-center leading-tight uppercase\'>${escapeHtml(sp.sponsor_name)}</span>';">
             </div>
         </a>
     `;
@@ -338,28 +333,34 @@ async function fetchHeatsData(isFirstLoad = false) {
     if (icon) icon.classList.add('spin-anim');
 
     try {
-        const [heatsRes, regFilter] = await Promise.all([
-            supabaseClient
-                .from('event_heats')
-                .select('*')
-                .eq('event_id', currentEventId)
-                .order('event_number', { ascending: true })
-                .order('heat_number', { ascending: true }),
-            fetchActiveRegistrationFilter(currentEventId)
-        ]);
+        const regFilterPromise = fetchActiveRegistrationFilter(currentEventId);
 
-        if (heatsRes.error) throw heatsRes.error;
-        allHeats = heatsRes.data || [];
-        activeRegFilter = regFilter;
+        const { data: heatsData, error: heatsErr } = await supabaseClient
+            .from('event_heats')
+            .select('id, event_id, event_number, heat_number, total_heats, nomor_lomba, gender, kelompok_umur, lanes_data')
+            .eq('event_id', currentEventId)
+            .order('event_number', { ascending: true })
+            .order('heat_number', { ascending: true });
+
+        if (heatsErr) throw heatsErr;
+        allHeats = heatsData || [];
 
         if (isFirstLoad) {
             populateEventDropdown();
         }
         renderResults(currentSelectedEventNumber || 'ALL');
+
+        // Sinkronkan status lunas & update nama klub di background tanpa menahan render awal
+        regFilterPromise.then(regFilter => {
+            if (regFilter) {
+                activeRegFilter = regFilter;
+                renderResults(currentSelectedEventNumber || 'ALL');
+            }
+        });
     } catch (err) {
         console.error("Gagal memuat data Live Result:", err);
     } finally {
-        if (icon) setTimeout(() => icon.classList.remove('spin-anim'), 500);
+        if (icon) setTimeout(() => icon.classList.remove('spin-anim'), 400);
     }
 }
 
@@ -485,7 +486,7 @@ function renderResults(eventNumber) {
             const heatSponsorHeader = buildHeatSponsorHeaderHtml(heat);
 
             heatsHtml += `
-            <div class="bg-white p-3 md:p-4 rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
+            <div class="heat-card-perf bg-white p-3 md:p-4 rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
                 <div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 z-10"></div>
                 ${heatSponsorHeader}
                 <div class="pl-2 mb-2.5 flex items-center justify-between">
