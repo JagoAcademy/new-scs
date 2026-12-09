@@ -207,7 +207,6 @@ async function fetchSponsors() {
 
         if (spErr || !sponsors || sponsors.length === 0) return;
 
-        // Pertahankan urutan sesuai sponsor_ids dari admin panel
         const orderMap = new Map(linkData.sponsor_ids.map((id, idx) => [String(id), idx]));
         sponsors.sort((a, b) => (orderMap.get(String(a.id)) ?? 999) - (orderMap.get(String(b.id)) ?? 999));
 
@@ -219,7 +218,6 @@ async function fetchSponsors() {
     }
 }
 
-// A. STICKY TOP BAR SPONSOR (Height logo 32px)
 function renderStickySponsorBar() {
     const stickyBar = document.getElementById('stickySponsorBar');
     const stickyContent = document.getElementById('stickySponsorContent');
@@ -253,12 +251,12 @@ function renderStickySponsorBar() {
     syncStickySponsorOffset();
 }
 
-// B. IN-FEED SPONSOR BANNER (1 Sponsor Eksklusif + Tagline per Nomor Lomba)
-function buildCategorySponsorHtml(group) {
+// Helper memilih 1 sponsor per Seri/Heat (Smart Targeting Gender & Umur + Multi-Heat Exposure)
+function buildHeatSponsorHeaderHtml(heat) {
     if (!activeSponsors || activeSponsors.length === 0) return '';
 
-    const heatGender = String(group.gender || '').toUpperCase();
-    const heatKU = String(group.kelompok_umur || '').toUpperCase();
+    const heatGender = String(heat.gender || '').toUpperCase();
+    const heatKU = String(heat.kelompok_umur || '').toUpperCase();
 
     let matchedSponsors = activeSponsors.filter(sp => {
         let matchGender = false;
@@ -293,7 +291,8 @@ function buildCategorySponsorHtml(group) {
         matchedSponsors = activeSponsors;
     }
 
-    const evNum = parseInt(group.event_number) || 1;
+    // Lock 1 sponsor eksklusif per Event Number di seluruh Seri/Heat-nya (Power of Multi-Heat)
+    const evNum = parseInt(heat.event_number) || 1;
     const spIndex = Math.abs(evNum - 1) % matchedSponsors.length;
     const sp = matchedSponsors[spIndex];
 
@@ -308,26 +307,27 @@ function buildCategorySponsorHtml(group) {
            ${hasValidLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
            onclick="event.preventDefault(); trackSponsorClick(${sp.id}, '${escapeHtml(link)}')"
            title="${escapeHtml(title)}"
-           class="sponsor-item my-5 bg-white hover:bg-blue-50/40 px-4 py-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-4 group">
-            <div class="flex flex-col min-w-0 flex-1 text-left">
-                <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-[9px] font-black text-slate-400 group-hover:text-blue-600 uppercase tracking-widest transition-colors">
+           aria-label="${escapeHtml(title)}"
+           class="w-full outline-none focus:outline-none cursor-pointer flex items-center justify-between bg-slate-50 hover:bg-blue-50/70 transition-colors border-b border-slate-200 px-4 py-2.5 -mx-3 -mt-3 md:-mx-4 md:-mt-4 mb-3 rounded-t-xl group">
+            <div class="flex flex-col flex-1 min-w-0 pr-3 text-left">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[9px] font-black text-slate-400 group-hover:text-blue-600 uppercase tracking-widest transition-colors shrink-0">
                         Supported By:
                     </span>
-                    ${hasValidLink ? '<span class="inline-flex items-center text-[9px] font-bold text-blue-600 bg-blue-100/80 px-1.5 py-0.5 rounded">Visit ↗</span>' : ''}
+                    <span class="text-xs font-black text-slate-700 group-hover:text-blue-800 truncate transition-colors leading-tight">
+                        ${escapeHtml(sp.sponsor_name)}
+                    </span>
+                    ${hasValidLink ? '<span class="inline-flex items-center text-[9px] font-bold text-blue-600 bg-blue-100/80 px-1.5 py-0.5 rounded shrink-0">Visit ↗</span>' : ''}
                 </div>
-                <p class="text-xs md:text-sm font-black text-slate-800 group-hover:text-blue-800 uppercase truncate mt-0.5 transition-colors">
-                    ${escapeHtml(sp.sponsor_name)}
-                </p>
-                ${tagline ? `<p class="text-[11px] font-medium text-slate-500 line-clamp-1 mt-0.5">${escapeHtml(tagline)}</p>` : ''}
+                ${tagline ? `<p class="text-[10px] font-medium text-slate-500 truncate mt-0.5">${escapeHtml(tagline)}</p>` : ''}
             </div>
-            <div class="bg-slate-50 group-hover:bg-white p-2 rounded-xl border border-slate-200/80 flex items-center justify-center shrink-0"
-                 style="aspect-ratio: 16/9; width: 84px;">
+            <div class="sponsor-cta-box relative bg-white p-1.5 rounded-lg border border-blue-200/80 shadow-sm flex items-center justify-center shrink-0"
+                 style="aspect-ratio: 16/9; width: 72px;">
                 <img src="${escapeHtml(logo)}"
-                     alt="${escapeHtml(sp.sponsor_name)}"
+                     alt="${escapeHtml(sp.sponsor_name)} - Official Sponsor"
                      class="w-full h-full object-contain pointer-events-none"
                      loading="lazy"
-                     onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\'text-[9px] font-black text-slate-500 text-center leading-tight uppercase\'>${escapeHtml(sp.sponsor_name)}</span>';">
+                     onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[8px] font-bold text-slate-500 text-center leading-tight uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
             </div>
         </a>
     `;
@@ -403,7 +403,7 @@ function renderResults(eventNumber) {
         return;
     }
 
-    // 2️⃣ GROUPING RESULTS BY CATEGORY (NOMOR LOMBA)
+    // Grouping per Kategori Nomor Lomba agar Header Event tetap dominan
     const groupedMap = new Map();
     heatsToShow.forEach(heat => {
         const groupKey = `${heat.event_number}__${heat.nomor_lomba}__${heat.gender}__${heat.kelompok_umur}`;
@@ -422,7 +422,7 @@ function renderResults(eventNumber) {
     const groups = Array.from(groupedMap.values());
     let htmlContent = '';
 
-    groups.forEach((group, groupIndex) => {
+    groups.forEach(group => {
         let heatsHtml = '';
 
         group.heats.forEach(heat => {
@@ -482,11 +482,14 @@ function renderResults(eventNumber) {
                 lanesHtml += `<p class="text-[10px] text-slate-400 italic text-center py-3">Tidak ada data atlet di Seri/Heat ini.</p>`;
             }
 
+            const heatSponsorHeader = buildHeatSponsorHeaderHtml(heat);
+
             heatsHtml += `
             <div class="bg-white p-3 md:p-4 rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
-                <div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500"></div>
+                <div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 z-10"></div>
+                ${heatSponsorHeader}
                 <div class="pl-2 mb-2.5 flex items-center justify-between">
-                    <span class="text-[11px] font-black text-slate-700 uppercase tracking-wider">SERI / HEAT ${heat.heat_number}</span>
+                    <span class="text-[11px] font-black text-slate-800 uppercase tracking-wider">SERI / HEAT ${heat.heat_number}</span>
                     <span class="text-[10px] font-bold text-slate-400 uppercase">Dari ${heat.total_heats} Seri</span>
                 </div>
                 <div class="bg-slate-50/50 rounded-lg p-2 border border-slate-100">
@@ -495,10 +498,9 @@ function renderResults(eventNumber) {
             </div>`;
         });
 
-        // Block 1 Kategori Nomor Lomba
         htmlContent += `
         <section class="space-y-3">
-            <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-sm flex items-center justify-between gap-3">
+            <div class="bg-slate-900 text-white px-4 py-3.5 rounded-xl shadow-md flex items-center justify-between gap-3">
                 <div>
                     <span class="text-[10px] font-black text-emerald-400 uppercase tracking-widest block">EVENT #${group.event_number}</span>
                     <h2 class="text-sm md:text-base font-black uppercase leading-snug">${escapeHtml(group.nomor_lomba)} - ${escapeHtml(group.gender)}</h2>
@@ -514,9 +516,6 @@ function renderResults(eventNumber) {
             </div>
         </section>
         `;
-
-        // B. Inject 1 Sponsor Eksklusif + Tagline di pergantian Nomor Lomba
-        htmlContent += buildCategorySponsorHtml(group);
     });
 
     container.innerHTML = htmlContent;
