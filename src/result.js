@@ -255,7 +255,7 @@ async function fetchSponsors() {
 
 async function fetchHeatsData(isFirstLoad = false) {
     const icon = document.getElementById('iconRefresh');
-    icon.classList.add('spin-anim');
+    if (icon) icon.classList.add('spin-anim');
 
     try {
         const [heatsRes, regFilter] = await Promise.all([
@@ -274,21 +274,19 @@ async function fetchHeatsData(isFirstLoad = false) {
 
         if (isFirstLoad) {
             populateEventDropdown();
-            renderResults(currentSelectedEventNumber);
-        } else {
-            if (currentSelectedEventNumber) {
-                renderResults(currentSelectedEventNumber);
-            }
         }
+        renderResults(currentSelectedEventNumber || 'ALL');
     } catch (err) {
         console.error("Gagal memuat data Live Result:", err);
     } finally {
-        setTimeout(() => icon.classList.remove('spin-anim'), 500);
+        if (icon) setTimeout(() => icon.classList.remove('spin-anim'), 500);
     }
 }
 
 function populateEventDropdown() {
     const selectEvent = document.getElementById('selectEvent');
+    if (!selectEvent) return;
+
     selectEvent.innerHTML = '<option value="ALL">-- Semua Nomor Lomba --</option>';
 
     const uniqueEvents = [...new Map(allHeats.map(item => [item.event_number, item])).values()];
@@ -297,10 +295,12 @@ function populateEventDropdown() {
         selectEvent.innerHTML += `<option value="${ev.event_number}">${escapeHtml(label)}</option>`;
     });
 
-    selectEvent.addEventListener('change', (e) => {
+    selectEvent.value = currentSelectedEventNumber || 'ALL';
+
+    selectEvent.onchange = (e) => {
         currentSelectedEventNumber = e.target.value || 'ALL';
         renderResults(currentSelectedEventNumber);
-    });
+    };
 }
 
 function renderResults(eventNumber) {
