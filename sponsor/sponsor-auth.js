@@ -1,11 +1,11 @@
-import { supabaseClient } from './supabase.js';
+import { supabaseClient } from '../src/supabase.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
     
     // 1. CEK SESSION: Lempar ke dashboard sponsor kalau udah login
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (session) {
-        window.location.replace('/sponsor.html');
+        window.location.replace('/sponsor/sponsor.html');
         return;
     }
 
@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (error) throw error;
             
             // Redirect langsung ke dashboard sponsor setelah berhasil login
-            window.location.replace('/sponsor.html');
+            window.location.replace('/sponsor/sponsor.html');
 
         } catch (err) {
             console.error("Login Error:", err);
@@ -200,7 +200,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             try {
                 // Diarahkan ke dashboard sponsor setelah klik email reset password
                 const { data, error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-                    redirectTo: window.location.origin + '/sponsor.html', 
+                    redirectTo: window.location.origin + '/sponsor/sponsor.html', 
                 });
 
                 if (error) throw error;

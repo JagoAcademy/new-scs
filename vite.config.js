@@ -31,7 +31,7 @@ export default defineConfig({
         pitch: resolve(__dirname, 'pitch.html'),
         pitchClient: resolve(__dirname, 'pitch-client.html'),
         media: resolve(__dirname, 'media.html'),
-        sponsorRate: resolve(__dirname, 'sponsor-rate.html'),
+        sponsorRate: resolve(__dirname, 'sponsor/sponsor-rate.html'),
 
         // --- 2. DASHBOARD KLUB / PELATIH ---
         dashboard: resolve(__dirname, 'dashboard.html'),
@@ -59,13 +59,13 @@ export default defineConfig({
         // --- 5. SUPER ADMIN PUSAT ---
         admin: resolve(__dirname, 'admin.html'),
         adminAds: resolve(__dirname, 'admin-ads.html'),
-        sponsorPreview: resolve(__dirname, 'sponsor-preview.html'),
+        sponsorPreview: resolve(__dirname, 'sponsor/sponsor-preview.html'),
         adminApproval: resolve(__dirname, 'admin-approval.html'),
         work: resolve(__dirname, 'work.html'),
 
         // --- 6. DASHBOARD BRAND / SPONSOR ---
-        sponsorPortal: resolve(__dirname, 'sponsor.html'), 
-        sponsorAuth: resolve(__dirname, 'sponsor-auth.html'),
+        sponsorPortal: resolve(__dirname, 'sponsor/sponsor.html'), 
+        sponsorAuth: resolve(__dirname, 'sponsor/sponsor-auth.html'),
 
         // --- 7. LEAD MAGNET: SCS COACH TOOLS ---
         toolsHub: resolve(__dirname, 'tools/index.html'), 

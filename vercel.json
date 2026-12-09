@@ -15,8 +15,30 @@
       "destination": "/pitch-client?brand=:brand"
     },
     {
-      "source": "/((?!api/|assets/|src/|images/|pitch|pitch-client|.*\\..*).*)",
+      "source": "/((?!api/|assets/|sponsor/|src/|images/|pitch|pitch-client|.*\\..*).*)",
       "destination": "/event-public"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/sponsor.html",
+      "destination": "/sponsor/sponsor.html",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor-auth.html",
+      "destination": "/sponsor/sponsor-auth.html",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor-preview.html",
+      "destination": "/sponsor/sponsor-preview.html",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor-rate.html",
+      "destination": "/sponsor/sponsor-rate.html",
+      "permanent": true
     }
   ]
 }

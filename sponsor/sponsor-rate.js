@@ -1,4 +1,4 @@
-import { supabaseClient } from './supabase.js';
+import { supabaseClient } from '../src/supabase.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
     
@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (session) {
             const navLoginBtn = document.getElementById('navLoginBtn');
             if (navLoginBtn) {
-                navLoginBtn.href = '/sponsor.html';
+                navLoginBtn.href = '/sponsor/sponsor.html';
                 navLoginBtn.innerHTML = 'Dashboard Saya &rarr;';
                 navLoginBtn.classList.replace('text-slate-300', 'text-amber-400');
                 navLoginBtn.classList.replace('hover:text-white', 'hover:text-amber-300');

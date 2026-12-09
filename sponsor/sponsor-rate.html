@@ -32,9 +32,6 @@
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
-  <script type="module" crossorigin src="/assets/sponsorRate-4108fc17.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
-  <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
 </head>
 <body class="bg-slate-900 font-sans text-slate-200 min-h-screen pb-16">
 
@@ -43,7 +40,7 @@
             <span class="text-xl font-black text-white tracking-widest uppercase">F1<span class="text-blue-500">SWIMMING</span></span>
             <span class="bg-blue-900/40 text-blue-400 text-[10px] px-2 py-0.5 rounded border border-blue-500/30 uppercase tracking-widest font-bold hidden md:inline-block">Ad-Network</span>
         </div>
-        <a id="navLoginBtn" href="/sponsor-auth.html" class="text-sm font-bold text-slate-300 hover:text-white transition">Login Sponsor Portal &rarr;</a>
+        <a id="navLoginBtn" href="/sponsor/sponsor-auth.html" class="text-sm font-bold text-slate-300 hover:text-white transition">Login Sponsor Portal &rarr;</a>
     </nav>
 
     <div class="max-w-7xl mx-auto px-6 py-16">
@@ -65,7 +62,7 @@
                     Daftarkan profil bisnis Anda tanpa biaya. Biarkan ratusan Penyelenggara Event (EO) renang di seluruh Indonesia menemukan brand Anda dan mengajukan penawaran kolaborasi secara mandiri.
                 </p>
                 <!-- Tombol diperbaiki langsung mengarah ke sponsor-auth.html -->
-                <a href="/sponsor-auth.html" class="inline-block w-full max-w-xs py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-xs transition-all shadow-lg shadow-emerald-900/20 uppercase tracking-wider transform active:scale-95 text-center">
+                <a href="/sponsor/sponsor-auth.html" class="inline-block w-full max-w-xs py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-xs transition-all shadow-lg shadow-emerald-900/20 uppercase tracking-wider transform active:scale-95 text-center">
                     🚀 Upload Produkmu Sekarang
                 </a>
             </div>
@@ -280,6 +277,6 @@
         </div>
     </div>
 
-    
+    <script type="module" src="./sponsor-rate.js"></script>
 </body>
 </html>
