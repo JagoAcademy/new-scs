@@ -253,38 +253,83 @@ function renderStickySponsorBar() {
     syncStickySponsorOffset();
 }
 
-// B. IN-FEED SPONSOR BAR (Muncul di antara pergantian Nomor Lomba)
-function buildInFeedSponsorBarHtml() {
+// B. IN-FEED SPONSOR BANNER (1 Sponsor Eksklusif + Tagline per Nomor Lomba)
+function buildCategorySponsorHtml(group) {
     if (!activeSponsors || activeSponsors.length === 0) return '';
 
-    const logosHtml = activeSponsors.map(sp => {
-        const logo = sp.logo_url || '/images/logo.png';
-        const link = sp.link_url || '#';
-        const hasValidLink = link && link !== '#';
-        const title = hasValidLink ? `${sp.sponsor_name} - Kunjungi Website` : sp.sponsor_name;
+    const heatGender = String(group.gender || '').toUpperCase();
+    const heatKU = String(group.kelompok_umur || '').toUpperCase();
 
-        return `
-            <a href="${escapeHtml(link)}"
-               ${hasValidLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
-               onclick="event.preventDefault(); trackSponsorClick(${sp.id}, '${escapeHtml(link)}')"
-               title="${escapeHtml(title)}"
-               class="sponsor-item bg-slate-50/80 hover:bg-white px-3 py-2 rounded-xl border border-slate-200/80 flex items-center justify-center shrink-0">
-                <img src="${escapeHtml(logo)}"
-                     alt="${escapeHtml(sp.sponsor_name)}"
-                     class="h-9 md:h-10 w-auto max-w-[115px] object-contain pointer-events-none"
-                     loading="lazy"
-                     onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[10px] font-black text-slate-600 uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
-            </a>
-        `;
-    }).join('');
+    let matchedSponsors = activeSponsors.filter(sp => {
+        let matchGender = false;
+        let matchUmur = false;
+
+        if (!sp.target_gender || sp.target_gender === 'ALL') {
+            matchGender = true;
+        } else {
+            matchGender = heatGender.includes(sp.target_gender.toUpperCase());
+        }
+
+        if (!sp.target_umur || sp.target_umur === 'ALL') {
+            matchUmur = true;
+        } else if (sp.target_umur === 'KIDS') {
+            const kidsKeywords = ['PEMULA', 'TAHUN', 'THN', 'SD', 'TK', 'GRUP', 'GROUP', 'KIDS', 'UMUR', 'YOUTH'];
+            matchUmur = kidsKeywords.some(kw => heatKU.includes(kw));
+        } else if (sp.target_umur === 'ADULT') {
+            const adultKeywords = ['OPEN', 'SENIOR', 'DEWASA', 'MAHASISWA', 'MASTER', 'BEBAS'];
+            matchUmur = adultKeywords.some(kw => heatKU.includes(kw));
+        }
+
+        return matchGender && matchUmur;
+    });
+
+    if (matchedSponsors.length === 0) {
+        matchedSponsors = activeSponsors.filter(
+            sp => (!sp.target_gender || sp.target_gender === 'ALL') && (!sp.target_umur || sp.target_umur === 'ALL')
+        );
+    }
+
+    if (matchedSponsors.length === 0) {
+        matchedSponsors = activeSponsors;
+    }
+
+    const evNum = parseInt(group.event_number) || 1;
+    const spIndex = Math.abs(evNum - 1) % matchedSponsors.length;
+    const sp = matchedSponsors[spIndex];
+
+    const logo = sp.logo_url || '/images/logo.png';
+    const link = sp.link_url || '#';
+    const tagline = sp.tagline || sp.description || '';
+    const hasValidLink = link && link !== '#';
+    const title = hasValidLink ? `${sp.sponsor_name} - Kunjungi Website` : sp.sponsor_name;
 
     return `
-        <div class="my-6 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
-            <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-3">Official Event Sponsors</span>
-            <div class="flex flex-wrap items-center justify-center gap-4">
-                ${logosHtml}
+        <a href="${escapeHtml(link)}"
+           ${hasValidLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
+           onclick="event.preventDefault(); trackSponsorClick(${sp.id}, '${escapeHtml(link)}')"
+           title="${escapeHtml(title)}"
+           class="sponsor-item my-5 bg-white hover:bg-blue-50/40 px-4 py-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-4 group">
+            <div class="flex flex-col min-w-0 flex-1 text-left">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[9px] font-black text-slate-400 group-hover:text-blue-600 uppercase tracking-widest transition-colors">
+                        Supported By:
+                    </span>
+                    ${hasValidLink ? '<span class="inline-flex items-center text-[9px] font-bold text-blue-600 bg-blue-100/80 px-1.5 py-0.5 rounded">Visit ↗</span>' : ''}
+                </div>
+                <p class="text-xs md:text-sm font-black text-slate-800 group-hover:text-blue-800 uppercase truncate mt-0.5 transition-colors">
+                    ${escapeHtml(sp.sponsor_name)}
+                </p>
+                ${tagline ? `<p class="text-[11px] font-medium text-slate-500 line-clamp-1 mt-0.5">${escapeHtml(tagline)}</p>` : ''}
             </div>
-        </div>
+            <div class="bg-slate-50 group-hover:bg-white p-2 rounded-xl border border-slate-200/80 flex items-center justify-center shrink-0"
+                 style="aspect-ratio: 16/9; width: 84px;">
+                <img src="${escapeHtml(logo)}"
+                     alt="${escapeHtml(sp.sponsor_name)}"
+                     class="w-full h-full object-contain pointer-events-none"
+                     loading="lazy"
+                     onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\'text-[9px] font-black text-slate-500 text-center leading-tight uppercase\'>${escapeHtml(sp.sponsor_name)}</span>';">
+            </div>
+        </a>
     `;
 }
 
@@ -375,7 +420,6 @@ function renderResults(eventNumber) {
     });
 
     const groups = Array.from(groupedMap.values());
-    const inFeedSponsorBar = buildInFeedSponsorBarHtml();
     let htmlContent = '';
 
     groups.forEach((group, groupIndex) => {
@@ -471,10 +515,8 @@ function renderResults(eventNumber) {
         </section>
         `;
 
-        // B. Inject Sponsor Bar di antara pergantian Nomor Lomba (dan setelah kategori terakhir)
-        if (inFeedSponsorBar && (groupIndex < groups.length - 1 || groups.length === 1)) {
-            htmlContent += inFeedSponsorBar;
-        }
+        // B. Inject 1 Sponsor Eksklusif + Tagline di pergantian Nomor Lomba
+        htmlContent += buildCategorySponsorHtml(group);
     });
 
     container.innerHTML = htmlContent;
