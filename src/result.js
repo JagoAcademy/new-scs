@@ -153,9 +153,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (!currentEventId) return alert("Halaman tidak valid. ID Event tidak ditemukan!");
 
-    await fetchEventName();
-    await fetchSponsors();
-    await fetchHeatsData(true);
+    await Promise.all([
+        fetchEventName(),
+        fetchSponsors(),
+        fetchHeatsData(true)
+    ]);
 
     startAutoRefresh();
 });
@@ -467,7 +469,11 @@ function renderResults(eventNumber) {
         </div>`;
     });
 
-    container.innerHTML = htmlContent;
+    container.innerHTML = htmlContent || `
+        <div class="text-center py-10 bg-white rounded-2xl border border-slate-200">
+            <div class="text-3xl mb-2">🏊‍♂️</div>
+            <h3 class="text-sm font-bold text-slate-600">Belum ada data Seri/Heat untuk nomor lomba ini.</h3>
+        </div>`;
 }
 
 function startAutoRefresh() {

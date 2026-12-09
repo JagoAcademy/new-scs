@@ -11,10 +11,10 @@
     </style>
   <script type="module" crossorigin src="/assets/modulepreload-polyfill-3cfb730f.js"></script>
   <script type="module" crossorigin src="/assets/supabase-e9059105.js"></script>
-  <script type="module" crossorigin src="/assets/event-pitch-a7450ea4.js"></script>
-  <link rel="stylesheet" href="/assets/style-d5b3bf0f.css">
+  <script type="module" crossorigin src="/assets/event-pitch-dded93ca.js"></script>
+  <link rel="stylesheet" href="/assets/style-fb610aff.css">
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col">
+<body class="bg-slate-950 text-slate-100 min-h-screen md:h-screen md:overflow-hidden font-sans flex flex-col">
 
     <!-- TOP STUDIO NAVBAR -->
     <header class="bg-slate-900 border-b border-slate-800 px-3 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-50">
@@ -97,21 +97,21 @@
     </section>
 
     <!-- MAIN STUDIO WORKSPACE (CANVA / PITCH.COM STYLE) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
 
         <!-- LEFT: SLIDE FILMSTRIP (CANVAS 1, +, DST) -->
-        <aside class="w-full lg:w-56 bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 p-3 flex flex-row lg:flex-col gap-2.5 overflow-x-auto lg:overflow-y-auto hide-scrollbar shrink-0">
-            <div id="canvasListContainer" class="flex flex-row lg:flex-col gap-2.5"></div>
+        <aside class="w-full md:w-44 xl:w-56 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 p-2.5 xl:p-3 flex flex-row md:flex-col gap-2.5 overflow-x-auto md:overflow-y-auto hide-scrollbar shrink-0">
+            <div id="canvasListContainer" class="flex flex-row md:flex-col gap-2.5"></div>
 
             <!-- TOMBOL + TAMBAH CANVAS -->
-            <button id="btnAddCanvas" type="button" class="min-w-[110px] lg:w-full aspect-video rounded-xl border-2 border-dashed border-slate-700 hover:border-cyan-400 bg-slate-950/60 hover:bg-slate-800/60 text-slate-400 hover:text-cyan-300 flex flex-col items-center justify-center gap-1 transition shrink-0 group">
+            <button id="btnAddCanvas" type="button" class="min-w-[110px] md:min-w-0 md:w-full aspect-video rounded-xl border-2 border-dashed border-slate-700 hover:border-cyan-400 bg-slate-950/60 hover:bg-slate-800/60 text-slate-400 hover:text-cyan-300 flex flex-col items-center justify-center gap-1 transition shrink-0 group">
                 <span class="text-2xl font-black leading-none group-hover:scale-110 transition-transform">+</span>
                 <span class="text-[10px] font-black uppercase tracking-wider">Tambah Canvas</span>
             </button>
         </aside>
 
         <!-- CENTER: INTERACTIVE 16:9 CANVAS STAGE -->
-        <section class="flex-1 bg-slate-950 p-3 sm:p-6 lg:p-8 flex flex-col items-center justify-center overflow-y-auto">
+        <section class="flex-1 min-w-0 bg-slate-950 p-3 md:p-4 xl:p-8 flex flex-col items-center justify-center overflow-y-auto">
             <!-- Toolbar Canvas Aktif -->
             <div class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div class="flex items-center gap-2">
@@ -131,7 +131,7 @@
         </section>
 
         <!-- RIGHT: PROPERTY INSPECTOR PANEL -->
-        <aside class="w-full lg:w-80 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 p-4 overflow-y-auto space-y-4 shrink-0">
+        <aside class="w-full md:w-64 xl:w-80 bg-slate-900 border-t md:border-t-0 md:border-l border-slate-800 p-3 xl:p-4 overflow-y-auto space-y-3.5 shrink-0">
             <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 border-b border-slate-800 pb-2">🎛️ Editor Canvas Aktif</h2>
 
             <div>
