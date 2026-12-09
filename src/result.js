@@ -191,6 +191,24 @@ async function fetchEventName() {
 }
 
 async function fetchSponsors() {
+    const cacheKey = `f1_event_sponsors_${currentEventId}`;
+
+    // 1. Render instan dari cache jika tersedia (0ms delay)
+    try {
+        const cachedRaw = sessionStorage.getItem(cacheKey);
+        if (cachedRaw) {
+            const cachedSponsors = JSON.parse(cachedRaw);
+            if (Array.isArray(cachedSponsors) && cachedSponsors.length > 0) {
+                activeSponsors = cachedSponsors;
+                renderStickySponsorBar();
+                if (allHeats.length > 0) {
+                    renderResults(currentSelectedEventNumber || 'ALL');
+                }
+            }
+        }
+    } catch (_) {}
+
+    // 2. Tarik data live terbaru dari Supabase
     try {
         const { data: linkData, error: linkErr } = await supabaseClient
             .from('event_sponsors')
@@ -211,8 +229,17 @@ async function fetchSponsors() {
         sponsors.sort((a, b) => (orderMap.get(String(a.id)) ?? 999) - (orderMap.get(String(b.id)) ?? 999));
 
         activeSponsors = sponsors;
+        try {
+            sessionStorage.setItem(cacheKey, JSON.stringify(sponsors));
+        } catch (_) {}
+
         trackImpressions(sponsors.map(sp => sp.id));
         renderStickySponsorBar();
+
+        // Wajib render ulang kartu seri jika heats sudah terlanjur dirender duluan
+        if (allHeats.length > 0) {
+            renderResults(currentSelectedEventNumber || 'ALL');
+        }
     } catch (err) {
         console.error("Gagal menarik data sponsor:", err);
     }
