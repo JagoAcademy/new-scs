@@ -66,6 +66,7 @@ export default defineConfig({
         // --- 6. DASHBOARD BRAND / SPONSOR ---
         sponsorPortal: resolve(__dirname, 'sponsor/dashboard.html'), 
         sponsorAuth: resolve(__dirname, 'sponsor/auth.html'),
+        sponsorSimulation: resolve(__dirname, 'sponsor/simulation.html'),
 
         // --- 7. LEAD MAGNET: SCS COACH TOOLS ---
         toolsHub: resolve(__dirname, 'tools/index.html'), 
