@@ -871,7 +871,13 @@ window.simpanKeDatabase = async function() {
     btnSimpan.disabled = true;
 
     try {
-        await supabaseClient.from('event_heats').delete().eq('event_id', currentEventId);
+        const { error: delErr } = await supabaseClient
+            .from('event_heats')
+            .delete()
+            .eq('event_id', currentEventId);
+        if (delErr) {
+            console.warn('[Book] Delete warning (fallback ke upsert):', delErr.message);
+        }
 
         let dataToInsert = [];
         let spearheadPattern = generateSpearheadPattern(LINTASAN_MAX);
@@ -963,7 +969,16 @@ window.simpanKeDatabase = async function() {
             });
         });
 
-        const { error: insertErr } = await supabaseClient.from('event_heats').insert(dataToInsert);
+        // Deduplikasi berdasarkan (event_id, event_number, heat_number) agar tidak menabrak unique_event_heat_per_event
+        const uniqueMap = new Map();
+        dataToInsert.forEach(row => {
+            uniqueMap.set(`${row.event_id}_${row.event_number}_${row.heat_number}`, row);
+        });
+        const cleanPayload = Array.from(uniqueMap.values());
+
+        const { error: insertErr } = await supabaseClient
+            .from('event_heats')
+            .upsert(cleanPayload, { onConflict: 'event_id,event_number,heat_number' });
         if (insertErr) throw insertErr;
 
         alert("✅ Susunan Acara & Start List berhasil dikunci ke Database! Lanjutkan ke Seri/Heat Builder jika ada perubahan lintasan lapangan.");
