@@ -104,7 +104,7 @@
 <body class="bg-gray-50 text-gray-800 font-sans antialiased relative">
     
     <!-- CONTAINER NAVBAR AUTH BUTTONS -->
-    <div class="fixed top-3 right-12 md:top-4 md:right-6 z-[100] flex items-center gap-1.5 md:gap-2">
+    <div class="fixed top-3 right-[62px] sm:right-[78px] md:top-4 md:right-6 z-[100] flex items-center gap-2 sm:gap-2.5 md:gap-2.5">
         <!-- LOGOUT DI BIKIN BULAT KECIL DI MOBILE BIAR GAK NABRAK LOGO -->
         <button id="floatingLogoutBtn" class="hidden bg-white text-red-500 font-extrabold w-8 h-8 md:w-auto md:px-4 md:py-1.5 text-xs md:text-sm rounded-full shadow-sm hover:bg-red-50 transition-all border border-red-100 items-center justify-center">
             <svg class="w-4 h-4 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
@@ -130,18 +130,18 @@
                     </a>
                 </div>
                 
-                <div class="hidden md:flex space-x-6 lg:space-x-8 items-center mr-32 md:mr-40">
-                    <a href="/event.html" class="text-gray-600 hover:text-scsBlue font-bold text-sm">Event</a>
-                    <a href="/rank.html" class="text-gray-600 hover:text-scsBlue font-bold text-sm flex items-center gap-1">
+                <div class="hidden md:flex space-x-3.5 lg:space-x-8 items-center mr-32 md:mr-52 lg:mr-56">
+                    <a href="/event.html" class="text-gray-600 hover:text-scsBlue font-bold text-xs lg:text-sm whitespace-nowrap">Event</a>
+                    <a href="/rank.html" class="text-gray-600 hover:text-scsBlue font-bold text-xs lg:text-sm flex items-center gap-1 whitespace-nowrap">
                         Rank <span class="text-[9px] bg-red-500 text-white px-1.5 py-0.5 rounded-full animate-pulse">HOT</span>
                     </a>
-                    <a href="/promosi.html" class="text-gray-600 hover:text-scsBlue font-bold text-sm">Promosi</a>
-                    <a href="/f1-profile.html" class="text-gray-600 hover:text-scsBlue font-bold text-sm">F1 ID</a>
-                    <a href="javascript:void(0)" onclick="document.getElementById('modalVisiMisi').classList.remove('hidden')" class="text-gray-600 hover:text-scsBlue font-bold text-sm">Visi & Misi Kami</a>
-                    <a href="#fitur" class="text-gray-600 hover:text-scsBlue font-bold text-sm">Tentang SCS</a> 
+                    <a href="/promosi.html" class="text-gray-600 hover:text-scsBlue font-bold text-xs lg:text-sm whitespace-nowrap">Promosi</a>
+                    <a href="/f1-profile.html" class="text-gray-600 hover:text-scsBlue font-bold text-xs lg:text-sm whitespace-nowrap">F1 ID</a>
+                    <a href="javascript:void(0)" onclick="document.getElementById('modalVisiMisi').classList.remove('hidden')" class="text-gray-600 hover:text-scsBlue font-bold text-xs lg:text-sm whitespace-nowrap"><span class="lg:hidden">Visi Misi</span><span class="hidden lg:inline">Visi & Misi Kami</span></a>
+                    <a href="#fitur" class="text-gray-600 hover:text-scsBlue font-bold text-xs lg:text-sm whitespace-nowrap"><span class="lg:hidden">Tentang</span><span class="hidden lg:inline">Tentang SCS</span></a> 
                 </div>
 
-                <button id="mobileMenuBtn" class="md:hidden p-2 text-gray-600 hover:text-scsBlue focus:outline-none ml-auto mr-1">
+                <button id="mobileMenuBtn" class="md:hidden p-2 text-gray-600 hover:text-scsBlue focus:outline-none ml-auto">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"></path></svg>
                 </button>
             </div>
@@ -213,7 +213,7 @@
     <!-- PENGGESERAN KONTEN UTAMA AGAR TIDAK TERTUTUP RUNNING TEXT -->
     <section class="relative w-full h-[calc(100vh-3.5rem)] md:h-screen pt-20 md:pt-24 flex max-md:block overflow-hidden">
         
-        <div class="w-full md:w-1/2 h-full absolute md:relative inset-0 md:inset-auto bg-white z-20 flex flex-col max-md:justify-start max-md:items-start md:justify-center md:items-start p-8 md:p-16 lg:px-20 max-md:pt-[12vh] max-md:pl-6 max-md:pr-0 max-md:[clip-path:polygon(0_0,100%_0,0_100%)] md:border-r border-gray-200 transition-all duration-700 ease-in-out hover:md:w-[60%] group">
+        <div class="w-full md:w-1/2 h-full absolute md:relative inset-0 md:inset-auto bg-white z-20 flex flex-col max-md:justify-start max-md:items-start md:justify-center md:items-start p-8 md:p-8 lg:p-16 xl:px-20 max-md:pt-[12vh] max-md:pl-6 max-md:pr-0 max-md:[clip-path:polygon(0_0,100%_0,0_100%)] md:border-r border-gray-200 transition-all duration-700 ease-in-out hover:md:w-[60%] group">
             <div class="absolute inset-0 z-0 opacity-[0.03] bg-[url('https://www.transparenttextures.com/patterns/stardust.png')]"></div>
             
             <div class="relative z-10 text-left flex flex-col items-start w-full max-md:max-w-full md:max-w-xl lg:max-w-2xl transition-transform duration-500 group-hover:scale-105">
@@ -235,7 +235,7 @@
                         <p class="text-base text-slate-500 mb-6 leading-relaxed font-medium">
                             Satu sistem untuk menjalankan kompetisi renang dari pendaftaran hingga hasil akhir.
                         </p>
-                        <div class="flex flex-wrap gap-3 lg:gap-4 text-xs lg:text-sm text-slate-600 font-bold bg-slate-50 p-3 lg:p-4 rounded-xl border border-slate-100 w-max">
+                        <div class="flex flex-wrap gap-3 lg:gap-4 text-xs lg:text-sm text-slate-600 font-bold bg-slate-50 p-3 lg:p-4 rounded-xl border border-slate-100 max-w-full w-fit">
                             <span class="flex items-center gap-1.5"><span class="text-scsGold text-lg lg:text-xl">🏊‍♂️</span> 3.500+ Atlet</span>
                             <span class="text-slate-300">|</span>
                             <span class="flex items-center gap-1.5"><span class="text-scsGold text-lg lg:text-xl">🏆</span> 40+ Event</span>
@@ -256,7 +256,7 @@
             </div>
         </div>
 
-        <div class="w-full md:w-1/2 h-full absolute md:relative inset-0 md:inset-auto bg-blue-950 z-10 flex flex-col max-md:justify-end max-md:items-end md:justify-center md:items-end p-8 md:p-16 lg:px-20 max-md:pb-[12vh] max-md:pl-0 max-md:pr-6 max-md:[clip-path:polygon(100%_0,100%_100%,0_100%)] transition-all duration-700 ease-in-out hover:md:w-[60%] group">
+        <div class="w-full md:w-1/2 h-full absolute md:relative inset-0 md:inset-auto bg-blue-950 z-10 flex flex-col max-md:justify-end max-md:items-end md:justify-center md:items-end p-8 md:p-8 lg:p-16 xl:px-20 max-md:pb-[12vh] max-md:pl-0 max-md:pr-6 max-md:[clip-path:polygon(100%_0,100%_100%,0_100%)] transition-all duration-700 ease-in-out hover:md:w-[60%] group">
             <div class="absolute inset-0 z-0 opacity-[0.05] bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
             <div class="absolute inset-0 bg-gradient-to-t from-red-900/40 to-transparent z-0"></div>
             
