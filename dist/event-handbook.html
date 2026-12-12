@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Handbook Kontingen | F1Swimming</title>
+    
+    <style>
+        .a4-sheet {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto 16mm auto;
+            background: #ffffff;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+            position: relative;
+            box-sizing: border-box;
+        }
+        .hb-cover {
+            padding: 20mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-align: center;
+            background: linear-gradient(180deg, #ffffff 72%, #f8fafc 100%);
+        }
+        .hb-page {
+            padding: 15mm;
+        }
+        .avoid-break {
+            page-break-inside: avoid;
+            -moz-column-break-inside: avoid;
+                 break-inside: avoid;
+        }
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body, html {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print { display: none !important; }
+            .print-container {
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+            }
+            .a4-sheet {
+                box-shadow: none !important;
+                margin: 0 !important;
+                width: 210mm !important;
+                min-height: 297mm !important;
+                page-break-after: always !important;
+                -moz-column-break-after: page !important;
+                     break-after: page !important;
+            }
+            .a4-sheet:last-child {
+                page-break-after: auto !important;
+                -moz-column-break-after: auto !important;
+                     break-after: auto !important;
+            }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+    </style>
+  <script type="module" crossorigin src="/assets/event-handbook-60adfa57.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
+  <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
+  <link rel="stylesheet" href="/assets/style-3249151e.css">
+</head>
+<body class="bg-slate-200 font-sans text-slate-800 pb-20">
+
+    <!-- TOP BAR -->
+    <header class="no-print bg-slate-900 text-white sticky top-0 z-50 shadow-md">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+                <span class="text-[10px] font-black tracking-widest text-amber-400 uppercase block">📘 OFFICIAL TEAM HANDBOOK</span>
+                <h1 id="hbHeaderEvent" class="text-sm md:text-base font-black text-white uppercase truncate">MEMUAT EVENT...</h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="btnToggleTmPanel" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 text-xs font-black cursor-pointer">
+                    📝 Kelola Hasil TM
+                </button>
+                <button type="button" id="btnPrintHandbook" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow cursor-pointer">
+                    🖨️ Download / Cetak PDF
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- PANEL FILTER KLUB & LOGO (NO PRINT) -->
+    <section class="no-print max-w-5xl mx-auto px-4 mt-5 space-y-4">
+        <div id="hbAlertBox" class="hidden p-3.5 rounded-2xl text-xs font-bold border"></div>
+
+        <!-- PANEL ADMIN: INPUT / UPLOAD HASIL TECHNICAL MEETING (TM) -->
+        <div id="panelAdminTm" class="hidden bg-slate-900 text-white rounded-2xl border-2 border-amber-400 p-5 space-y-4 shadow-xl">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <div>
+                    <span class="text-[10px] font-black text-amber-400 uppercase tracking-widest">Panel Panitia Event</span>
+                    <h2 class="text-sm font-black">Input Hasil Technical Meeting (TM) & Materi</h2>
+                </div>
+                <button type="button" id="btnCloseTmPanel" class="text-xs font-bold text-slate-400 hover:text-white cursor-pointer">Tutup ✕</button>
+            </div>
+
+            <form id="formSaveTm" class="space-y-3 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Tanggal / Waktu TM</label>
+                        <input type="text" id="inpTmDate" placeholder="Contoh: Sabtu, 30 Jan 2027 • Pukul 15.00 WIB" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Jadwal Pemanasan & Mulai Lomba</label>
+                        <input type="text" id="inpTmWarmup" placeholder="Contoh: Pemanasan 06.30 WIB • Start 08.00 WIB" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white font-bold">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-300 mb-1">Poin Keputusan & Hasil Technical Meeting (1 baris = 1 poin)</label>
+                    <textarea id="inpTmNotes" rows="6" placeholder="1. Peraturan perlombaan mengacu pada peraturan World Aquatics / Akuatik Indonesia.&#10;2. Menggunakan aturan 1x Start (One Start Rule).&#10;3. Pemanggilan atlet dilakukan 3 seri sebelum nomor perlombaan dimulai.&#10;4. Protes diajukan tertulis maksimal 30 menit setelah hasil diumumkan." class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white leading-relaxed"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Link Materi TM / Google Drive (Opsional)</label>
+                        <input type="url" id="inpTmLink" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Atau Upload File Materi TM (PDF / Gambar)</label>
+                        <input type="file" id="inpTmFile" accept=".pdf,image/*" class="w-full text-xs file:bg-amber-400 file:text-slate-950 file:border-0 file:rounded-lg file:px-3 file:py-1.5 file:font-black bg-slate-800 border border-slate-600 rounded-xl p-1">
+                        <p id="lblCurrentTmFile" class="text-[11px] text-emerald-400 mt-1 hidden"></p>
+                    </div>
+                </div>
+
+                <button type="submit" id="btnSubmitTm" class="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black uppercase tracking-wider cursor-pointer">
+                    💾 Simpan Hasil TM ke Semua Handbook Klub
+                </button>
+            </form>
+        </div>
+
+        <!-- CONTROL BAR: PILIH KLUB & UPLOAD LOGO KLUB -->
+        <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 md:p-5 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                <div class="md:col-span-6">
+                    <label for="selectHandbookClub" class="block text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5">
+                        1. Pilih Klub / Sekolah Kontingen
+                    </label>
+                    <select id="selectHandbookClub" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-black text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                        <option value="">Memuat daftar klub peserta...</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-6">
+                    <label for="inpClubLogoUpload" class="block text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5">
+                        2. Logo Klub untuk Cover Handbook <span class="text-slate-400 font-normal">(Opsional / Ganti Logo)</span>
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <input type="file" id="inpClubLogoUpload" accept="image/*" class="flex-1 text-xs file:bg-slate-900 file:text-white file:border-0 file:rounded-lg file:px-3 file:py-2 file:font-bold bg-slate-50 border border-slate-300 rounded-xl p-1">
+                        <button type="button" id="btnResetClubLogo" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
+                <p id="hbStatusInfo">Pilih nama klub untuk menampilkan Cover Kontingen, Hasil TM, dan Indeks Halaman Buku Acara.</p>
+                <span id="hbBadgeTotalClubs" class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 font-black text-[11px]">0 Klub Terdaftar</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- AREA PREVIEW & CETAK A4 -->
+    <main class="print-container overflow-x-auto px-4 mt-6" id="handbookPrintArea">
+        <div class="max-w-3xl mx-auto bg-white rounded-2xl border-2 border-dashed border-slate-300 p-12 text-center text-slate-400 font-bold text-sm">
+            👆 Pilih nama klub pada dropdown di atas untuk membuat Event Handbook PDF.
+        </div>
+    </main>
+
+    
+</body>
+</html>

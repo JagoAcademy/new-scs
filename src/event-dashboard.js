@@ -471,14 +471,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const btnShareTix = document.getElementById('btnShareNative_Tix');
         if (btnShareTix) {
-            const textTix = `Beli tiket masuk (HTM) penonton ${eventTitle} secara online di sini:`;
-            btnShareTix.onclick = () => window.bagikanNative('Tiket HTM Penonton SCS', textTix, publicTicketLink);
+            const textTix = `Unduh Event Handbook Kontingen (Hasil TM & Indeks Buku Acara) ${eventTitle} di sini:`;
+            btnShareTix.onclick = () => window.bagikanNative('Event Handbook Kontingen', textTix, publicTicketLink);
         }
 
         const btnQrTix = document.getElementById('btnPreviewQR_Tix');
         if (btnQrTix) {
             btnQrTix.addEventListener('click', () => {
-                generateFramedQR(publicTicketLink, `QR_TiketHTM_${eventTitle.replace(/\s+/g, '_')}.png`, eventTitle, "Scan Beli Tiket HTM");
+                generateFramedQR(publicTicketLink, `QR_EventHandbook_${eventTitle.replace(/\s+/g, '_')}.png`, eventTitle, "Scan Event Handbook");
             });
         }
 
@@ -527,7 +527,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const btnKelolaTiketHtm = document.getElementById('btnKelolaTiketHtm');
         if (btnKelolaTiketHtm) {
-            btnKelolaTiketHtm.addEventListener('click', () => openModalKelolaTiket());
+            btnKelolaTiketHtm.addEventListener('click', () => window.open(`/event-handbook.html?id=${currentEventId}&admin=1`, '_blank'));
         }
 
         const btnCetakRekapModal = document.getElementById('btnCetakRekapTiketKlub');

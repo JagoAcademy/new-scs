@@ -5,6 +5,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
+        'event-handbook': 'event-handbook.html',
         'event-store': 'event-store.html',
         'event-pitch': 'event-pitch.html',
         'event-pitch-client': 'event-pitch-client.html',

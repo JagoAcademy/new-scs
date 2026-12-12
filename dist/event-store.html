@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Event Store | Tiket, F&B, Swimwear, Merch & Booth | SCS</title>
     
-  <script type="module" crossorigin src="/assets/event-store-72180e72.js"></script>
+  <script type="module" crossorigin src="/assets/event-store-ba23b524.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
   <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
-  <link rel="stylesheet" href="/assets/style-31e283b5.css">
+  <link rel="stylesheet" href="/assets/style-3249151e.css">
 </head>
 <body class="bg-slate-50 font-sans text-slate-800 pb-28">
 
@@ -235,13 +235,101 @@
                 </div>
 
                 <!-- Sub-Tab Panel -->
-                <div id="adminSubTabsBar" class="grid grid-cols-6 gap-1 bg-slate-200/80 p-1 rounded-xl">
-                    <button type="button" data-admin-sub="stalls" class="admin-sub-tab py-2 rounded-lg text-[10px] sm:text-xs font-black bg-white text-slate-900 shadow-xs">🏪 Tenant</button>
+                <div id="adminSubTabsBar" class="grid grid-cols-7 gap-1 bg-slate-200/80 p-1 rounded-xl">
+                    <button type="button" data-admin-sub="tickets" class="admin-sub-tab py-2 rounded-lg text-[10px] sm:text-xs font-black bg-white text-slate-900 shadow-xs">🎟️ Tiket</button>
+                    <button type="button" data-admin-sub="stalls" class="admin-sub-tab py-2 rounded-lg text-[10px] sm:text-xs font-bold text-slate-600">🏪 Tenant</button>
                     <button type="button" data-admin-sub="food" class="admin-sub-tab py-2 rounded-lg text-[10px] sm:text-xs font-bold text-slate-600">🍱 F&B</button>
                     <button type="button" data-admin-sub="swimwear" class="admin-sub-tab py-2 rounded-lg text-[10px] sm:text-xs font-bold text-slate-600">🩱 Swimwear</button>
                     <button type="button" data-admin-sub="merch" class="admin-sub-tab py-2 rounded-lg text-[10px] sm:text-xs font-bold text-slate-600">👕 Merch</button>
                     <button type="button" data-admin-sub="booth" class="admin-sub-tab py-2 rounded-lg text-[10px] sm:text-xs font-bold text-slate-600">⛺ Booth</button>
                     <button type="button" data-admin-sub="orders" class="admin-sub-tab py-2 rounded-lg text-[10px] sm:text-xs font-bold text-slate-600">📦 Order (<span id="adminStoreOrderCount">0</span>)</button>
+                </div>
+
+                
+                <!-- PANEL 0: SETTING HARGA, QRIS & VERIFIKASI TIKET GELANG (KHUSUS PANITIA) -->
+                <div id="adminPanelTickets" class="space-y-4">
+                    <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 space-y-3">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 class="text-xs font-black text-slate-900 uppercase">🎟️ Setting Tipe & Harga Tiket Gelang</h3>
+                                <p class="text-[11px] text-slate-500">Atur harga tiket masuk, rekening transfer & QRIS pembayaran.</p>
+                            </div>
+                            <button type="button" id="btnAddTicketType" class="text-[11px] font-black bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-1.5 rounded-lg transition cursor-pointer">
+                                + Tambah Tipe
+                            </button>
+                        </div>
+
+                        <div id="ticketTypesEditorList" class="space-y-2"></div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-600 uppercase mb-1">Status Pemesanan Publik</label>
+                                <select id="selectSettingAktifHtm" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none">
+                                    <option value="true">🟢 Buka (Aktif)</option>
+                                    <option value="false">🔴 Tutup</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-600 uppercase mb-1">Info Rekening Transfer</label>
+                                <input type="text" id="inputSettingRekHtm" placeholder="Misal: BCA 1234567890 a.n. Panitia" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none">
+                            </div>
+                        </div>
+
+                        <div class="pt-1 border-t border-amber-200/70">
+                            <label class="block text-[10px] font-black text-slate-600 uppercase mb-1">Gambar QRIS Pembayaran (Tiket & Store)</label>
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                                <input type="file" id="inputQrisTiketFile" accept="image/jpeg,image/png,image/webp" class="w-full text-xs file:bg-slate-900 file:text-white file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:font-bold file:mr-2 file:cursor-pointer bg-white border border-slate-300 rounded-xl p-1">
+                                <div id="previewQrisTiketWrap" class="hidden flex items-center gap-2 shrink-0 bg-white p-1.5 rounded-xl border border-slate-200">
+                                    <img id="previewQrisTiketImg" src="" alt="QRIS" class="w-12 h-12 object-contain rounded">
+                                    <button type="button" id="btnHapusQrisTiket" class="px-2 py-1 bg-red-50 text-red-600 rounded-lg text-[10px] font-black hover:bg-red-100">Hapus</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="button" id="btnSimpanSettingHtm" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-black py-2.5 px-4 rounded-xl text-xs transition cursor-pointer">
+                            💾 Simpan Pengaturan Tiket & QRIS
+                        </button>
+                    </div>
+
+                    <!-- Rekap Tiket per Klub -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <div>
+                                <h4 class="text-xs font-black text-slate-900 uppercase">📊 Rekap Tiket Gelang per Klub / Sekolah</h4>
+                                <p class="text-[10px] text-slate-500">Pegangan loket pengambilan gelang kontingen</p>
+                            </div>
+                            <button type="button" id="btnCetakRekapTiketKlub" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs shadow-xs cursor-pointer">
+                                🖨️ Cetak Rekap per Klub
+                            </button>
+                        </div>
+                        <div id="rekapKlubTiketContainer" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+                            <p class="text-xs text-slate-400 text-center py-3">Menghitung rekap per klub...</p>
+                        </div>
+                    </div>
+
+                    <!-- Verifikasi Pemesanan Tiket -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                        <div class="flex justify-between items-center">
+                            <h4 class="text-xs font-black text-slate-900 uppercase">✅ Verifikasi Pemesanan Tiket Masuk</h4>
+                            <span id="badgeRingkasanTiket" class="text-[11px] font-black text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">0 Tiket Terverifikasi</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <div class="sm:col-span-8">
+                                <input type="text" id="inputSearchTiketHtm" placeholder="🔍 Cari kode ORD, pemesan, atlet, atau klub..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none">
+                            </div>
+                            <div class="sm:col-span-4">
+                                <select id="filterStatusTiketHtm" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none">
+                                    <option value="ALL">Semua Status</option>
+                                    <option value="Pending">⏳ Pending</option>
+                                    <option value="Lunas">✅ Lunas</option>
+                                    <option value="Ditolak">❌ Ditolak</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="listTransaksiTiketContainer" class="space-y-2.5">
+                            <p class="text-xs text-slate-400 text-center py-6">Memuat daftar pemesanan...</p>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- PANEL 1: CREATE & KELOLA STALL / TENANT (KHUSUS PANITIA) -->
