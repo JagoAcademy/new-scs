@@ -257,20 +257,19 @@ function renderSponsorsDOM(sponsors) {
     loadedPrintSponsors = enriched;
 
     const mainList = enriched.filter(s => s._tier === 'main');
-    const platinumList = enriched.filter(s => s._tier === 'platinum');
-    const goldList = enriched.filter(s => s._tier === 'gold');
-    const silverList = enriched.filter(s => s._tier === 'silver');
+    const specialList = enriched.filter(s => ['platinum', 'gold', 'silver'].includes(s._tier));
     const bronzeList = enriched.filter(s => s._tier === 'bronze');
+    const specialLabelEl = document.getElementById('coverSpecialSponsorLabel');
 
-    const renderLogo = (sp) => {
+    const renderLogo = (sp, imgCls = '') => {
         const imgSrc = sp.offline_data_url || sp.logo_url;
         const safeName = String(sp.sponsor_name || 'SPONSOR').replace(/'/g, "\\'");
         return `
-            <div class="flex flex-col items-center justify-center">
+            <div class="flex items-center justify-center">
                 <img src="${imgSrc}"
                      alt="${sp.sponsor_name}"
-                     class="transition-transform hover:scale-105"
-                     onerror="this.onerror=null; this.outerHTML='<div class=\\'bg-white border border-slate-200 px-3 py-1.5 rounded shadow-xs text-xs font-black text-slate-600 uppercase\\'>${safeName}</div>';">
+                     class="${imgCls} transition-transform hover:scale-105"
+                     onerror="this.onerror=null; this.outerHTML='<div class=\\'bg-white border border-slate-200 px-2.5 py-1 rounded text-[10px] font-black text-slate-600 uppercase\\'>${safeName}</div>';">
             </div>`;
     };
 
@@ -279,16 +278,11 @@ function renderSponsorsDOM(sponsors) {
             mainSponsorDiv.classList.remove('hidden');
             mainSponsorDiv.innerHTML = `
                 <div class="sponsor-main-banner">
-                    <span class="inline-block bg-amber-500 text-slate-950 text-[9px] font-black px-3 py-0.5 rounded-full uppercase tracking-widest mb-2.5">
+                    <span class="block text-[8px] font-black text-amber-800 uppercase tracking-widest mb-1.5">
                         👑 PRESENTED BY • MAIN SPONSOR
                     </span>
-                    <div class="flex items-center justify-center gap-8 flex-wrap">
-                        ${mainList.map(sp => `
-                            <div class="flex flex-col items-center">
-                                ${renderLogo(sp)}
-                                <span class="text-[10px] font-black text-slate-700 uppercase tracking-wider mt-1.5">${sp.sponsor_name}</span>
-                            </div>
-                        `).join('')}
+                    <div class="flex items-center justify-center gap-6 flex-wrap">
+                        ${mainList.map(sp => renderLogo(sp, '')).join('')}
                     </div>
                 </div>
             `;
@@ -313,45 +307,27 @@ function renderSponsorsDOM(sponsors) {
         }
     });
 
-    let tieredHtml = '<div class="w-full space-y-4">';
-    if (platinumList.length > 0) {
-        tieredHtml += `
-            <div class="space-y-1.5">
-                <p class="text-[9px] font-black text-cyan-700 uppercase tracking-widest">💎 Platinum Partners</p>
-                <div class="sponsor-platinum-logos flex items-center justify-center gap-6 flex-wrap">
-                    ${platinumList.map(renderLogo).join('')}
-                </div>
-            </div>`;
+    if (specialList.length > 0) {
+        if (specialLabelEl) specialLabelEl.classList.remove('hidden');
+        coverSponsorDiv.innerHTML = specialList.map(sp => {
+            const cls = sp._tier === 'platinum' ? 'sp-tier-platinum' : (sp._tier === 'gold' ? 'sp-tier-gold' : 'sp-tier-silver');
+            return renderLogo(sp, cls);
+        }).join('');
+    } else {
+        if (specialLabelEl) specialLabelEl.classList.add('hidden');
+        coverSponsorDiv.innerHTML = mainList.length === 0 && bronzeList.length === 0
+            ? `<span class="text-xs text-slate-300 font-bold italic">Tanpa Dukungan Sponsor</span>`
+            : '';
     }
-    if (goldList.length > 0) {
-        tieredHtml += `
-            <div class="space-y-1.5 pt-2 border-t border-slate-100">
-                <p class="text-[9px] font-black text-amber-700 uppercase tracking-widest">🥇 Gold Partners</p>
-                <div class="sponsor-gold-logos flex items-center justify-center gap-5 flex-wrap">
-                    ${goldList.map(renderLogo).join('')}
-                </div>
-            </div>`;
-    }
-    if (silverList.length > 0) {
-        tieredHtml += `
-            <div class="space-y-1.5 pt-2 border-t border-slate-100">
-                <p class="text-[8px] font-black text-slate-500 uppercase tracking-widest">🥈 Silver Partners</p>
-                <div class="sponsor-supporting-logos flex items-center justify-center gap-4 flex-wrap">
-                    ${silverList.map(renderLogo).join('')}
-                </div>
-            </div>`;
-    }
-    tieredHtml += '</div>';
-    coverSponsorDiv.innerHTML = tieredHtml;
 
     if (bronzeFooterDiv) {
         if (bronzeList.length > 0) {
             bronzeFooterDiv.classList.remove('hidden');
             bronzeFooterDiv.classList.add('flex');
             bronzeFooterDiv.innerHTML = `
-                <p class="text-[8px] font-black text-orange-700/80 uppercase tracking-widest">🥉 Bronze &amp; In-Kind Partners</p>
+                <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Supporting Partners</p>
                 <div class="sponsor-bronze-footer-logos flex items-center justify-center gap-4 flex-wrap">
-                    ${bronzeList.map(renderLogo).join('')}
+                    ${bronzeList.map(sp => renderLogo(sp, '')).join('')}
                 </div>
             `;
         } else {
