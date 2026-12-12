@@ -4,11 +4,7 @@
   "rewrites": [
     {
       "source": "/event-pitch/:brand",
-      "destination": "/event-pitch-client.html"
-    },
-    {
-      "source": "/event-pitch/:brand/",
-      "destination": "/event-pitch-client.html"
+      "destination": "/event-pitch-client?brand=:brand"
     },
     {
       "source": "/sponsor",
@@ -24,6 +20,10 @@
     },
     {
       "source": "/((?!api/|assets/|sponsor/|src/|images/|pitch|pitch-client|.*\\..*).*)",
+      "destination": "/event-public"
+    },
+    {
+      "source": "/((?!api/|assets/|sponsor/|src/|images/|pitch|pitch-client|event-pitch|event-pitch-client|.*\\..*).*)",
       "destination": "/event-public"
     }
   ],
