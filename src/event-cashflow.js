@@ -9,6 +9,7 @@ let allCashflows = [];
 let allRegistrations = [];
 let clubSummaries = [];
 let expandedClubKeys = new Set();
+let totalRegistrasiLunasRp = 0;
 
 function formatRupiah(num) {
     return new Intl.NumberFormat('id-ID', {
@@ -233,6 +234,7 @@ async function loadRegistrationAnalytics() {
 
         allRegistrations = data || [];
         computeQuotaAndClubStats();
+        updateSummaryCards();
         renderClubRevenueTable();
     } catch (e) {
         console.error('Gagal memuat analitik pendaftaran:', e);
@@ -328,11 +330,7 @@ function computeQuotaAndClubStats() {
         }
     });
 
-    // Update ref di kartu Total Pemasukan
-    const refRegEl = document.getElementById('statRefRegistrasi');
-    if (refRegEl) {
-        refRegEl.innerText = `Ref. Pendaftaran Lunas: ${formatRupiah(terjualRp)}`;
-    }
+    totalRegistrasiLunasRp = terjualRp;
 
     // Update Kartu Kuota Terjual (Rp)
     document.getElementById('statKuotaTerjualRp').innerText = formatRupiah(terjualRp);
@@ -583,18 +581,27 @@ async function loadCashflows() {
 }
 
 function updateSummaryCards() {
-    let totalMasuk = 0;
+    let totalMasukManual = 0;
     let totalKeluar = 0;
 
     allCashflows.forEach(item => {
         const val = Number(item.nominal) || 0;
-        if (item.tipe === 'MASUK') totalMasuk += val;
+        if (item.tipe === 'MASUK') totalMasukManual += val;
         if (item.tipe === 'KELUAR') totalKeluar += val;
     });
 
+    const totalMasuk = totalRegistrasiLunasRp + totalMasukManual;
     const saldo = totalMasuk - totalKeluar;
 
     document.getElementById('statTotalMasuk').innerText = formatRupiah(totalMasuk);
+
+    const refRegEl = document.getElementById('statRefRegistrasi');
+    if (refRegEl) {
+        refRegEl.innerText = totalMasukManual > 0
+            ? `Pendaftaran Lunas: ${formatRupiah(totalRegistrasiLunasRp)} + Manual: ${formatRupiah(totalMasukManual)}`
+            : `Otomatis dari Pendaftaran Lunas: ${formatRupiah(totalRegistrasiLunasRp)}`;
+    }
+
     document.getElementById('statTotalKeluar').innerText = formatRupiah(totalKeluar);
     document.getElementById('statJumlahTransaksi').innerText = `${allCashflows.length} transaksi tercatat`;
 
@@ -824,6 +831,26 @@ function setupExportExcel() {
         }
 
         const wb = XLSX.utils.book_new();
+
+        let totalMasukManual = 0;
+        let totalKeluar = 0;
+        (allCashflows || []).forEach(item => {
+            const val = Number(item.nominal) || 0;
+            if (item.tipe === 'MASUK') totalMasukManual += val;
+            if (item.tipe === 'KELUAR') totalKeluar += val;
+        });
+        const totalMasuk = totalRegistrasiLunasRp + totalMasukManual;
+        const saldoAkhir = totalMasuk - totalKeluar;
+
+        const summaryRows = [
+            { 'Komponen Cashflow': 'Pemasukan Otomatis (Pendaftaran Lunas)', 'Nominal (Rp)': totalRegistrasiLunasRp },
+            { 'Komponen Cashflow': 'Pemasukan Manual (Input Cashflow)', 'Nominal (Rp)': totalMasukManual },
+            { 'Komponen Cashflow': 'TOTAL PEMASUKAN', 'Nominal (Rp)': totalMasuk },
+            { 'Komponen Cashflow': 'TOTAL PENGELUARAN', 'Nominal (Rp)': totalKeluar },
+            { 'Komponen Cashflow': 'SALDO AKHIR (NET)', 'Nominal (Rp)': saldoAkhir }
+        ];
+        const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+        XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan_Arus_Kas");
 
         if (allCashflows && allCashflows.length > 0) {
             const rows = allCashflows.map((item, idx) => ({

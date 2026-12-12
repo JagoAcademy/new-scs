@@ -3,6 +3,9 @@ import { supabaseClient } from './supabase.js';
 let currentUser = null;
 let allEvents = [];
 let savedDecks = [];
+let allMasterSponsors = [];
+let selectedMasterSponsorId = '';
+let currentBrandLabel = 'Partner Brand';
 let brandLogoUrl = '';
 let activeSlideIndex = 0;
 
@@ -134,6 +137,35 @@ function createFiveStarterSlides(brandName = 'Partner Brand', eventName = 'F1 Sw
 
 let slides = [createDefaultSlide(0)];
 
+function setLogoSourceInfo(text = '') {
+    const infoEl = document.getElementById('brandLogoSourceInfo');
+    if (!infoEl) return;
+    if (text) {
+        infoEl.innerText = text;
+        infoEl.classList.remove('hidden');
+    } else {
+        infoEl.innerText = '';
+        infoEl.classList.add('hidden');
+    }
+}
+
+function syncBrandNameIntoSlides(newBrandName) {
+    const cleanNew = String(newBrandName || '').trim() || 'Partner Brand';
+    const prevCandidates = Array.from(new Set([currentBrandLabel, 'Partner Brand'].filter(Boolean)));
+
+    slides.forEach((s) => {
+        if (!s || typeof s.title !== 'string') return;
+        for (const prev of prevCandidates) {
+            if (prev !== cleanNew && s.title.includes(prev)) {
+                s.title = s.title.split(prev).join(cleanNew);
+                break;
+            }
+        }
+    });
+
+    currentBrandLabel = cleanNew;
+}
+
 async function compressImage(file, maxWidth = 1280, quality = 0.8) {
     return new Promise((resolve) => {
         const img = new Image();
@@ -188,9 +220,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function loadInitialData() {
     try {
-        const [{ data: events }, { data: pitches }] = await Promise.all([
+        const [{ data: events }, { data: pitches }, { data: sponsors }] = await Promise.all([
             supabaseClient.from('events').select('id, event_name, event_date, kota, provinsi').order('id', { ascending: false }).limit(50),
-            supabaseClient.from('sponsor_pitches').select('*').order('created_at', { ascending: false }).limit(100)
+            supabaseClient.from('sponsor_pitches').select('*').order('created_at', { ascending: false }).limit(100),
+            supabaseClient.from('master_sponsors').select('*').order('sponsor_name', { ascending: true })
         ]);
 
         allEvents = events || [];
@@ -198,6 +231,15 @@ async function loadInitialData() {
         allEvents.forEach(ev => {
             selEv.innerHTML += `<option value="${ev.id}">${esc(ev.event_name)} (${esc(ev.kota || 'Indonesia')})</option>`;
         });
+
+        allMasterSponsors = sponsors || [];
+        const selSponsor = document.getElementById('selectMasterSponsor');
+        if (selSponsor) {
+            allMasterSponsors.forEach(sp => {
+                const cat = sp.kategori ? ` (${esc(sp.kategori)})` : '';
+                selSponsor.innerHTML += `<option value="${esc(sp.id)}">${esc(sp.sponsor_name)}${cat}</option>`;
+            });
+        }
 
         savedDecks = (pitches || []).filter(p => {
             if (p.target_type === 'event_deck') return true;
@@ -218,16 +260,51 @@ async function loadInitialData() {
 function bindEvents() {
     const inputBrandName = document.getElementById('inputBrandName');
     const inputPitchSlug = document.getElementById('inputPitchSlug');
+    const selectMasterSponsor = document.getElementById('selectMasterSponsor');
 
     document.getElementById('btnToggleMeta').addEventListener('click', () => {
         document.getElementById('metaDrawer').classList.toggle('hidden');
     });
 
+    if (selectMasterSponsor) {
+        selectMasterSponsor.addEventListener('change', (e) => {
+            const spId = e.target.value;
+            if (!spId) {
+                selectedMasterSponsorId = '';
+                setLogoSourceInfo('');
+                return;
+            }
+            const sp = allMasterSponsors.find(item => String(item.id) === String(spId));
+            if (!sp) return;
+
+            selectedMasterSponsorId = String(sp.id);
+            const brandName = sp.sponsor_name || '';
+            inputBrandName.value = brandName;
+
+            const slug = brandName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+            inputPitchSlug.value = slug;
+            updateSlugHeader();
+
+            brandLogoUrl = sp.logo_url || '';
+            document.getElementById('inputBrandLogo').value = '';
+            if (brandLogoUrl) {
+                setLogoSourceInfo(`✓ Logo aktif dari Bank Sponsor: ${brandName}`);
+            } else {
+                setLogoSourceInfo('');
+            }
+
+            syncBrandNameIntoSlides(brandName || 'Partner Brand');
+            renderAll();
+        });
+    }
+
     inputBrandName.addEventListener('input', () => {
-        const slug = inputBrandName.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+        const rawName = inputBrandName.value.trim();
+        const slug = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
         inputPitchSlug.value = slug;
         updateSlugHeader();
-        renderStage();
+        syncBrandNameIntoSlides(rawName || 'Partner Brand');
+        renderAll();
     });
 
     inputPitchSlug.addEventListener('input', updateSlugHeader);
@@ -248,10 +325,29 @@ function bindEvents() {
         const deck = savedDecks.find(d => String(d.id) === String(e.target.value));
         if (!deck) return;
         inputBrandName.value = deck.company_name || '';
+        currentBrandLabel = deck.company_name || 'Partner Brand';
         inputPitchSlug.value = deck.pitch_slug || '';
         document.getElementById('inputPicName').value = deck.cp_name || '';
         document.getElementById('inputPicWa').value = deck.cp_wa || '';
-        brandLogoUrl = deck.corporate_logo || '';
+
+        const matchedSponsor = allMasterSponsors.find(sp =>
+            (Array.isArray(deck.brand_ids) && deck.brand_ids.some(bid => String(bid) === String(sp.id))) ||
+            String(sp.sponsor_name || '').trim().toLowerCase() === String(deck.company_name || '').trim().toLowerCase()
+        );
+
+        if (selectMasterSponsor) {
+            selectMasterSponsor.value = matchedSponsor ? String(matchedSponsor.id) : '';
+        }
+        selectedMasterSponsorId = matchedSponsor ? String(matchedSponsor.id) : '';
+        brandLogoUrl = deck.corporate_logo || (matchedSponsor ? matchedSponsor.logo_url || '' : '');
+
+        if (brandLogoUrl && matchedSponsor && !deck.corporate_logo) {
+            setLogoSourceInfo(`✓ Logo aktif dari Bank Sponsor: ${matchedSponsor.sponsor_name}`);
+        } else if (brandLogoUrl) {
+            setLogoSourceInfo('✓ Logo brand tersimpan aktif');
+        } else {
+            setLogoSourceInfo('');
+        }
 
         let parsedSlides = null;
         if (Array.isArray(deck.slides_data) && deck.slides_data.length > 0) {
@@ -259,7 +355,10 @@ function bindEvents() {
         } else if (typeof deck.approach_message === 'string') {
             try {
                 const parsed = JSON.parse(deck.approach_message);
-                if (parsed && Array.isArray(parsed.slides)) parsedSlides = parsed.slides;
+                if (parsed && Array.isArray(parsed.slides)) {
+                    parsedSlides = parsed.slides;
+                    if (!brandLogoUrl && parsed.brandLogoUrl) brandLogoUrl = parsed.brandLogoUrl;
+                }
             } catch (_) {}
         }
 
@@ -277,6 +376,7 @@ function bindEvents() {
         if (!file) return;
         try {
             brandLogoUrl = await uploadToSponsorBucket(file, 'brand_logo');
+            setLogoSourceInfo('✓ Menggunakan logo custom yang diupload');
             renderStage();
         } catch (err) {
             alert('Gagal upload logo: ' + err.message);
@@ -293,6 +393,7 @@ function bindEvents() {
     document.getElementById('btnAutoTemplate5').addEventListener('click', () => {
         if (!confirm('Isi workspace dengan 5 Canvas Template Proposal lengkap? (Canvas saat ini akan diganti)')) return;
         const brandName = inputBrandName.value.trim() || 'Partner Brand';
+        currentBrandLabel = brandName;
         const evId = document.getElementById('selectRefEvent').value;
         const ev = allEvents.find(item => String(item.id) === String(evId));
         slides = createFiveStarterSlides(brandName, ev ? ev.event_name : 'F1 Swimming Championship');
@@ -329,7 +430,7 @@ function bindEvents() {
         renderAll();
     });
 
-    // Inspector Bindings (Live update stage tanpa menghilangkan fokus input)
+    // Inspector Bindings
     document.getElementById('propLayout').addEventListener('change', (e) => {
         slides[activeSlideIndex].layout = e.target.value;
         renderFilmstrip();
@@ -467,7 +568,7 @@ async function saveDeckToSupabase() {
     const basePayload = {
         target_type: 'event_deck',
         company_name: brandName,
-        brand_ids: [],
+        brand_ids: selectedMasterSponsorId ? [selectedMasterSponsorId] : [],
         cp_name: picName,
         cp_wa: picWa,
         cp_email: '',
@@ -478,7 +579,6 @@ async function saveDeckToSupabase() {
     };
 
     try {
-        // Coba simpan ke slides_data jika kolom tersedia, fallback otomatis ke approach_message JSON
         let { error } = await supabaseClient
             .from('sponsor_pitches')
             .upsert({ ...basePayload, slides_data: slides }, { onConflict: 'pitch_slug' });
@@ -822,7 +922,7 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
                         <span style="${t.accentStyle}" class="text-[8px] font-black shrink-0 mt-0.5">●</span>
                         <div class="min-w-0">
                             <p class="text-[9.5px] xl:text-[10.5px] font-black leading-tight truncate">${esc(it.heading)}</p>
-                            <p style="${t.subStyle}" class="text-[8px] xl:text-[9px] leading-tight line-clamp-1">${esc(it.desc)}</p>
+                            <p style="${t.subStyle}" class="text-[8px] xl:text-[9] leading-tight line-clamp-1">${esc(it.desc)}</p>
                         </div>
                     </div>
                 `).join('')}
