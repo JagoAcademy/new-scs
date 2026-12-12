@@ -99,8 +99,8 @@ async function convertUrlToSafeDataUrl(url) {
     }
 }
 
-// Kalkulasi estimasi nomor halaman di Buku Acara (Hal 1 = Cover Buku Acara, Hal 2+ = Start List)
-function computeBookPageNumbers(heats) {
+// Kalkulasi nomor halaman di Buku Acara (Hal 1 = Cover Buku Acara, Hal 2+ = Start List)
+function computeBookPageNumbers(heats, sponsors = []) {
     const map = new Map();
     if (!Array.isArray(heats) || heats.length === 0) return map;
 
@@ -110,27 +110,39 @@ function computeBookPageNumbers(heats) {
         return Number(a.heat_number || 0) - Number(b.heat_number || 0);
     });
 
-    const MAX_MM_PER_PAGE = 250;
+    const MAX_MM_PER_PAGE = 248;
+    const hasSessionSponsor = Array.isArray(sponsors) && sponsors.some(s => s._tier === 'main' || s._tier === 'platinum');
+    const sesiMm = hasSessionSponsor ? 23 : 12;
+
     let currentPage = 2;
-    let usedMm = 22;
+    let usedMm = 18;
     let lastSesi = '';
+    let hasPageContent = false;
 
     sorted.forEach((h) => {
         const sesi = h.sesi || 'Sesi Pagi';
-        if (sesi !== lastSesi) {
-            usedMm += 16;
-            lastSesi = sesi;
-        }
         const lanesArr = Array.isArray(h.lanes_data) ? h.lanes_data : [];
         const laneCount = Math.max(lanesArr.length, 3);
-        const blockHeightMm = 15 + laneCount * 6.4;
+        const blockHeightMm = 17 + laneCount * 7.2;
 
-        if (usedMm + blockHeightMm > MAX_MM_PER_PAGE) {
+        if (sesi !== lastSesi) {
+            if (hasPageContent && usedMm + sesiMm + blockHeightMm > MAX_MM_PER_PAGE) {
+                currentPage += 1;
+                usedMm = 18;
+                hasPageContent = false;
+            }
+            usedMm += sesiMm;
+            hasPageContent = true;
+            lastSesi = sesi;
+        }
+
+        if (hasPageContent && usedMm + blockHeightMm > MAX_MM_PER_PAGE) {
             currentPage += 1;
-            usedMm = 20 + blockHeightMm;
+            usedMm = 18 + blockHeightMm;
         } else {
             usedMm += blockHeightMm;
         }
+        hasPageContent = true;
 
         const evNum = Number(h.event_number);
         if (!map.has(evNum)) {
@@ -218,6 +230,7 @@ async function loadAllHandbookData() {
                     ...sp,
                     _tier: String(tiers[String(sp.id)] || 'silver').toLowerCase()
                 })).sort((a, b) => (rankMap[a._tier] ?? 4) - (rankMap[b._tier] ?? 4));
+                eventPageMap = computeBookPageNumbers(eventHeats, eventSponsors);
             }
         } catch (_) {}
 

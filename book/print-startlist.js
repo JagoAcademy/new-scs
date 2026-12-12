@@ -2,6 +2,7 @@ import { supabaseClient } from '../src/supabase.js';
 
 const CACHE_PREFIX = 'f1s_startlist_offline_v2_';
 let loadedPrintSponsors = [];
+let currentPrintEventTitle = 'EVENT TANPA NAMA';
 const ASSET_CACHE_NAME = 'f1s-startlist-assets-v1';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -161,9 +162,12 @@ function renderEventHeader(eventData) {
     if (!eventData) return;
 
     const evName = eventData.event_name || 'EVENT TANPA NAMA';
+    currentPrintEventTitle = evName;
     document.getElementById('coverTitle').innerText = evName;
-    document.getElementById('contentTitle').innerText = evName;
-    document.getElementById('repeatTitle').innerText = evName;
+    const cTitle = document.getElementById('contentTitle');
+    if (cTitle) cTitle.innerText = evName;
+    const rTitle = document.getElementById('repeatTitle');
+    if (rTitle) rTitle.innerText = evName;
 
     let formattedDate = 'Jadwal belum dikonfirmasi';
     const rawDate = eventData.start_date || eventData.event_date || eventData.tanggal;
@@ -336,20 +340,64 @@ function renderSponsorsDOM(sponsors) {
     }
 }
 
+function buildPrintContentHeaderHtml(eventTitle, mainSponsors, pageNum, totalPages) {
+    const mainBadgeHtml = mainSponsors.length > 0
+        ? `<div class="flex items-center gap-2 border-r border-slate-300 pr-3">
+            <span class="text-[8px] font-black text-amber-700 uppercase tracking-wider">Presented By:</span>
+            ${mainSponsors.map(sp => `<img src="${sp.offline_data_url || sp.logo_url}" alt="${sp.sponsor_name}" class="h-8 w-auto max-w-[115px] object-contain" onerror="this.style.display='none'">`).join('')}
+           </div>`
+        : '';
+
+    return `
+        <div class="flex justify-between items-center gap-4 border-b-2 border-black pb-2.5 mb-4 px-1">
+            <div class="text-left flex-1 min-w-0">
+                <h1 class="text-base font-black uppercase text-black tracking-tight truncate">${eventTitle}</h1>
+                <p class="text-[9px] font-bold text-slate-500 mt-0.5 uppercase">Buku Acara Resmi (Official Start List)</p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+                ${mainBadgeHtml}
+                <div class="text-right pr-1">
+                    <p class="text-xs font-black text-slate-900 tracking-wide">Halaman ${pageNum} dari ${totalPages}</p>
+                    <p class="text-[9px] font-mono font-bold text-slate-500">f1swimming.com • SCS</p>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
 function renderHeatsDOM(heats) {
     const container = document.getElementById('heatContainer');
-    container.innerHTML = '';
+    const coverPageNumEl = document.getElementById('coverPageNumber');
+    const mainSponsors = loadedPrintSponsors.filter(s => s._tier === 'main');
 
     if (!heats || heats.length === 0) {
+        if (coverPageNumEl) coverPageNumEl.innerText = 'Halaman 1 dari 2';
         container.innerHTML = `
-        <div class="text-center p-10 border-2 border-dashed border-red-300 rounded-2xl bg-red-50">
-            <h3 class="text-red-600 font-black text-lg">⚠️ Buku Acara Kosong!</h3>
-            <p class="text-slate-600 text-sm mt-2">Anda belum meng-generate Start List. Harap masuk ke menu "Pusat Cetak > Buku Acara" lalu klik Kunci Start List.</p>
-        </div>`;
+            <div class="a4-page content-page">
+                ${buildPrintContentHeaderHtml(currentPrintEventTitle, mainSponsors, 2, 2)}
+                <div class="text-center p-10 border-2 border-dashed border-red-300 rounded-2xl bg-red-50">
+                    <h3 class="text-red-600 font-black text-lg">⚠️ Buku Acara Kosong!</h3>
+                    <p class="text-slate-600 text-sm mt-2">Anda belum meng-generate Start List. Harap masuk ke menu "Pusat Cetak > Buku Acara" lalu klik Kunci Start List.</p>
+                </div>
+            </div>`;
         return;
     }
 
-    // Kelompokkan berdasarkan Sesi
+    const MAX_MM_PER_PAGE = 248;
+    const pages = [[]];
+    let currentPageChunks = pages[0];
+    let estUsedMm = 18;
+
+    const pushChunk = (htmlChunk, mmNeeded) => {
+        if (currentPageChunks.length > 0 && estUsedMm + mmNeeded > MAX_MM_PER_PAGE) {
+            currentPageChunks = [];
+            pages.push(currentPageChunks);
+            estUsedMm = 18;
+        }
+        currentPageChunks.push(htmlChunk);
+        estUsedMm += mmNeeded;
+    };
+
     const groupedBySesi = {};
     heats.forEach(heat => {
         const sesi = heat.sesi || 'SESI UTAMA';
@@ -357,24 +405,35 @@ function renderHeatsDOM(heats) {
         groupedBySesi[sesi].push(heat);
     });
 
-    // Render ke Kertas A4 (Aturan kolom identik mutlak dengan book.js)
     const topTierSesiSponsors = loadedPrintSponsors.filter(s => s._tier === 'main' || s._tier === 'platinum');
-    const sesiSponsorStrip = topTierSesiSponsors.length > 0
-        ? `<div class="bg-amber-50/80 border border-amber-200 px-3 py-1.5 mb-4 -mt-3 rounded-b-md flex items-center justify-between gap-2">
+    const hasSesiSponsor = topTierSesiSponsors.length > 0;
+    const sesiSponsorStrip = hasSesiSponsor
+        ? `<div class="bg-amber-50/80 border border-amber-200 px-3 py-1.5 mb-3 rounded-b-md flex items-center justify-between gap-2">
             <span class="text-[8px] font-black text-amber-900 uppercase tracking-widest">👑 Session Presented By:</span>
             <div class="flex items-center gap-3 flex-wrap">
-                ${topTierSesiSponsors.map(sp => `<img src="${sp.offline_data_url || sp.logo_url}" alt="${sp.sponsor_name}" class="${sp._tier === 'main' ? 'h-6' : 'h-4'} w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+                ${topTierSesiSponsors.map(sp => `<img src="${sp.offline_data_url || sp.logo_url}" alt="${sp.sponsor_name}" class="${sp._tier === 'main' ? 'h-7' : 'h-4'} w-auto object-contain" onerror="this.style.display='none'">`).join('')}
             </div>
            </div>`
         : '';
 
     Object.keys(groupedBySesi).forEach(sesiName => {
-        container.innerHTML += `
-        <div class="bg-slate-800 text-white p-2 text-center font-black uppercase tracking-widest text-sm mb-4 mt-8 print:mt-4 rounded-md print:rounded-none print:border-y-2 print:border-black print:bg-transparent print:text-black">
-            --- ${sesiName} ---
-        </div>${sesiSponsorStrip}`;
+        const sesiBannerHtml = `
+            <div class="bg-slate-800 text-white p-2 text-center font-black uppercase tracking-widest text-sm ${hasSesiSponsor ? 'mb-0 rounded-t-md' : 'mb-3 rounded-md'} print:rounded-none print:border-y-2 print:border-black print:bg-transparent print:text-black">
+                --- ${sesiName} ---
+            </div>${sesiSponsorStrip}`;
+        const sesiMm = hasSesiSponsor ? 23 : 12;
+        const firstHeat = groupedBySesi[sesiName][0];
+        const firstLanes = firstHeat && Array.isArray(firstHeat.lanes_data) ? firstHeat.lanes_data.length : 3;
+        const firstBlockMm = 17 + (Math.max(firstLanes, 3) * 7.2);
 
-        let html = '';
+        if (currentPageChunks.length > 0 && estUsedMm + sesiMm + firstBlockMm > MAX_MM_PER_PAGE) {
+            currentPageChunks = [];
+            pages.push(currentPageChunks);
+            estUsedMm = 18;
+        }
+        currentPageChunks.push(sesiBannerHtml);
+        estUsedMm += sesiMm;
+
         groupedBySesi[sesiName].forEach(heat => {
             let tbodyHtml = '';
 
@@ -404,8 +463,10 @@ function renderHeatsDOM(heats) {
                 }
             }
 
-            html += `
-            <div class="avoid-break mb-6 mt-4">
+            const laneCount = Math.max(maxLanes, 3);
+            const blockMm = 17 + (laneCount * 7.2);
+            const heatBlockHtml = `
+            <div class="avoid-break mb-4">
                 <div class="flex justify-between items-end border-b-2 border-slate-700 pb-1 mb-1">
                     <h3 class="font-extrabold text-[11px] uppercase text-slate-900">Event #${heat.event_number}: ${heat.nomor_lomba} - ${heat.gender} - ${heat.kelompok_umur}</h3>
                     <span class="font-bold text-[10px] text-slate-600 uppercase">SERI/HEAT ${heat.heat_number} of ${heat.total_heats}</span>
@@ -422,21 +483,37 @@ function renderHeatsDOM(heats) {
                     <tbody>${tbodyHtml}</tbody>
                 </table>
             </div>`;
+
+            pushChunk(heatBlockHtml, blockMm);
         });
-        container.innerHTML += html;
     });
 
     const bronzeFooterSponsors = loadedPrintSponsors.filter(s => s._tier === 'bronze');
     if (bronzeFooterSponsors.length > 0) {
-        container.innerHTML += `
-            <div class="avoid-break mt-8 pt-4 border-t-2 border-slate-300 flex flex-col items-center gap-2">
-                <span class="text-[8px] font-black text-orange-700/80 uppercase tracking-widest">🥉 Bronze &amp; Supporting Partners</span>
+        pushChunk(`
+            <div class="avoid-break mt-6 pt-3 border-t-2 border-slate-300 flex flex-col items-center gap-1.5">
+                <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest">Supporting Partners</span>
                 <div class="flex items-center justify-center gap-4 flex-wrap">
                     ${bronzeFooterSponsors.map(sp => `<img src="${sp.offline_data_url || sp.logo_url}" alt="${sp.sponsor_name}" class="h-6 w-auto object-contain" onerror="this.style.display='none'">`).join('')}
                 </div>
             </div>
-        `;
+        `, 18);
     }
+
+    const totalPages = 1 + pages.length;
+    if (coverPageNumEl) {
+        coverPageNumEl.innerText = `Halaman 1 dari ${totalPages}`;
+    }
+
+    container.innerHTML = pages.map((chunks, idx) => {
+        const pageNum = idx + 2;
+        return `
+            <div class="a4-page content-page">
+                ${buildPrintContentHeaderHtml(currentPrintEventTitle, mainSponsors, pageNum, totalPages)}
+                <div>${chunks.join('')}</div>
+            </div>
+        `;
+    }).join('');
 }
 
 async function cachePageAssetsForOffline() {
