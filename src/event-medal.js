@@ -198,52 +198,52 @@ async function fetchAndRenderSponsors(eventId, configTiers = {}) {
             _tier: String(tiers[String(sp.id)] || 'silver').toLowerCase()
         })).sort((a, b) => (rankMap[a._tier] ?? 4) - (rankMap[b._tier] ?? 4));
 
-        const mainList = enriched.filter(s => s._tier === 'main');
-        const platList = enriched.filter(s => s._tier === 'platinum');
-        const goldList = enriched.filter(s => s._tier === 'gold');
-        const suppList = enriched.filter(s => s._tier === 'silver' || s._tier === 'bronze');
+        const mains = enriched.filter(s => s._tier === 'main');
+        const others = enriched.filter(s => s._tier !== 'main');
 
-        const renderBox = (sp, widthPx, extraCls = '') => `
-            <a href="${escapeHtml(sp.link_url || '#')}" target="_blank" rel="noopener noreferrer" class="bg-white p-2 rounded-xl border ${extraCls || 'border-slate-100'} shadow-sm flex items-center justify-center shrink-0 hover:scale-105 transition-transform" style="aspect-ratio: 16/9; width: ${widthPx}px; max-width: 100%;">
-                <img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="w-full h-full object-contain" loading="lazy">
-            </a>`;
+        const renderSponsorItem = (sp, imgClass, boxClass) => {
+            const inner = `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${imgClass} object-contain" loading="lazy" onerror="this.style.display='none'">`;
+            const hasUrl = sp.link_url && String(sp.link_url).trim() !== '' && String(sp.link_url).trim() !== '#';
+            if (hasUrl) {
+                return `<a href="${escapeHtml(sp.link_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(sp.sponsor_name)}" class="${boxClass} hover:scale-105 transition-transform">${inner}</a>`;
+            }
+            return `<div title="${escapeHtml(sp.sponsor_name)}" class="${boxClass}">${inner}</div>`;
+        };
 
         const wrapper = document.getElementById('partnerWrapper');
         if (wrapper) {
-            let html = `<div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-center mb-5 space-y-3">`;
-            if (mainList.length > 0) {
+            let html = `<div class="space-y-3 mb-5">`;
+            if (mains.length > 0) {
                 html += `
-                    <div class="bg-amber-50/70 border border-amber-300 rounded-xl p-3">
-                        <span class="inline-block bg-amber-400 text-slate-950 text-[9px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-widest mb-2">👑 Presented By • Main Sponsor</span>
-                        <div class="flex items-center justify-center gap-4 flex-wrap">
-                            ${mainList.map(sp => renderBox(sp, 175, 'border-amber-400')).join('')}
+                    <div class="bg-gradient-to-r from-amber-50 via-white to-amber-50 p-4 rounded-2xl shadow-xs border-2 border-amber-400 text-center">
+                        <span class="text-[10px] font-black text-amber-800 uppercase tracking-widest mb-2.5 block">👑 Presented By • Main Sponsor</span>
+                        <div class="flex items-center justify-center gap-5 flex-wrap">
+                            ${mains.map(sp => renderSponsorItem(
+                                sp,
+                                'h-14 max-w-[180px]',
+                                'bg-white px-4 py-2 rounded-xl border border-amber-200 shadow-2xs flex items-center justify-center'
+                            )).join('')}
                         </div>
                     </div>`;
             }
-            if (platList.length > 0) {
+            if (others.length > 0) {
                 html += `
-                    <div>
-                        <span class="text-[9px] font-black text-cyan-700 uppercase tracking-widest mb-1.5 block">💎 Platinum Partners</span>
-                        <div class="flex items-center justify-center gap-3 flex-wrap">
-                            ${platList.map(sp => renderBox(sp, 125, 'border-cyan-200')).join('')}
-                        </div>
-                    </div>`;
-            }
-            if (goldList.length > 0) {
-                html += `
-                    <div>
-                        <span class="text-[9px] font-black text-amber-700 uppercase tracking-widest mb-1.5 block">🥇 Gold Partners</span>
-                        <div class="flex items-center justify-center gap-3 flex-wrap">
-                            ${goldList.map(sp => renderBox(sp, 98, 'border-amber-200')).join('')}
-                        </div>
-                    </div>`;
-            }
-            if (suppList.length > 0) {
-                html += `
-                    <div class="pt-2 border-t border-slate-100">
-                        <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1.5 block">Silver & Supporting Partners</span>
-                        <div class="flex items-center justify-center gap-2.5 flex-wrap">
-                            ${suppList.map(sp => renderBox(sp, 76)).join('')}
+                    <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200 text-center">
+                        <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Official Event Partners</span>
+                        <div class="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+                            ${others.map(sp => {
+                                const hCls =
+                                    sp._tier === 'platinum'
+                                        ? 'h-10 max-w-[130px]'
+                                        : sp._tier === 'gold'
+                                        ? 'h-8 max-w-[110px]'
+                                        : 'h-6 max-w-[90px]';
+                                return renderSponsorItem(
+                                    sp,
+                                    hCls,
+                                    'bg-white px-3 py-2 rounded-xl border border-slate-100 shadow-2xs flex items-center justify-center shrink-0'
+                                );
+                            }).join('')}
                         </div>
                     </div>`;
             }
