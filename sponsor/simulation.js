@@ -7,6 +7,7 @@ let savedHeatsOrder = [];
 let masterSponsors = [];
 let customSponsors = [];
 let activeSponsorIds = new Set();
+let simulatedSponsorTiers = {}; // sponsorId -> 'main' | 'platinum' | 'gold' | 'silver' | 'bronze'
 let clubLogoMap = new Map();
 
 let activeViewTab = 'book';
@@ -14,6 +15,15 @@ let lanesMax = 8;
 let regScope = 'ALL'; // 'ALL' | 'LUNAS'
 let shadowModeEnabled = false;
 let shadowResultsMap = new Map(); // key: `${eventNum}|${lane}|${nama}` -> { timeStr, rank }
+
+const TIER_RANK = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+const TIER_LABELS = {
+    main: '👑 Main',
+    platinum: '💎 Platinum',
+    gold: '🥇 Gold',
+    silver: '🥈 Silver',
+    bronze: '🥉 Bronze'
+};
 
 const el = (id) => document.getElementById(id);
 const escapeHtml = (str) =>
@@ -23,6 +33,11 @@ const escapeHtml = (str) =>
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+
+function normalizeTier(raw) {
+    const t = String(raw || '').trim().toLowerCase();
+    return TIER_RANK[t] ? t : 'silver';
+}
 
 function getAthleteUniqueKey(row) {
     const f1Id = String(row.f1_id || '').trim().toUpperCase();
@@ -57,7 +72,7 @@ function renderClubMiniBadge(clubLabel) {
     return `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-black shrink-0">${escapeHtml(initials)}</span>`;
 }
 
-// ==================== FINA HEATS & SPEARHEAD PATTERN (DARI BOOK.JS) ====================
+// ==================== FINA HEATS & SPEARHEAD PATTERN ====================
 function calculateFinaHeats(totalPeserta, jumlahLintasan) {
     if (totalPeserta === 0) return [];
     const totalHeats = Math.ceil(totalPeserta / jumlahLintasan);
@@ -154,8 +169,7 @@ async function initSimulation() {
     bindUIEvents();
 
     const [evRes, spRes, clubsRes] = await Promise.all([
-        supabaseClient.from('events').select('*').order('id', { ascending: false })
-            .limit(40),
+        supabaseClient.from('events').select('*').order('id', { ascending: false }).limit(40),
         supabaseClient
             .from('master_sponsors')
             .select('*')
@@ -221,7 +235,7 @@ async function loadSelectedEventData(eventId) {
             .order('event_number', { ascending: true }),
         supabaseClient
             .from('event_sponsors')
-            .select('sponsor_ids')
+            .select('*')
             .eq('event_id', eventId)
             .maybeSingle()
     ]);
@@ -229,12 +243,33 @@ async function loadSelectedEventData(eventId) {
     allRegistrations = Array.isArray(regRes.data) ? regRes.data : [];
     savedHeatsOrder = Array.isArray(heatsRes.data) ? heatsRes.data : [];
 
-    // Pre-centang sponsor existing milik event di memori (tidak mengubah DB)
+    // Pre-centang sponsor & tier existing milik event di memori (tidak mengubah DB)
     activeSponsorIds.clear();
+    simulatedSponsorTiers = {};
+
+    const savedTiers = {
+        ...(selectedEvent?.config?.sponsor_tiers || {}),
+        ...(evSpRes?.data?.sponsor_tiers || {})
+    };
+    Object.keys(savedTiers).forEach((k) => {
+        simulatedSponsorTiers[String(k)] = normalizeTier(savedTiers[k]);
+    });
+
     const existingIds = evSpRes?.data?.sponsor_ids || [];
-    existingIds.forEach((id) => activeSponsorIds.add(String(id)));
+    existingIds.forEach((id) => {
+        const sid = String(id);
+        activeSponsorIds.add(sid);
+        if (!simulatedSponsorTiers[sid]) simulatedSponsorTiers[sid] = 'silver';
+    });
+
     if (activeSponsorIds.size === 0 && masterSponsors.length > 0) {
-        masterSponsors.slice(0, 2).forEach((s) => activeSponsorIds.add(String(s.id)));
+        masterSponsors.slice(0, 2).forEach((s, idx) => {
+            const sid = String(s.id);
+            activeSponsorIds.add(sid);
+            if (!simulatedSponsorTiers[sid]) {
+                simulatedSponsorTiers[sid] = idx === 0 ? 'main' : 'platinum';
+            }
+        });
     }
 
     renderSponsorChecklist();
@@ -243,7 +278,13 @@ async function loadSelectedEventData(eventId) {
 
 function getActiveSponsors() {
     const combined = [...customSponsors, ...masterSponsors];
-    return combined.filter((s) => activeSponsorIds.has(String(s.id)));
+    return combined
+        .filter((s) => activeSponsorIds.has(String(s.id)))
+        .map((s) => ({
+            ...s,
+            _tier: normalizeTier(simulatedSponsorTiers[String(s.id)] || s._tier || 'silver')
+        }))
+        .sort((a, b) => (TIER_RANK[a._tier] ?? 4) - (TIER_RANK[b._tier] ?? 4));
 }
 
 function renderSponsorChecklist() {
@@ -256,25 +297,50 @@ function renderSponsorChecklist() {
 
     box.innerHTML = combined
         .map((sp) => {
-            const checked = activeSponsorIds.has(String(sp.id));
-            return `<label class="flex items-center gap-2.5 p-2 rounded-xl border cursor-pointer transition ${
+            const sid = String(sp.id);
+            const checked = activeSponsorIds.has(sid);
+            const currentTier = normalizeTier(simulatedSponsorTiers[sid] || sp._tier || 'silver');
+            const tierOpts = Object.keys(TIER_LABELS)
+                .map((tKey) => `<option value="${tKey}" ${currentTier === tKey ? 'selected' : ''}>${TIER_LABELS[tKey]}</option>`)
+                .join('');
+
+            return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl border transition ${
                 checked ? 'bg-blue-50/70 border-blue-400' : 'bg-white border-slate-200 hover:bg-slate-100'
             }">
-                <input type="checkbox" data-sim-sp-id="${escapeHtml(sp.id)}" ${checked ? 'checked' : ''} class="rounded text-blue-600">
-                <img src="${escapeHtml(sp.logo_url)}" class="w-10 h-6 object-contain bg-white rounded border border-slate-100 p-0.5 shrink-0" onerror="this.style.display='none'">
-                <div class="min-w-0">
-                    <p class="text-[11px] font-black text-slate-900 truncate">${escapeHtml(sp.sponsor_name)}</p>
-                    <p class="text-[10px] text-slate-500 truncate">${escapeHtml(sp.tagline || 'Official Partner')}</p>
-                </div>
-            </label>`;
+                <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" data-sim-sp-id="${escapeHtml(sid)}" ${checked ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
+                    <img src="${escapeHtml(sp.logo_url)}" class="w-9 h-6 object-contain bg-white rounded border border-slate-100 p-0.5 shrink-0" onerror="this.style.display='none'">
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-black text-slate-900 truncate">${escapeHtml(sp.sponsor_name)}</p>
+                        <p class="text-[9px] text-slate-500 truncate">${escapeHtml(sp.tagline || 'Official Partner')}</p>
+                    </div>
+                </label>
+                <select data-sim-tier-id="${escapeHtml(sid)}" class="px-1.5 py-1 rounded-lg border border-slate-300 bg-white text-[10px] font-black text-slate-800 shrink-0 cursor-pointer">
+                    ${tierOpts}
+                </select>
+            </div>`;
         })
         .join('');
 
     box.querySelectorAll('[data-sim-sp-id]').forEach((chk) => {
         chk.onchange = () => {
             const id = chk.getAttribute('data-sim-sp-id');
-            if (chk.checked) activeSponsorIds.add(id);
-            else activeSponsorIds.delete(id);
+            if (chk.checked) {
+                activeSponsorIds.add(id);
+                if (!simulatedSponsorTiers[id]) simulatedSponsorTiers[id] = 'silver';
+            } else {
+                activeSponsorIds.delete(id);
+            }
+            renderSponsorChecklist();
+            renderAllSimulationViews();
+        };
+    });
+
+    box.querySelectorAll('[data-sim-tier-id]').forEach((sel) => {
+        sel.onchange = () => {
+            const id = sel.getAttribute('data-sim-tier-id');
+            simulatedSponsorTiers[id] = normalizeTier(sel.value);
+            activeSponsorIds.add(id);
             renderSponsorChecklist();
             renderAllSimulationViews();
         };
@@ -313,7 +379,6 @@ function buildSimulatedEventsAndHeats() {
         });
     });
 
-    // Gunakan urutan event_heats jika sudah ada, lalu tambahkan nomor lomba baru dari pendaftaran
     const eventCombos = [];
     const seenKeys = new Set();
 
@@ -349,9 +414,13 @@ function buildSimulatedEventsAndHeats() {
     const spearhead = generateSpearheadPattern(lanesMax);
 
     return eventCombos.map((ev) => {
-        const swimmers = flattened.filter(
-            (s) => s.nomor_lomba === ev.nomor && s.ku === ev.ku && s.gender === ev.gender
-        );
+        const isEstafet = String(ev.nomor || '').toLowerCase().includes('estafet');
+        const swimmers = flattened.filter((s) => {
+            if (s.nomor_lomba !== ev.nomor || s.ku !== ev.ku) return false;
+            if (s.gender === ev.gender) return true;
+            if (s.gender === 'Regu/Tim' && isEstafet) return true;
+            return false;
+        });
         swimmers.sort((a, b) => {
             if (a.seed_time === 'NT' && b.seed_time === 'NT') return a.nama.localeCompare(b.nama);
             if (a.seed_time === 'NT') return -1;
@@ -430,94 +499,246 @@ function renderAllSimulationViews() {
     renderResultSimulation(builtEvents, activeSponsors);
 }
 
+function buildSimBookPageHeaderHtml(eventTitle, mainSponsors, pageNum, totalPages) {
+    const mainBadgeHtml = mainSponsors.length > 0
+        ? `<div class="flex items-center gap-2 border-r border-slate-300 pr-3">
+            <span class="text-[8px] font-black text-amber-700 uppercase tracking-wider">Presented By:</span>
+            ${mainSponsors.map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-8 w-auto max-w-[115px] object-contain" onerror="this.style.display='none'">`).join('')}
+           </div>`
+        : '';
+
+    return `
+        <div class="flex justify-between items-center gap-4 border-b-2 border-black pb-2.5 mb-4 px-1">
+            <div class="text-left flex-1 min-w-0">
+                <h3 class="text-sm sm:text-base font-black uppercase text-black tracking-tight truncate">${escapeHtml(eventTitle)}</h3>
+                <p class="text-[9px] font-bold text-slate-500 mt-0.5 uppercase">Buku Acara Resmi (Official Start List)</p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+                ${mainBadgeHtml}
+                <div class="text-right pr-1">
+                    <p class="text-xs font-black text-slate-900 tracking-wide">Halaman ${pageNum} dari ${totalPages}</p>
+                    <p class="text-[9px] font-mono font-bold text-slate-500">f1swimming.com • SCS</p>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
 function renderBookSimulation(builtEvents, activeSponsors, metaText) {
-    el('bookCoverTitle').textContent = selectedEvent.event_name || 'EVENT';
+    const eventTitle = selectedEvent.event_name || 'EVENT';
+    el('bookCoverTitle').textContent = eventTitle;
     el('bookCoverMeta').textContent = `${metaText} • ${lanesMax} Lintasan`;
 
-    const coverSpBox = el('bookCoverSponsors');
-    if (activeSponsors.length === 0) {
-        coverSpBox.innerHTML = '<span class="text-xs italic text-slate-400">Belum ada sponsor disuntikkan</span>';
+    const mainList = activeSponsors.filter((s) => s._tier === 'main');
+    const specialList = activeSponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
+    const bronzeList = activeSponsors.filter((s) => s._tier === 'bronze');
+
+    const mainBox = el('bookCoverMainSponsor');
+    if (mainList.length > 0) {
+        mainBox.classList.remove('hidden');
+        mainBox.innerHTML = `
+            <div class="border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-white to-amber-100/70 rounded-2xl px-5 py-3 shadow-sm">
+                <span class="block text-[9px] font-black text-amber-800 uppercase tracking-widest mb-2">
+                    👑 PRESENTED BY • MAIN SPONSOR
+                </span>
+                <div class="flex items-center justify-center gap-6 flex-wrap">
+                    ${mainList
+                        .map(
+                            (sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="max-h-20 max-w-[220px] object-contain" onerror="this.style.display='none'">`
+                        )
+                        .join('')}
+                </div>
+            </div>`;
     } else {
-        coverSpBox.innerHTML = activeSponsors
-            .map(
-                (sp) => `
-            <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 flex flex-col items-center shadow-2xs">
-                <img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-10 max-w-[120px] object-contain">
-                <span class="text-[9px] font-black text-slate-500 uppercase mt-1">${escapeHtml(sp.sponsor_name)}</span>
-            </div>`
-            )
+        mainBox.classList.add('hidden');
+    }
+
+    const coverSpBox = el('bookCoverSponsors');
+    const specialLabel = el('bookCoverSpecialLabel');
+    if (specialList.length > 0) {
+        specialLabel.classList.remove('hidden');
+        coverSpBox.innerHTML = specialList
+            .map((sp) => {
+                const sizeCls =
+                    sp._tier === 'platinum'
+                        ? 'max-h-10 max-w-[125px]'
+                        : sp._tier === 'gold'
+                        ? 'max-h-8 max-w-[105px]'
+                        : 'max-h-6 max-w-[85px]';
+                return `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${sizeCls} object-contain" onerror="this.style.display='none'">`;
+            })
             .join('');
+    } else {
+        specialLabel.classList.add('hidden');
+        coverSpBox.innerHTML =
+            mainList.length === 0 && bronzeList.length === 0
+                ? '<span class="text-xs italic text-slate-400">Belum ada sponsor disuntikkan</span>'
+                : '';
+    }
+
+    const bronzeBox = el('bookCoverBronzeFooter');
+    if (bronzeList.length > 0) {
+        bronzeBox.classList.remove('hidden');
+        bronzeBox.classList.add('flex');
+        bronzeBox.innerHTML = `
+            <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Supporting Partners</p>
+            <div class="flex items-center justify-center gap-4 flex-wrap">
+                ${bronzeList
+                    .map(
+                        (sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="max-h-6 max-w-[80px] object-contain" onerror="this.style.display='none'">`
+                    )
+                    .join('')}
+            </div>`;
+    } else {
+        bronzeBox.classList.add('hidden');
     }
 
     const container = el('bookHeatsContainer');
+    const coverPageNumEl = el('bookCoverPageNum');
     const populatedEvents = builtEvents.filter((ev) => ev.heats.length > 0);
+
     if (populatedEvents.length === 0) {
-        container.innerHTML = '<p class="text-center text-xs text-slate-400 py-8">Belum ada data peserta pada event ini.</p>';
+        if (coverPageNumEl) coverPageNumEl.textContent = 'Halaman 1 dari 2';
+        container.innerHTML = `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8">
+                ${buildSimBookPageHeaderHtml(eventTitle, mainList, 2, 2)}
+                <p class="text-center text-xs text-slate-400 py-8">Belum ada data peserta pada event ini.</p>
+            </div>`;
         return;
     }
 
-    let heatCounter = 0;
-    container.innerHTML = populatedEvents
-        .map((ev) => {
-            const heatsHtml = ev.heats
-                .map((h) => {
-                    const sp = activeSponsors.length > 0 ? activeSponsors[heatCounter % activeSponsors.length] : null;
-                    heatCounter++;
-                    const rowsHtml = h.lanes
-                        .map(({ lane, swimmer }) => {
-                            if (!swimmer) {
-                                return `<tr class="border-b border-slate-100 text-[11px] text-slate-300">
-                                    <td class="py-1.5 px-2 text-center">${lane}</td>
-                                    <td class="py-1.5 px-2 italic">--- Kosong ---</td>
-                                    <td class="py-1.5 px-2"></td>
-                                    <td class="py-1.5 px-2 text-center"></td>
-                                </tr>`;
-                            }
-                            const isLunas = String(swimmer.status_pembayaran || '').toLowerCase() === 'lunas';
-                            return `<tr class="border-b border-slate-200 text-xs text-slate-800">
-                                <td class="py-1.5 px-2 text-center font-black">${lane}</td>
-                                <td class="py-1.5 px-2 font-bold uppercase">
-                                    ${escapeHtml(swimmer.nama)}
-                                    ${!isLunas ? '<span class="ml-1 text-[9px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded">TERDAFTAR</span>' : ''}
-                                </td>
-                                <td class="py-1.5 px-2 text-slate-600 uppercase font-medium">${escapeHtml(swimmer.klub)}</td>
-                                <td class="py-1.5 px-2 text-center font-mono text-slate-500">${escapeHtml(swimmer.seed_time)}</td>
+    // Paginasi per lembar halaman A4 (sinkron dengan book.js & print-startlist.js)
+    const MAX_MM_PER_PAGE = 248;
+    const pages = [[]];
+    let currentPageChunks = pages[0];
+    let estUsedMm = 18;
+
+    const pushChunk = (htmlChunk, mmNeeded) => {
+        if (currentPageChunks.length > 0 && estUsedMm + mmNeeded > MAX_MM_PER_PAGE) {
+            currentPageChunks = [];
+            pages.push(currentPageChunks);
+            estUsedMm = 18;
+        }
+        currentPageChunks.push(htmlChunk);
+        estUsedMm += mmNeeded;
+    };
+
+    const groupedBySesi = {};
+    populatedEvents.forEach((ev) => {
+        const sName = ev.sesi || 'Sesi Pagi';
+        if (!groupedBySesi[sName]) groupedBySesi[sName] = [];
+        groupedBySesi[sName].push(ev);
+    });
+
+    const topTierSesiSponsors = activeSponsors.filter((s) => s._tier === 'main' || s._tier === 'platinum');
+    const hasSesiSponsor = topTierSesiSponsors.length > 0;
+    const sesiSponsorStrip = hasSesiSponsor
+        ? `<div class="bg-amber-50/80 border border-amber-200 px-3 py-1.5 mb-3 rounded-b-md flex items-center justify-between gap-2">
+            <span class="text-[8px] font-black text-amber-900 uppercase tracking-widest">👑 Session Presented By:</span>
+            <div class="flex items-center gap-3 flex-wrap">
+                ${topTierSesiSponsors
+                    .map(
+                        (sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${sp._tier === 'main' ? 'h-7' : 'h-4'} w-auto object-contain" onerror="this.style.display='none'">`
+                    )
+                    .join('')}
+            </div>
+           </div>`
+        : '';
+
+    Object.keys(groupedBySesi).forEach((sesiName) => {
+        const sesiBannerHtml = `
+            <div class="bg-slate-800 text-white p-2 text-center font-black uppercase tracking-widest text-xs sm:text-sm ${hasSesiSponsor ? 'mb-0 rounded-t-md' : 'mb-3 rounded-md'}">
+                --- ${escapeHtml(sesiName)} ---
+            </div>${sesiSponsorStrip}`;
+        const sesiMm = hasSesiSponsor ? 23 : 12;
+        const firstBlockMm = 17 + Math.max(lanesMax, 3) * 7.2;
+
+        if (currentPageChunks.length > 0 && estUsedMm + sesiMm + firstBlockMm > MAX_MM_PER_PAGE) {
+            currentPageChunks = [];
+            pages.push(currentPageChunks);
+            estUsedMm = 18;
+        }
+        currentPageChunks.push(sesiBannerHtml);
+        estUsedMm += sesiMm;
+
+        groupedBySesi[sesiName].forEach((ev) => {
+            ev.heats.forEach((h) => {
+                const rowsHtml = h.lanes
+                    .map(({ lane, swimmer }) => {
+                        if (!swimmer) {
+                            return `<tr class="border-b border-slate-100 text-[11px] text-slate-300">
+                                <td class="py-1.5 px-2 text-center">${lane}</td>
+                                <td class="py-1.5 px-2 italic">--- Kosong ---</td>
+                                <td class="py-1.5 px-2"></td>
+                                <td class="py-1.5 px-2 text-center"></td>
                             </tr>`;
-                        })
-                        .join('');
+                        }
+                        const isLunas = String(swimmer.status_pembayaran || '').toLowerCase() === 'lunas';
+                        return `<tr class="border-b border-slate-200 text-xs text-slate-800">
+                            <td class="py-1.5 px-2 text-center font-black">${lane}</td>
+                            <td class="py-1.5 px-2 font-bold uppercase">
+                                ${escapeHtml(swimmer.nama)}
+                                ${!isLunas ? '<span class="ml-1 text-[9px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded">TERDAFTAR</span>' : ''}
+                            </td>
+                            <td class="py-1.5 px-2 text-slate-600 uppercase font-medium">${escapeHtml(swimmer.klub)}</td>
+                            <td class="py-1.5 px-2 text-center font-mono text-slate-500">${escapeHtml(swimmer.seed_time)}</td>
+                        </tr>`;
+                    })
+                    .join('');
 
-                    const sponsorStrip = sp
-                        ? `<div class="mt-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                            <span class="text-[9px] font-black uppercase tracking-wider text-slate-400">Presented By</span>
-                            <div class="flex items-center gap-2 min-w-0">
-                                <img src="${escapeHtml(sp.logo_url)}" class="h-5 max-w-[80px] object-contain">
-                                <span class="text-[10px] font-bold text-slate-700 truncate">${escapeHtml(sp.tagline || sp.sponsor_name)}</span>
-                            </div>
-                        </div>`
-                        : '';
-
-                    return `<div class="border border-slate-200 rounded-xl p-3 bg-white">
-                        <div class="flex justify-between items-center border-b-2 border-slate-800 pb-1 mb-1">
-                            <h3 class="font-black text-xs uppercase text-slate-900">Event #${ev.eventNumber}: ${escapeHtml(ev.nomor)} - ${escapeHtml(ev.gender)} - ${escapeHtml(ev.ku)}</h3>
-                            <span class="text-[10px] font-black text-slate-600 uppercase">SERI/HEAT ${h.heatNumber} OF ${h.totalHeats}</span>
+                const blockMm = 17 + Math.max(lanesMax, 3) * 7.2;
+                const heatCardHtml = `
+                    <div class="mb-4">
+                        <div class="flex justify-between items-end border-b-2 border-slate-700 pb-1 mb-1">
+                            <h4 class="font-extrabold text-[11px] uppercase text-slate-900">Event #${ev.eventNumber}: ${escapeHtml(ev.nomor)} - ${escapeHtml(ev.gender)} - ${escapeHtml(ev.ku)}</h4>
+                            <span class="font-bold text-[10px] text-slate-600 uppercase">SERI/HEAT ${h.heatNumber} of ${h.totalHeats}</span>
                         </div>
-                        <table class="w-full text-left border-collapse">
+                        <table class="w-full text-left border-collapse table-fixed">
                             <thead>
-                                <tr class="text-[9px] text-slate-400 uppercase border-b border-slate-200">
-                                    <th class="py-1 px-2 w-10 text-center">LINT</th>
-                                    <th class="py-1 px-2">NAMA ATLET</th>
-                                    <th class="py-1 px-2">KLUB / SEKOLAH</th>
-                                    <th class="py-1 px-2 text-center w-20">SEED</th>
+                                <tr class="text-[9px] text-slate-400 uppercase tracking-widest border-b border-slate-200 bg-slate-50/50">
+                                    <th class="py-1.5 px-2 w-10 text-center font-bold">LINT</th>
+                                    <th class="py-1.5 px-2 w-1/2 font-bold">NAMA ATLET</th>
+                                    <th class="py-1.5 px-2 w-1/3 font-bold">KLUB / SEKOLAH</th>
+                                    <th class="py-1.5 px-2 text-center font-bold">SEED TIME</th>
                                 </tr>
                             </thead>
                             <tbody>${rowsHtml}</tbody>
                         </table>
-                        ${sponsorStrip}
                     </div>`;
-                })
-                .join('');
+                pushChunk(heatCardHtml, blockMm);
+            });
+        });
+    });
 
-            return `<div class="space-y-3">${heatsHtml}</div>`;
+    if (bronzeList.length > 0) {
+        pushChunk(
+            `<div class="mt-6 pt-3 border-t-2 border-slate-300 flex flex-col items-center gap-1.5">
+                <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest">Supporting Partners</span>
+                <div class="flex items-center justify-center gap-4 flex-wrap">
+                    ${bronzeList
+                        .map(
+                            (sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-6 w-auto object-contain" onerror="this.style.display='none'">`
+                        )
+                        .join('')}
+                </div>
+            </div>`,
+            18
+        );
+    }
+
+    const totalPages = 1 + pages.length;
+    if (coverPageNumEl) {
+        coverPageNumEl.textContent = `Halaman 1 dari ${totalPages}`;
+    }
+
+    container.innerHTML = pages
+        .map((chunks, idx) => {
+            const pageNum = idx + 2;
+            return `
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8">
+                    ${buildSimBookPageHeaderHtml(eventTitle, mainList, pageNum, totalPages)}
+                    <div>${chunks.join('')}</div>
+                </div>`;
         })
         .join('');
 }
@@ -526,26 +747,54 @@ function renderMedalSimulation(scopedRegs, builtEvents, activeSponsors, metaText
     el('medalEventTitle').textContent = selectedEvent.event_name || 'EVENT';
     el('medalEventMeta').textContent = metaText;
 
-    // Bar Sponsor: LOGO DOANG
     const partnerBox = el('medalPartnerWrapper');
     if (activeSponsors.length === 0) {
         partnerBox.innerHTML = '';
     } else {
-        const boxWidth = activeSponsors.length === 1 ? '150px' : activeSponsors.length === 2 ? '115px' : '90px';
-        partnerBox.innerHTML = `
-            <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200 text-center">
-                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Official Event Partners</span>
-                <div class="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
-                    ${activeSponsors
-                        .map(
-                            (sp) => `
-                        <div class="bg-white p-2 rounded-xl border border-slate-100 shadow-2xs flex items-center justify-center shrink-0" style="aspect-ratio: 16/9; width: ${boxWidth};">
-                            <img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="w-full h-full object-contain">
-                        </div>`
-                        )
-                        .join('')}
-                </div>
-            </div>`;
+        const mains = activeSponsors.filter((s) => s._tier === 'main');
+        const others = activeSponsors.filter((s) => s._tier !== 'main');
+
+        let html = '<div class="space-y-3">';
+        if (mains.length > 0) {
+            html += `
+                <div class="bg-gradient-to-r from-amber-50 via-white to-amber-50 p-4 rounded-2xl shadow-xs border-2 border-amber-400 text-center">
+                    <span class="text-[10px] font-black text-amber-800 uppercase tracking-widest mb-2.5 block">👑 Presented By • Main Sponsor</span>
+                    <div class="flex items-center justify-center gap-5 flex-wrap">
+                        ${mains
+                            .map(
+                                (sp) => `
+                            <div class="bg-white px-4 py-2 rounded-xl border border-amber-200 shadow-2xs flex items-center justify-center">
+                                <img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-14 max-w-[180px] object-contain">
+                            </div>`
+                            )
+                            .join('')}
+                    </div>
+                </div>`;
+        }
+        if (others.length > 0) {
+            html += `
+                <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200 text-center">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Official Event Partners</span>
+                    <div class="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+                        ${others
+                            .map((sp) => {
+                                const hCls =
+                                    sp._tier === 'platinum'
+                                        ? 'h-10 max-w-[130px]'
+                                        : sp._tier === 'gold'
+                                        ? 'h-8 max-w-[110px]'
+                                        : 'h-6 max-w-[90px]';
+                                return `
+                                <div class="bg-white px-3 py-2 rounded-xl border border-slate-100 shadow-2xs flex items-center justify-center shrink-0">
+                                    <img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${hCls} object-contain">
+                                </div>`;
+                            })
+                            .join('')}
+                    </div>
+                </div>`;
+        }
+        html += '</div>';
+        partnerBox.innerHTML = html;
     }
 
     // Agregasi Kontingen dari semua peserta terpilih
@@ -565,7 +814,6 @@ function renderMedalSimulation(scopedRegs, builtEvents, activeSponsors, metaText
         klubMap.get(key).athletes.add(getAthleteUniqueKey(r));
     });
 
-    // Jika simulasi podium aktif, hitung medali bayangan dari hasil seri/heat bayangan
     if (shadowModeEnabled) {
         builtEvents.forEach((ev) => {
             const rankedSwimmers = [];
@@ -624,6 +872,37 @@ function renderMedalSimulation(scopedRegs, builtEvents, activeSponsors, metaText
 
 function renderResultSimulation(builtEvents, activeSponsors) {
     el('resultEventTitle').textContent = selectedEvent.event_name || 'EVENT';
+
+    // 1. Sticky Sponsor Bar (Semua tier tampil termasuk Bronze)
+    const stickyBar = el('resultStickySponsorBar');
+    if (activeSponsors.length === 0) {
+        stickyBar.classList.add('hidden');
+    } else {
+        stickyBar.classList.remove('hidden');
+        stickyBar.innerHTML =
+            `<span class="text-[9px] font-black text-slate-400 uppercase tracking-widest shrink-0">Supported by:</span>` +
+            activeSponsors
+                .map((sp) => {
+                    const borderCls =
+                        sp._tier === 'main'
+                            ? 'border-amber-400 ring-1 ring-amber-400'
+                            : sp._tier === 'platinum'
+                            ? 'border-cyan-400'
+                            : 'border-slate-200';
+                    const badge =
+                        sp._tier === 'main'
+                            ? '<span class="text-[8px] font-black bg-amber-400 text-slate-950 px-1 py-0.5 rounded uppercase">MAIN</span>'
+                            : sp._tier === 'platinum'
+                            ? '<span class="text-[8px] font-black bg-cyan-100 text-cyan-800 px-1 py-0.5 rounded uppercase">PLATINUM</span>'
+                            : '';
+                    return `<div class="bg-white px-2.5 py-1 rounded-lg border ${borderCls} flex items-center gap-1.5 shrink-0">
+                        ${badge}
+                        <img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-7 w-auto max-w-[90px] object-contain">
+                    </div>`;
+                })
+                .join('');
+    }
+
     const box = el('resultHeatsContainer');
     const populated = builtEvents.filter((ev) => ev.heats.length > 0);
 
@@ -632,21 +911,39 @@ function renderResultSimulation(builtEvents, activeSponsors) {
         return;
     }
 
-    let heatIdxGlobal = 0;
+    // 2. Weighted pool per-Seri/Heat: Main 3x, Platinum 2x, Gold 1x, Silver 1x (Bronze tidak masuk slot card)
+    const nonBronze = activeSponsors.filter((s) => s._tier !== 'bronze');
+    const poolBase = nonBronze.length > 0 ? nonBronze : activeSponsors;
+    const weightedPool = [];
+    poolBase.forEach((s) => {
+        const w = s._tier === 'main' ? 3 : s._tier === 'platinum' ? 2 : 1;
+        for (let i = 0; i < w; i++) weightedPool.push(s);
+    });
+
+    const tierPillMap = {
+        main: '<span class="text-[8px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded uppercase">👑 MAIN SPONSOR</span>',
+        platinum: '<span class="text-[8px] font-black bg-cyan-100 text-cyan-900 px-1.5 py-0.5 rounded uppercase">💎 PLATINUM</span>',
+        gold: '<span class="text-[8px] font-black bg-yellow-100 text-yellow-900 px-1.5 py-0.5 rounded uppercase">🥇 GOLD</span>',
+        silver: '<span class="text-[8px] font-black bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded uppercase">🥈 SILVER</span>'
+    };
+
     box.innerHTML = populated
         .map((ev) => {
+            const evNum = parseInt(ev.eventNumber, 10) || 1;
+            const sp = weightedPool.length > 0 ? weightedPool[Math.abs(evNum - 1) % weightedPool.length] : null;
+
             return ev.heats
                 .map((h) => {
-                    const sp = activeSponsors.length > 0 ? activeSponsors[heatIdxGlobal % activeSponsors.length] : null;
-                    heatIdxGlobal++;
-
                     const sponsorHeader = sp
-                        ? `<div class="bg-slate-50 px-3.5 py-2 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-                            <div class="flex items-center gap-2">
-                                <img src="${escapeHtml(sp.logo_url)}" class="h-6 max-w-[90px] object-contain bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                                <span class="text-[11px] font-black text-slate-800">${escapeHtml(sp.sponsor_name)}</span>
+                        ? `<div class="bg-gradient-to-r from-slate-50 to-blue-50/40 px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${tierPillMap[sp._tier] || ''}
+                                <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(sp.sponsor_name)}</span>
+                                ${sp.tagline ? `<span class="text-[11px] text-slate-500 hidden sm:inline truncate">• ${escapeHtml(sp.tagline)}</span>` : ''}
                             </div>
-                            <span class="text-[10px] font-bold text-blue-700">${escapeHtml(sp.tagline || 'Official Heat Partner')}</span>
+                            <div class="bg-white px-2 py-1 rounded-lg border border-blue-200 shrink-0">
+                                <img src="${escapeHtml(sp.logo_url)}" class="h-6 max-w-[85px] object-contain">
+                            </div>
                         </div>`
                         : '';
 
@@ -705,6 +1002,7 @@ function bindUIEvents() {
     el('btnAddCustomBrand').onclick = () => {
         const name = el('inpCustomBrandName').value.trim();
         const tagline = el('inpCustomBrandTagline').value.trim();
+        const tier = normalizeTier(el('inpCustomBrandTier')?.value || 'silver');
         const logo = el('inpCustomBrandLogo').value.trim();
         if (!name) return alert('Isi nama brand terlebih dahulu.');
 
@@ -713,9 +1011,11 @@ function bindUIEvents() {
             id,
             sponsor_name: name,
             tagline: tagline || 'Official Event Partner',
+            _tier: tier,
             logo_url: logo || `https://placehold.co/320x120/0f172a/fbbf24?text=${encodeURIComponent(name)}`
         });
         activeSponsorIds.add(id);
+        simulatedSponsorTiers[id] = tier;
 
         el('inpCustomBrandName').value = '';
         el('inpCustomBrandTagline').value = '';
@@ -732,8 +1032,8 @@ function bindUIEvents() {
             document.querySelectorAll('.sim-view-tab').forEach((b) => {
                 const active = b.getAttribute('data-sim-tab') === activeViewTab;
                 b.className = active
-                    ? 'sim-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs'
-                    : 'sim-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-slate-600';
+                    ? 'sim-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs cursor-pointer'
+                    : 'sim-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-slate-600 cursor-pointer';
             });
             el('simPanelBook').classList.toggle('hidden', activeViewTab !== 'book');
             el('simPanelMedal').classList.toggle('hidden', activeViewTab !== 'medal');
