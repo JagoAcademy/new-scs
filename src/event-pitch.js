@@ -1,5 +1,8 @@
 import { supabaseClient } from './supabase.js';
 
+const DEFAULT_ADMIN_ADS_WA = '6285185223186';
+const DEFAULT_EVENT_IG = 'https://instagram.com/f1swimming';
+
 let currentUser = null;
 let allEvents = [];
 let savedDecks = [];
@@ -49,7 +52,7 @@ function createDefaultSlide(index = 0, brandName = 'Partner Brand', eventName = 
         id: 'slide_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         layout: 'audience_stats',
         theme: 'navy',
-        badge: `CANVAS ${index + 1}`,
+        badge: `SLIDE ${index + 1}`,
         title: 'Mengapa Bermitra di Event Ini?',
         subtitle: 'Paparan brand langsung di momen paling emosional dan krusial bagi orang tua & atlet.',
         imageUrl: '',
@@ -350,17 +353,27 @@ function bindEvents() {
         }
 
         let parsedSlides = null;
-        if (Array.isArray(deck.slides_data) && deck.slides_data.length > 0) {
-            parsedSlides = deck.slides_data;
-        } else if (typeof deck.approach_message === 'string') {
+        let savedEventIg = '';
+        let savedEventCpWa = DEFAULT_ADMIN_ADS_WA;
+
+        if (typeof deck.approach_message === 'string') {
             try {
                 const parsed = JSON.parse(deck.approach_message);
-                if (parsed && Array.isArray(parsed.slides)) {
-                    parsedSlides = parsed.slides;
+                if (parsed) {
+                    if (Array.isArray(parsed.slides)) parsedSlides = parsed.slides;
                     if (!brandLogoUrl && parsed.brandLogoUrl) brandLogoUrl = parsed.brandLogoUrl;
+                    if (parsed.eventIg) savedEventIg = parsed.eventIg;
+                    if (parsed.eventCpWa) savedEventCpWa = parsed.eventCpWa;
                 }
             } catch (_) {}
         }
+
+        if (Array.isArray(deck.slides_data) && deck.slides_data.length > 0) {
+            parsedSlides = deck.slides_data;
+        }
+
+        document.getElementById('inputEventIg').value = savedEventIg;
+        document.getElementById('inputEventCpWa').value = savedEventCpWa || DEFAULT_ADMIN_ADS_WA;
 
         if (parsedSlides && parsedSlides.length > 0) {
             slides = parsedSlides;
@@ -391,7 +404,7 @@ function bindEvents() {
     });
 
     document.getElementById('btnAutoTemplate5').addEventListener('click', () => {
-        if (!confirm('Isi workspace dengan 5 Canvas Template Proposal lengkap? (Canvas saat ini akan diganti)')) return;
+        if (!confirm('Isi workspace dengan 5 Slide Template Proposal lengkap? (Slide saat ini akan diganti)')) return;
         const brandName = inputBrandName.value.trim() || 'Partner Brand';
         currentBrandLabel = brandName;
         const evId = document.getElementById('selectRefEvent').value;
@@ -410,7 +423,7 @@ function bindEvents() {
     });
 
     document.getElementById('btnDeleteSlide').addEventListener('click', () => {
-        if (slides.length <= 1) return alert('Minimal harus ada 1 Canvas!');
+        if (slides.length <= 1) return alert('Minimal harus ada 1 Slide!');
         slides.splice(activeSlideIndex, 1);
         activeSlideIndex = Math.max(0, activeSlideIndex - 1);
         renderAll();
@@ -430,7 +443,6 @@ function bindEvents() {
         renderAll();
     });
 
-    // Inspector Bindings
     document.getElementById('propLayout').addEventListener('change', (e) => {
         slides[activeSlideIndex].layout = e.target.value;
         renderFilmstrip();
@@ -525,7 +537,7 @@ function bindEvents() {
             window.open(`https://wa.me/${wa.replace(/^0/, '62')}?text=${encodeURIComponent(text)}`, '_blank');
         } else {
             navigator.clipboard.writeText(text);
-            alert('Nomor WA kosong, pesan outreach + link slide sudah disalin ke clipboard!');
+            alert('Nomor WA PIC kosong, pesan outreach + link slide sudah disalin ke clipboard!');
         }
     });
 }
@@ -548,6 +560,12 @@ async function saveDeckToSupabase() {
     const slug = document.getElementById('inputPitchSlug').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
     const picName = document.getElementById('inputPicName').value.trim() || 'Tim Brand';
     const picWa = document.getElementById('inputPicWa').value.trim();
+    const eventIg = document.getElementById('inputEventIg').value.trim();
+    const eventCpWa = document.getElementById('inputEventCpWa').value.trim() || DEFAULT_ADMIN_ADS_WA;
+
+    const evId = document.getElementById('selectRefEvent').value;
+    const evObj = allEvents.find(item => String(item.id) === String(evId));
+    const eventName = evObj ? evObj.event_name : (slides[0]?.title?.split(' x ')[0] || 'F1 Swimming Event');
 
     if (!brandName || !slug) {
         alert('Nama Brand dan Custom URL Slug wajib diisi!');
@@ -562,6 +580,9 @@ async function saveDeckToSupabase() {
         __is_event_deck: true,
         brandName,
         brandLogoUrl,
+        eventName,
+        eventIg: eventIg || DEFAULT_EVENT_IG,
+        eventCpWa,
         slides
     };
 
@@ -596,7 +617,7 @@ async function saveDeckToSupabase() {
         const banner = document.getElementById('saveBanner');
         banner.className = 'max-w-7xl mx-auto mt-3 p-3 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex flex-wrap items-center justify-between gap-2';
         banner.innerHTML = `<span>✅ Proposal Slide berhasil dipublikasikan! URL Brand: <strong class="font-mono text-white">https://f1swimming.com/event-pitch/${esc(slug)}</strong></span>
-            <a href="/event-pitch-client.html?brand=${encodeURIComponent(slug)}" target="_blank" class="px-3 py-1 bg-emerald-600 text-white rounded-lg font-black">Buka Output Brand &raquo;</a>`;
+            <a href="/event-pitch-client.html?brand=${encodeURIComponent(slug)}" target="_blank" class="px-3 py-1 bg-emerald-600 text-white rounded-lg font-black">Buka Deck Fullscreen &raquo;</a>`;
     } catch (err) {
         alert('Gagal menyimpan deck: ' + err.message);
     } finally {
@@ -618,11 +639,11 @@ function renderFilmstrip() {
         return `
             <button type="button" data-idx="${idx}" class="canvas-thumb min-w-[130px] md:min-w-0 md:w-full text-left p-2 rounded-xl border transition shrink-0 ${active ? 'bg-slate-800 border-cyan-400 ring-2 ring-cyan-400/30' : 'bg-slate-950 border-slate-800 hover:border-slate-600'}">
                 <div class="flex items-center justify-between mb-1">
-                    <span class="text-[10px] font-black uppercase ${active ? 'text-cyan-300' : 'text-slate-400'}">Canvas ${idx + 1}</span>
+                    <span class="text-[10px] font-black uppercase ${active ? 'text-cyan-300' : 'text-slate-400'}">Slide ${idx + 1}</span>
                     <span class="text-[9px] font-mono text-slate-500">${esc(s.theme)}</span>
                 </div>
                 <div class="aspect-video rounded-lg bg-slate-900 border border-slate-800 p-2 flex flex-col justify-between overflow-hidden">
-                    <p class="text-[9px] font-black text-white line-clamp-2 leading-tight">${esc(s.title || 'Untitled Canvas')}</p>
+                    <p class="text-[9px] font-black text-white line-clamp-2 leading-tight">${esc(s.title || 'Untitled Slide')}</p>
                     <span class="text-[8px] text-slate-400 truncate">${esc(LAYOUT_LABELS[s.layout] || s.layout)}</span>
                 </div>
             </button>
@@ -639,7 +660,7 @@ function renderFilmstrip() {
 
 function renderInspector() {
     const s = slides[activeSlideIndex];
-    document.getElementById('activeCanvasLabel').innerText = `Canvas ${activeSlideIndex + 1} / ${slides.length}`;
+    document.getElementById('activeCanvasLabel').innerText = `Slide ${activeSlideIndex + 1} / ${slides.length}`;
     document.getElementById('activeLayoutTag').innerText = LAYOUT_LABELS[s.layout] || s.layout;
     document.getElementById('propLayout').value = s.layout || 'cover';
     document.getElementById('propBadge').value = s.badge || '';
@@ -949,11 +970,11 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
                 <div class="md:col-span-4 flex justify-center">
                     <div class="w-full max-w-[235px] rounded-2xl bg-slate-900 border-2 border-slate-700 p-2 shadow-2xl text-slate-900 space-y-1.5">
                         <div class="bg-red-600 text-white text-center py-1 rounded-t-xl">
-                            <p class="text-[8px] font-black tracking-widest uppercase">📱 DIGITAL LIVE RESULT & HANDBOOK</p>
+                            <p class="text-[8px] font-black tracking-widest uppercase">📱 DIGITAL LIVE RESULT &amp; HANDBOOK</p>
                         </div>
                         <div class="bg-white rounded-lg border border-amber-300 px-2 py-1.5 flex items-center justify-between">
                             <div>
-                                <p class="text-[8px] font-black text-slate-800">Live Result & Medal Standing</p>
+                                <p class="text-[8px] font-black text-slate-800">Live Result &amp; Medal Standing</p>
                                 <p class="text-[7px] text-slate-500">Refresh puluhan ribu kali</p>
                             </div>
                             <div class="bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200">${phoneLogo}</div>

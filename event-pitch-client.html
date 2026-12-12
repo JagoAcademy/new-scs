@@ -3,81 +3,80 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Event Sponsorship Proposal | F1 Swimming</title>
+    <title>Event Partnership Deck | F1Swimming</title>
+    <meta name="description" content="Proposal kemitraan eksklusif event akuatik oleh PT Teknologi Prestasi Indonesia (F1Swimming).">
     <link rel="stylesheet" href="/src/style.css">
     <style>
+        .slide { display: none; animation: fadeIn 0.4s ease-in-out; }
+        .slide.active { display: flex; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        @media print {
-            @page { size: landscape; margin: 0; }
-            body { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            #viewerChrome, #loadingScreen { display: none !important; }
-            #printAllSlides { display: block !important; }
-            .print-slide-page { width: 100vw; height: 100vh; page-break-after: always; overflow: hidden; }
-        }
     </style>
 </head>
-<body class="bg-slate-950 text-white min-h-screen flex flex-col font-sans">
+<body class="bg-slate-900 text-slate-100 font-sans h-screen w-screen overflow-hidden relative transition-colors duration-300">
 
-    <div id="loadingScreen" class="fixed inset-0 bg-slate-950 z-[100] flex flex-col items-center justify-center">
-        <span class="text-4xl animate-bounce mb-3">📊</span>
-        <p class="text-xs font-black uppercase tracking-widest text-cyan-400 animate-pulse">Membuka Proposal Slide...</p>
-    </div>
+    <!-- TOP HEADER (ALA OPENINVEST.HTML) -->
+    <header id="pitchHeader" class="absolute top-0 left-0 w-full px-4 md:px-8 py-3.5 flex justify-between items-center z-50 bg-slate-900/90 backdrop-blur-md border-b border-slate-800">
+        <div class="flex items-center gap-3 min-w-0">
+            <span class="font-black text-base md:text-xl tracking-widest text-emerald-400 shrink-0">F1SWIMMING</span>
+            <span id="headerBrandBadge" class="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs font-extrabold text-slate-200 truncate">
+                <span class="text-slate-400">×</span>
+                <span id="headerBrandName" class="truncate">Partner Brand</span>
+            </span>
+        </div>
 
-    <div id="errorScreen" class="fixed inset-0 bg-slate-950 z-[90] hidden flex-col items-center justify-center p-6 text-center">
-        <span class="text-5xl mb-3">🔍</span>
-        <h1 class="text-xl font-black text-white mb-2">Proposal Slide Tidak Ditemukan</h1>
-        <p class="text-xs text-slate-400 max-w-md">Pastikan tautan event-pitch yang Anda buka sudah sesuai atau hubungi tim F1 Swimming.</p>
-    </div>
-
-    <!-- INTERACTIVE PRESENTATION VIEWER -->
-    <div id="viewerChrome" class="flex-1 flex flex-col min-h-screen">
-        <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 px-4 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-40">
-            <div class="flex items-center gap-3">
-                <img id="navBrandLogo" src="" class="hidden h-7 w-auto bg-white rounded-lg px-2 py-0.5 object-contain">
-                <div>
-                    <h1 id="deckCompanyTitle" class="text-xs sm:text-sm font-black uppercase tracking-wider text-white">Sponsorship Proposal</h1>
-                    <p class="text-[10px] text-slate-400">Presented by F1 Swimming • PT Teknologi Prestasi Indonesia</p>
-                </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+            <img id="headerBrandLogo" src="" alt="Brand Logo" class="hidden h-7 md:h-8 w-auto object-contain bg-white rounded-lg px-2 py-0.5 shadow">
+            <div id="slideCounterPill" class="text-xs md:text-sm font-bold text-slate-400 bg-slate-800 px-3.5 md:px-4 py-1.5 rounded-full border border-slate-700">
+                Slide <span id="currentSlideNum" class="text-white">1</span> / <span id="totalSlideNum">1</span>
             </div>
+        </div>
+    </header>
 
-            <div class="flex items-center gap-2">
-                <button id="btnPrintPdf" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs font-bold text-slate-200 transition">
-                    📄 Save PDF
-                </button>
-                <button id="btnFullscreen" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs font-bold text-slate-200 transition">
-                    ⛶ Present
-                </button>
-                <button id="btnDiscussWa" type="button" class="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl text-xs font-black shadow-lg shadow-emerald-500/20 transition">
-                    💬 Diskusi Partnership
-                </button>
-            </div>
-        </header>
+    <!-- FLOATING BUTTON IG EVENT (KIRI BAWAH) -->
+    <a id="floatIgBtn" href="https://instagram.com/f1swimming" target="_blank" rel="noopener noreferrer" title="Instagram Event" class="fixed left-4 md:left-6 bottom-24 z-[100] group flex items-center gap-2">
+        <div class="w-12 h-12 bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 rounded-full flex items-center justify-center text-white shadow-[0_4px_15px_rgba(236,72,153,0.45)] group-hover:scale-110 transition-transform">
+            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
+        </div>
+        <span id="floatIgLabel" class="hidden md:inline-block bg-slate-900/90 text-pink-300 border border-pink-500/30 px-3 py-1 rounded-full text-xs font-bold shadow-lg backdrop-blur-md">
+            IG Event
+        </span>
+    </a>
 
-        <!-- STAGE AREA -->
-        <main class="flex-1 flex flex-col items-center justify-center p-3 sm:p-6 lg:p-8 relative" id="presentationStageWrap">
-            <div class="w-full max-w-5xl aspect-video rounded-2xl sm:rounded-3xl shadow-[0_25px_80px_rgba(0,0,0,0.85)] border border-slate-800 overflow-hidden relative" id="clientSlideStage"></div>
+    <!-- FLOATING BUTTON WA ADMIN ADS F1SWIMMING (KANAN BAWAH) -->
+    <a id="floatWaBtn" href="https://wa.me/6285185223186" target="_blank" rel="noopener noreferrer" title="WhatsApp Admin Ads F1Swimming" class="fixed right-4 md:right-6 bottom-24 z-[100] group flex items-center gap-2">
+        <span class="hidden md:inline-block bg-slate-900/90 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full text-xs font-bold shadow-lg backdrop-blur-md">
+            Admin Ads F1Swimming
+        </span>
+        <div class="w-12 h-12 bg-[#25D366] rounded-full flex items-center justify-center text-white shadow-[0_4px_15px_rgba(37,211,102,0.45)] group-hover:scale-110 transition-transform">
+            <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 0C5.385 0 0 5.384 0 12.03c0 2.122.553 4.195 1.603 6.012L.266 23.36l5.474-1.44c1.764.954 3.738 1.458 5.753 1.458h.005c6.645 0 12.029-5.385 12.029-12.03S18.676 0 12.031 0zm.005 21.411c-1.785 0-3.528-.481-5.06-1.388l-.363-.214-3.766.988.997-3.673-.235-.375a10.052 10.052 0 01-1.542-5.35c0-5.556 4.524-10.08 10.086-10.08 2.693 0 5.221 1.05 7.121 2.956a10.06 10.06 0 012.952 7.119c0 5.555-4.523 10.075-10.08 10.075zm5.525-7.55c-.303-.152-1.792-.885-2.071-.987-.278-.1-.481-.152-.684.151-.202.304-.784.987-.96 1.189-.177.203-.355.228-.658.076-.303-.152-1.28-.472-2.438-1.332-.904-.672-1.512-1.503-1.69-1.807-.176-.303-.018-.467.133-.618.134-.135.303-.354.455-.53.152-.178.203-.304.304-.507.101-.203.05-.38-.025-.531-.076-.152-.684-1.644-.937-2.25-.246-.593-.496-.512-.684-.521-.176-.01-.38-.012-.583-.012-.202 0-.53.076-.809.38-.278.303-1.062 1.038-1.062 2.532s1.088 2.937 1.24 3.139c.152.203 2.14 3.272 5.185 4.536.724.3 1.288.479 1.728.613.725.23 1.385.197 1.905.12.583-.086 1.792-.733 2.044-1.442.253-.709.253-1.317.177-1.442-.076-.127-.279-.203-.583-.355z"/></svg>
+        </div>
+    </a>
 
-            <!-- PREV / NEXT CONTROLS -->
-            <div class="w-full max-w-5xl flex items-center justify-between mt-4 gap-3">
-                <button id="btnPrevSlide" type="button" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl text-xs font-black text-slate-200 disabled:opacity-40 transition">
-                    &laquo; Slide Sebelumnya
-                </button>
-                <span id="slideCounterBadge" class="text-xs font-mono font-bold text-cyan-400">Slide 1 / 1</span>
-                <button id="btnNextSlide" type="button" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-black disabled:opacity-40 transition">
-                    Slide Berikutnya &raquo;
-                </button>
-            </div>
-        </main>
+    <!-- FULLSCREEN DECK CONTAINER (ALA OPENINVEST.HTML) -->
+    <main id="deck" class="w-full h-full overflow-y-auto flex items-start md:items-center justify-center px-4 md:px-16 lg:px-24 pt-24 pb-36 hide-scrollbar">
+        <div id="loadingDeckState" class="text-center m-auto space-y-4">
+            <div class="w-12 h-12 border-4 border-slate-700 border-t-emerald-400 rounded-full animate-spin mx-auto"></div>
+            <p class="text-sm font-bold text-slate-400 tracking-wider uppercase animate-pulse">Memuat Proposal Kemitraan...</p>
+        </div>
+    </main>
 
-        <!-- BOTTOM FILMSTRIP -->
-        <footer class="bg-slate-900 border-t border-slate-800 px-4 py-3">
-            <div id="clientThumbStrip" class="max-w-5xl mx-auto flex gap-2 overflow-x-auto hide-scrollbar"></div>
-        </footer>
-    </div>
+    <!-- BOTTOM NAVIGATION BAR (ALA OPENINVEST.HTML) -->
+    <footer id="pitchFooter" class="fixed bottom-0 left-0 w-full px-4 md:px-8 py-4 flex justify-between items-center bg-slate-900/90 backdrop-blur-md border-t border-slate-800 z-50">
+        <button id="prevBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 md:py-3 px-5 md:px-8 rounded-full transition-colors border border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs md:text-base cursor-pointer">
+            &larr; Prev
+        </button>
 
-    <!-- CONTAINER KHUSUS CETAK PDF SEMUA SLIDE -->
-    <div id="printAllSlides" class="hidden"></div>
+        <div id="slideDotsContainer" class="flex items-center gap-1.5 overflow-x-auto max-w-[45vw] px-2"></div>
+
+        <button id="nextBtn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 md:py-3 px-6 md:px-10 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.4)] transition-all text-xs md:text-base cursor-pointer">
+            Next &rarr;
+        </button>
+    </footer>
 
     <script type="module" src="/src/event-pitch-client.js"></script>
 </body>

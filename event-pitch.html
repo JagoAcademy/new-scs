@@ -27,13 +27,13 @@
 
         <div class="flex items-center gap-1.5 lg:gap-2 flex-wrap">
             <button id="btnToggleMeta" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-xs font-bold transition">
-                🏢 Info Brand & Slug
+                🏢 Info Brand &amp; Kontak
             </button>
             <button id="btnAutoTemplate5" type="button" class="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-500/40 text-indigo-300 rounded-lg text-xs font-bold transition">
                 ✨ 5 Canvas Template
             </button>
             <a id="btnPreviewClient" href="#" target="_blank" class="hidden px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-emerald-400 rounded-lg text-xs font-bold transition">
-                👁️ Lihat Slide
+                👁️ Lihat Deck Fullscreen
             </a>
             <button id="btnCopyLink" type="button" class="hidden px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 rounded-lg text-xs font-bold transition">
                 🔗 Salin Link
@@ -44,9 +44,9 @@
         </div>
     </header>
 
-    <!-- DRAWER INFO BRAND, EVENT & SLUG -->
+    <!-- DRAWER INFO BRAND, EVENT, IG EVENT & CP WA ADMIN ADS -->
     <section id="metaDrawer" class="bg-slate-900/95 border-b border-slate-800 px-4 lg:px-6 py-4">
-        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
                 <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Load Deck Tersimpan</label>
                 <select id="selectPitchHistory" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-slate-200">
@@ -54,7 +54,7 @@
                 </select>
             </div>
             <div>
-                <label class="block text-[10px] font-bold uppercase tracking-wider text-cyan-400 mb-1">🏦 Bank Sponsor (Auto-Isi Brand & Logo)</label>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-cyan-400 mb-1">🏦 Bank Sponsor (Auto-Isi Brand &amp; Logo)</label>
                 <select id="selectMasterSponsor" class="w-full px-3 py-2 bg-slate-950 border border-cyan-500/40 rounded-xl text-xs font-bold text-cyan-200">
                     <option value="">-- Pilih dari Bank Sponsor --</option>
                 </select>
@@ -63,7 +63,6 @@
                 <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Nama Brand / Perusahaan *</label>
                 <input type="text" id="inputBrandName" placeholder="Contoh: Azarine / Bank Jatim" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white">
             </div>
-
             <div>
                 <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Custom URL (event-pitch/brand) *</label>
                 <div class="flex items-center bg-slate-950 border border-slate-700 rounded-xl overflow-hidden">
@@ -71,6 +70,7 @@
                     <input type="text" id="inputPitchSlug" placeholder="azarine" class="w-full px-2.5 py-2 bg-transparent text-xs font-mono font-bold text-cyan-400 outline-none">
                 </div>
             </div>
+
             <div>
                 <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Tautkan Event (Auto-Isi Data)</label>
                 <select id="selectRefEvent" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-slate-200">
@@ -78,48 +78,54 @@
                 </select>
             </div>
             <div>
-                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Nama PIC Brand *</label>
-                <input type="text" id="inputPicName" placeholder="Contoh: Ibu Rina (Brand Manager)" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-pink-400 mb-1">📸 Instagram Event (Floating Kiri)</label>
+                <input type="text" id="inputEventIg" placeholder="@narita3lanes atau https://instagram.com/..." class="w-full px-3 py-2 bg-slate-950 border border-pink-500/40 rounded-xl text-xs font-bold text-white">
             </div>
-
             <div>
-                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">No. WhatsApp PIC</label>
-                <input type="text" id="inputPicWa" placeholder="0812..." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-white">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1">📱 CP Event / WA Admin Ads F1Swimming</label>
+                <input type="text" id="inputEventCpWa" value="6285185223186" placeholder="6285185223186" class="w-full px-3 py-2 bg-slate-950 border border-emerald-500/40 rounded-xl text-xs font-mono font-bold text-emerald-300">
             </div>
             <div>
                 <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Logo Brand (Opsional / Override)</label>
                 <input type="file" id="inputBrandLogo" accept="image/*" class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-cyan-500/20 file:text-cyan-300 file:font-bold">
                 <p id="brandLogoSourceInfo" class="hidden text-[10px] font-bold text-emerald-400 mt-1"></p>
             </div>
-            <div class="flex items-end gap-2">
+
+            <div class="lg:col-span-2">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Nama PIC Brand (Untuk Salam Outreach)</label>
+                <input type="text" id="inputPicName" placeholder="Contoh: Ibu Rina (Brand Manager)" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">No. WhatsApp PIC Brand</label>
+                <input type="text" id="inputPicWa" placeholder="0812..." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-white">
+            </div>
+            <div class="flex items-end">
                 <button id="btnSendWaDeck" type="button" class="w-full py-2 px-3 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 rounded-xl text-xs font-black transition">
-                    💬 Kirim Proposal ke WA
+                    💬 Kirim Link Deck ke PIC Brand
                 </button>
             </div>
         </div>
         <div id="saveBanner" class="max-w-7xl mx-auto mt-3 hidden"></div>
     </section>
 
-    <!-- MAIN STUDIO WORKSPACE (CANVA / PITCH.COM STYLE) -->
+    <!-- MAIN STUDIO WORKSPACE -->
     <main class="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
 
-        <!-- LEFT: SLIDE FILMSTRIP (CANVAS 1, +, DST) -->
+        <!-- LEFT: SLIDE FILMSTRIP -->
         <aside class="w-full md:w-44 xl:w-56 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 p-2.5 xl:p-3 flex flex-row md:flex-col gap-2.5 overflow-x-auto md:overflow-y-auto hide-scrollbar shrink-0">
             <div id="canvasListContainer" class="flex flex-row md:flex-col gap-2.5"></div>
 
-            <!-- TOMBOL + TAMBAH CANVAS -->
             <button id="btnAddCanvas" type="button" class="min-w-[110px] md:min-w-0 md:w-full aspect-video rounded-xl border-2 border-dashed border-slate-700 hover:border-cyan-400 bg-slate-950/60 hover:bg-slate-800/60 text-slate-400 hover:text-cyan-300 flex flex-col items-center justify-center gap-1 transition shrink-0 group">
                 <span class="text-2xl font-black leading-none group-hover:scale-110 transition-transform">+</span>
-                <span class="text-[10px] font-black uppercase tracking-wider">Tambah Canvas</span>
+                <span class="text-[10px] font-black uppercase tracking-wider">Tambah Slide</span>
             </button>
         </aside>
 
-        <!-- CENTER: INTERACTIVE 16:9 CANVAS STAGE -->
+        <!-- CENTER: INTERACTIVE STAGE -->
         <section class="flex-1 min-w-0 bg-slate-950 p-3 md:p-4 xl:p-8 flex flex-col items-center justify-center overflow-y-auto">
-            <!-- Toolbar Canvas Aktif -->
             <div class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div class="flex items-center gap-2">
-                    <span id="activeCanvasLabel" class="px-2.5 py-1 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 rounded-lg text-xs font-black uppercase tracking-wider">Canvas 1</span>
+                    <span id="activeCanvasLabel" class="px-2.5 py-1 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 rounded-lg text-xs font-black uppercase tracking-wider">Slide 1</span>
                     <span id="activeLayoutTag" class="text-[11px] text-slate-400 font-bold">Cover Proposal</span>
                 </div>
                 <div class="flex items-center gap-1.5">
@@ -130,29 +136,29 @@
                 </div>
             </div>
 
-            <!-- 16:9 SLIDE CANVAS STAGE -->
             <div class="w-full max-w-4xl aspect-video rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.65)] border border-slate-700/80 overflow-hidden relative select-none" id="canvasStage"></div>
+            <p class="text-[11px] text-slate-400 mt-2.5 text-center">💡 Output klien otomatis tampil <strong class="text-emerald-400">Fullscreen Interaktif ala OpenInvest</strong> dengan floating button IG Event &amp; WA Admin Ads F1Swimming.</p>
         </section>
 
         <!-- RIGHT: PROPERTY INSPECTOR PANEL -->
         <aside class="w-full md:w-64 xl:w-80 bg-slate-900 border-t md:border-t-0 md:border-l border-slate-800 p-3 xl:p-4 overflow-y-auto space-y-3.5 shrink-0">
-            <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 border-b border-slate-800 pb-2">🎛️ Editor Canvas Aktif</h2>
+            <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 border-b border-slate-800 pb-2">🎛️ Editor Slide Aktif</h2>
 
             <div>
                 <label class="block text-[11px] font-bold text-slate-400 mb-1">Layout Slide</label>
                 <select id="propLayout" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white">
                     <option value="cover">1. Cover Proposal (Hero)</option>
-                    <option value="problem_solution">2. Problem & Solusi Ad-Tech</option>
-                    <option value="audience_stats">3. Statistik & Target Audiens</option>
+                    <option value="problem_solution">2. Problem &amp; Solusi Ad-Tech</option>
+                    <option value="audience_stats">3. Statistik &amp; Target Audiens</option>
                     <option value="sponsorship_tiers">4. Paket Sponsorship (5 Tier + Diskon 50%)</option>
                     <option value="ad_placement">5. Simulasi Penempatan Brand</option>
                     <option value="image_showcase">6. Visual / Foto Event</option>
-                    <option value="closing_cta">7. Closing & CTA WhatsApp</option>
+                    <option value="closing_cta">7. Closing &amp; CTA WhatsApp</option>
                 </select>
             </div>
 
             <div>
-                <label class="block text-[11px] font-bold text-slate-400 mb-1">Tema Warna Canvas</label>
+                <label class="block text-[11px] font-bold text-slate-400 mb-1">Tema Warna Deck</label>
                 <div class="grid grid-cols-3 gap-1.5" id="themeSelectorGrid">
                     <button type="button" data-theme="navy" style="background:linear-gradient(135deg,#0f172a,#172554);color:#67e8f9;border-color:#06b6d4;" class="theme-btn py-2 rounded-lg text-[10px] font-black border transition cursor-pointer">Navy</button>
                     <button type="button" data-theme="emerald" style="background:linear-gradient(135deg,#022c22,#064e3b);color:#6ee7b7;border-color:#10b981;" class="theme-btn py-2 rounded-lg text-[10px] font-black border transition cursor-pointer">Emerald</button>
@@ -162,7 +168,7 @@
                     <button type="button" data-theme="livin" style="background:linear-gradient(135deg,#ffd400,#ffb700);color:#002b5b;border-color:#003d79;" class="theme-btn py-2 rounded-lg text-[10px] font-black border transition cursor-pointer">Livin' Yellow</button>
                 </div>
                 <button type="button" id="btnApplyThemeAll" class="mt-2 w-full py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-[10px] font-bold text-slate-300 transition">
-                    🎨 Terapkan Warna Ini ke Semua Canvas
+                    🎨 Terapkan Warna Ini ke Semua Slide
                 </button>
             </div>
 
@@ -181,7 +187,6 @@
                 <textarea id="propSubtitle" rows="3" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200"></textarea>
             </div>
 
-            <!-- DYNAMIC CARDS / ITEMS EDITOR -->
             <div class="space-y-2 border-t border-slate-800 pt-3">
                 <div class="flex items-center justify-between">
                     <label class="text-[11px] font-bold text-slate-400">Konten Kartu / Poin Slide</label>
@@ -190,7 +195,6 @@
                 <div id="propItemsContainer" class="space-y-2"></div>
             </div>
 
-            <!-- UPLOAD GAMBAR VISUAL SLIDE -->
             <div class="border-t border-slate-800 pt-3">
                 <label class="block text-[11px] font-bold text-slate-400 mb-1">Gambar / Mockup Slide (Opsional)</label>
                 <input type="file" id="propSlideImage" accept="image/*" class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-indigo-500/20 file:text-indigo-300 file:font-bold">
