@@ -1,3 +1,4 @@
+let eventSponsors = [];
 import { supabaseClient } from './supabase.js';
 
 let currentEventId = null;
@@ -207,6 +208,18 @@ async function loadAllHandbookData() {
         registrations = Array.isArray(regRes.data) ? regRes.data : [];
         eventHeats = Array.isArray(heatRes.data) ? heatRes.data : [];
         eventPageMap = computeBookPageNumbers(eventHeats);
+        try {
+            const { data: spLink } = await supabaseClient.from('event_sponsors').select('*').eq('event_id', currentEventId).maybeSingle();
+            if (spLink && Array.isArray(spLink.sponsor_ids) && spLink.sponsor_ids.length > 0) {
+                const { data: spRows } = await supabaseClient.from('master_sponsors').select('*').in('id', spLink.sponsor_ids);
+                const tiers = { ...(eventRecord.config?.sponsor_tiers || {}), ...(spLink?.sponsor_tiers || {}) };
+                const rankMap = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+                eventSponsors = (spRows || []).map(sp => ({
+                    ...sp,
+                    _tier: String(tiers[String(sp.id)] || 'silver').toLowerCase()
+                })).sort((a, b) => (rankMap[a._tier] ?? 4) - (rankMap[b._tier] ?? 4));
+            }
+        } catch (_) {}
 
         // Simpan peta logo klub resmi dari tabel clubs F1Swimming
         registeredClubLogos.clear();
@@ -566,6 +579,28 @@ function renderHandbookForClub(clubKey) {
                 </div>
             </div>
 
+            ${(() => {
+                if (!eventSponsors || eventSponsors.length === 0) return '';
+                const mains = eventSponsors.filter(s => s._tier === 'main');
+                const others = eventSponsors.filter(s => s._tier !== 'main');
+                return `
+                    <div class="w-full max-w-lg mx-auto space-y-2.5 pt-2">
+                        ${mains.length > 0 ? `
+                            <div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-300">
+                                <span class="text-[8px] font-black text-amber-800 uppercase tracking-widest block mb-1.5">👑 Presented By • Main Sponsor</span>
+                                <div class="flex items-center justify-center gap-5 flex-wrap">
+                                    ${mains.map(sp => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-14 w-auto max-w-[160px] object-contain" onerror="this.style.display='none'">`).join('')}
+                                </div>
+                            </div>` : ''}
+                        ${others.length > 0 ? `
+                            <div>
+                                <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest block mb-1">Official Event Partners</span>
+                                <div class="flex items-center justify-center gap-3 flex-wrap">
+                                    ${others.map(sp => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${sp._tier === 'platinum' ? 'h-9' : (sp._tier === 'gold' ? 'h-7' : 'h-5')} w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+                                </div>
+                            </div>` : ''}
+                    </div>`;
+            })()}
             <div class="w-full pt-4 border-t border-slate-200 text-[10px] text-slate-400 flex justify-between">
                 <span>Berisi Hasil Technical Meeting & Indeks Halaman Buku Acara</span>
                 <span class="font-bold text-slate-600">Halaman 1</span>

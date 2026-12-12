@@ -5,7 +5,8 @@ let currentEventName = '';
 let currentEventTier = 'FREEMIUM'; 
 let masterSponsors = [];
 let sponsorSubmissions = []; 
-let eventSponsorsDeal = []; 
+let eventSponsorsDeal = [];
+let eventSponsorsTierMap = {}; 
 
 document.addEventListener('DOMContentLoaded', async () => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -83,8 +84,12 @@ async function fetchSponsorData() {
         const { data: subs } = await supabaseClient.from('sponsor_submissions').select('*').eq('event_id', currentEventId);
         sponsorSubmissions = subs || [];
 
-        const { data: deals } = await supabaseClient.from('event_sponsors').select('sponsor_ids').eq('event_id', currentEventId).maybeSingle();
+        const [{ data: deals }, { data: evCfg }] = await Promise.all([
+            supabaseClient.from('event_sponsors').select('*').eq('event_id', currentEventId).maybeSingle(),
+            supabaseClient.from('events').select('config').eq('id', currentEventId).maybeSingle()
+        ]);
         eventSponsorsDeal = deals ? (deals.sponsor_ids || []) : [];
+        eventSponsorsTierMap = { ...(evCfg?.config?.sponsor_tiers || {}), ...(deals?.sponsor_tiers || {}) };
 
         populateFilters();
         
@@ -133,7 +138,9 @@ function renderCards(filterCat = 'featured') {
 
         let statusUI = '';
         if (isDeal && !subData) {
-            statusUI = `<button class="w-full bg-emerald-50 text-emerald-600 font-black py-2.5 rounded-xl text-[10px] tracking-widest border border-emerald-200 cursor-default">🟢 OFFICIAL PARTNER</button>`;
+            const dealTier = String(eventSponsorsTierMap[String(sp.id)] || '').toUpperCase();
+            const tierLabel = dealTier ? ` • ${dealTier} TIER` : '';
+            statusUI = `<button class="w-full bg-emerald-50 text-emerald-700 font-black py-2.5 rounded-xl text-[10px] tracking-widest border border-emerald-200 cursor-default">🟢 OFFICIAL PARTNER${tierLabel}</button>`;
         } else if (!subData) {
             statusUI = `
                 <button onclick="handleAjukanSponsor(${sp.id}, '${encodeURIComponent(sp.sponsor_name)}', '${sp.logo_url}')" 

@@ -174,13 +174,13 @@ async function resolveEventIdFromContext() {
     return null;
 }
 
-async function fetchAndRenderSponsors(eventId) {
+async function fetchAndRenderSponsors(eventId, configTiers = {}) {
     try {
         const { data: linkData } = await supabaseClient
             .from('event_sponsors')
-            .select('sponsor_ids')
+            .select('*')
             .eq('event_id', eventId)
-            .single();
+            .maybeSingle();
 
         if (!linkData || !linkData.sponsor_ids || linkData.sponsor_ids.length === 0) return;
 
@@ -191,22 +191,63 @@ async function fetchAndRenderSponsors(eventId) {
 
         if (!sponsors || sponsors.length === 0) return;
 
+        const tiers = { ...(configTiers || {}), ...(linkData?.sponsor_tiers || {}) };
+        const rankMap = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+        const enriched = sponsors.map(sp => ({
+            ...sp,
+            _tier: String(tiers[String(sp.id)] || 'silver').toLowerCase()
+        })).sort((a, b) => (rankMap[a._tier] ?? 4) - (rankMap[b._tier] ?? 4));
+
+        const mainList = enriched.filter(s => s._tier === 'main');
+        const platList = enriched.filter(s => s._tier === 'platinum');
+        const goldList = enriched.filter(s => s._tier === 'gold');
+        const suppList = enriched.filter(s => s._tier === 'silver' || s._tier === 'bronze');
+
+        const renderBox = (sp, widthPx, extraCls = '') => `
+            <a href="${escapeHtml(sp.link_url || '#')}" target="_blank" rel="noopener noreferrer" class="bg-white p-2 rounded-xl border ${extraCls || 'border-slate-100'} shadow-sm flex items-center justify-center shrink-0 hover:scale-105 transition-transform" style="aspect-ratio: 16/9; width: ${widthPx}px; max-width: 100%;">
+                <img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="w-full h-full object-contain" loading="lazy">
+            </a>`;
+
         const wrapper = document.getElementById('partnerWrapper');
         if (wrapper) {
-            let html = `
-                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-center mb-5">
-                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Official Event Partners</span>
-                    <div class="flex items-center justify-center gap-4 flex-wrap w-full">
-            `;
-            const boxWidth = sponsors.length === 1 ? '150px' : (sponsors.length === 2 ? '115px' : '88px');
-            sponsors.forEach(sp => {
+            let html = `<div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-center mb-5 space-y-3">`;
+            if (mainList.length > 0) {
                 html += `
-                    <a href="${escapeHtml(sp.link_url || '#')}" target="_blank" rel="noopener noreferrer" class="bg-white p-2 rounded-xl border border-slate-100 shadow-sm flex items-center justify-center shrink-0 hover:scale-105 transition-transform" style="aspect-ratio: 16/9; width: ${boxWidth}; max-width: 100%;">
-                        <img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="w-full h-full object-contain" loading="lazy">
-                    </a>
-                `;
-            });
-            html += `</div></div>`;
+                    <div class="bg-amber-50/70 border border-amber-300 rounded-xl p-3">
+                        <span class="inline-block bg-amber-400 text-slate-950 text-[9px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-widest mb-2">👑 Presented By • Main Sponsor</span>
+                        <div class="flex items-center justify-center gap-4 flex-wrap">
+                            ${mainList.map(sp => renderBox(sp, 175, 'border-amber-400')).join('')}
+                        </div>
+                    </div>`;
+            }
+            if (platList.length > 0) {
+                html += `
+                    <div>
+                        <span class="text-[9px] font-black text-cyan-700 uppercase tracking-widest mb-1.5 block">💎 Platinum Partners</span>
+                        <div class="flex items-center justify-center gap-3 flex-wrap">
+                            ${platList.map(sp => renderBox(sp, 125, 'border-cyan-200')).join('')}
+                        </div>
+                    </div>`;
+            }
+            if (goldList.length > 0) {
+                html += `
+                    <div>
+                        <span class="text-[9px] font-black text-amber-700 uppercase tracking-widest mb-1.5 block">🥇 Gold Partners</span>
+                        <div class="flex items-center justify-center gap-3 flex-wrap">
+                            ${goldList.map(sp => renderBox(sp, 98, 'border-amber-200')).join('')}
+                        </div>
+                    </div>`;
+            }
+            if (suppList.length > 0) {
+                html += `
+                    <div class="pt-2 border-t border-slate-100">
+                        <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1.5 block">Silver & Supporting Partners</span>
+                        <div class="flex items-center justify-center gap-2.5 flex-wrap">
+                            ${suppList.map(sp => renderBox(sp, 76)).join('')}
+                        </div>
+                    </div>`;
+            }
+            html += `</div>`;
             wrapper.innerHTML = html;
         }
     } catch (err) {
@@ -871,7 +912,7 @@ async function loadMedalData() {
             const lokasi = [ev.kota, ev.provinsi].filter(Boolean).join(', ');
             const tgl = ev.event_date ? (ev.end_date && ev.end_date !== ev.event_date ? `${ev.event_date} s/d ${ev.end_date}` : ev.event_date) : '';
             document.getElementById('eventMeta').innerText = [lokasi, tgl].filter(Boolean).join(' • ') || 'Klasemen Medali Resmi';
-            await fetchAndRenderSponsors(resolvedEventId);
+            await fetchAndRenderSponsors(resolvedEventId, ev.config?.sponsor_tiers || {});
 
             if (currentUserId) {
                 const ownerIds = [ev.user_id, ev.creator_id, ev.owner_id, ev.created_by]

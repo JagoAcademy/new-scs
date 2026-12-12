@@ -62,10 +62,41 @@
             flex-wrap: wrap;
         }
         .sponsor-spotlight-logos img {
-            max-height: 70px;
+            max-height: 56px;
             -o-object-fit: contain;
                object-fit: contain;
             filter: grayscale(0%);
+        }
+        .sponsor-main-banner {
+            border: 2px solid #f59e0b;
+            background: linear-gradient(135deg, #fffbeb 0%, #ffffff 55%, #fef3c7 100%);
+            border-radius: 20px;
+            padding: 14px 20px;
+            box-shadow: 0 10px 25px rgba(245, 158, 11, 0.14);
+        }
+        .sponsor-main-banner img {
+            max-height: 105px;
+            max-width: 260px;
+            -o-object-fit: contain;
+               object-fit: contain;
+        }
+        .sponsor-platinum-logos img {
+            max-height: 70px;
+            max-width: 185px;
+            -o-object-fit: contain;
+               object-fit: contain;
+        }
+        .sponsor-gold-logos img {
+            max-height: 48px;
+            max-width: 140px;
+            -o-object-fit: contain;
+               object-fit: contain;
+        }
+        .sponsor-supporting-logos img {
+            max-height: 34px;
+            max-width: 105px;
+            -o-object-fit: contain;
+               object-fit: contain;
         }
 
         /* KHUSUS HALAMAN KONTEN (Tabel Heat) */
@@ -115,10 +146,10 @@
             }
         }
     </style>
-  <script type="module" crossorigin src="/assets/printStartList-4fcbaa2e.js"></script>
+  <script type="module" crossorigin src="/assets/printStartList-e0ff3609.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
   <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
-  <link rel="stylesheet" href="/assets/style-0b8c2ee5.css">
+  <link rel="stylesheet" href="/assets/style-eb16d8c6.css">
 </head>
 <body class="bg-slate-200 font-sans text-slate-800 flex flex-col items-center py-10 print:py-0">
 
@@ -167,6 +198,7 @@
             </div>
 
             <!-- MIDDLE GROUP: Auto Spacer -->
+            <div id="coverMainSponsor" class="w-full max-w-xl mt-6 hidden"></div>
             <div class="flex-1 w-full"></div>
 
             <!-- BOTTOM GROUP: Sponsor & Footer -->

@@ -63,9 +63,36 @@
             flex-wrap: wrap;
         }
         .sponsor-spotlight-logos img {
-            max-height: 70px;
+            max-height: 56px;
             object-fit: contain;
             filter: grayscale(0%);
+        }
+        .sponsor-main-banner {
+            border: 2px solid #f59e0b;
+            background: linear-gradient(135deg, #fffbeb 0%, #ffffff 55%, #fef3c7 100%);
+            border-radius: 20px;
+            padding: 14px 20px;
+            box-shadow: 0 10px 25px rgba(245, 158, 11, 0.14);
+        }
+        .sponsor-main-banner img {
+            max-height: 105px;
+            max-width: 260px;
+            object-fit: contain;
+        }
+        .sponsor-platinum-logos img {
+            max-height: 70px;
+            max-width: 185px;
+            object-fit: contain;
+        }
+        .sponsor-gold-logos img {
+            max-height: 48px;
+            max-width: 140px;
+            object-fit: contain;
+        }
+        .sponsor-supporting-logos img {
+            max-height: 34px;
+            max-width: 105px;
+            object-fit: contain;
         }
 
         /* KHUSUS HALAMAN KONTEN (Tabel Heat) */
@@ -244,7 +271,8 @@
                     </div>
                 </div>
 
-                <div class="flex-1 w-full"></div>
+                <div id="coverMainSponsor" class="w-full max-w-xl mt-6 hidden"></div>
+            <div class="flex-1 w-full"></div>
 
                 <!-- BOTTOM GROUP: Sponsor & Footer -->
                 <div class="w-full pb-8">
@@ -270,9 +298,12 @@
                         <h1 id="contentTitle" class="text-lg font-black uppercase text-black tracking-tight truncate max-w-sm">MEMUAT EVENT...</h1>
                         <p class="text-[9px] font-bold text-slate-500 mt-0.5 uppercase">Buku Acara Resmi</p>
                     </div>
-                    <div class="text-right">
-                        <p class="text-xs font-mono font-black text-slate-600 tracking-wide">f1swimming.com</p>
-                        <p class="text-[8px] font-mono text-slate-400">SCS System</p>
+                    <div class="flex items-center gap-3">
+                        <div id="contentMainSponsorHeader" class="hidden items-center gap-2 border-r border-slate-300 pr-3"></div>
+                        <div class="text-right">
+                            <p class="text-xs font-mono font-black text-slate-600 tracking-wide">f1swimming.com</p>
+                            <p class="text-[8px] font-mono text-slate-400">SCS System</p>
+                        </div>
                     </div>
                 </div>
 

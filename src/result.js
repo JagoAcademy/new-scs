@@ -4,6 +4,7 @@ let currentEventId = null;
 let allHeats = [];
 let currentSelectedEventNumber = 'ALL';
 let activeSponsors = [];
+let eventSponsorTiers = {};
 let activeRegFilter = null;
 
 let refreshInterval = 30;
@@ -183,6 +184,7 @@ async function fetchEventName() {
 
         if (data) {
             document.getElementById('headerEventName').innerText = data.event_name;
+            eventSponsorTiers = data?.config?.sponsor_tiers || {};
             syncStickySponsorOffset();
         }
     } catch (err) {
@@ -212,7 +214,7 @@ async function fetchSponsors() {
     try {
         const { data: linkData, error: linkErr } = await supabaseClient
             .from('event_sponsors')
-            .select('sponsor_ids')
+            .select('*')
             .eq('event_id', currentEventId)
             .single();
 
@@ -225,8 +227,19 @@ async function fetchSponsors() {
 
         if (spErr || !sponsors || sponsors.length === 0) return;
 
+        const tierRank = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+        const mergedTiers = { ...eventSponsorTiers, ...(linkData?.sponsor_tiers || {}) };
+        eventSponsorTiers = mergedTiers;
         const orderMap = new Map(linkData.sponsor_ids.map((id, idx) => [String(id), idx]));
-        sponsors.sort((a, b) => (orderMap.get(String(a.id)) ?? 999) - (orderMap.get(String(b.id)) ?? 999));
+        sponsors.forEach(sp => {
+            sp._tier = String(mergedTiers[String(sp.id)] || 'silver').toLowerCase();
+        });
+        sponsors.sort((a, b) => {
+            const ra = tierRank[a._tier] ?? 4;
+            const rb = tierRank[b._tier] ?? 4;
+            if (ra !== rb) return ra - rb;
+            return (orderMap.get(String(a.id)) ?? 999) - (orderMap.get(String(b.id)) ?? 999);
+        });
 
         activeSponsors = sponsors;
         try {
@@ -263,9 +276,10 @@ function renderStickySponsorBar() {
                ${hasValidLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
                onclick="event.preventDefault(); trackSponsorClick(${sp.id}, '${escapeHtml(link)}')"
                title="${escapeHtml(title)}"
-               class="sponsor-item bg-white px-2.5 py-1 rounded-lg border border-slate-200/80 flex items-center justify-center shrink-0">
+               class="sponsor-item bg-white px-2.5 py-1 rounded-lg border ${sp._tier === 'main' ? 'border-amber-400 ring-1 ring-amber-400' : (sp._tier === 'platinum' ? 'border-cyan-400' : 'border-slate-200/80')} flex items-center gap-1.5 justify-center shrink-0">
+                ${sp._tier === 'main' ? '<span class="text-[8px] font-black bg-amber-400 text-slate-950 px-1 py-0.5 rounded uppercase">MAIN</span>' : (sp._tier === 'platinum' ? '<span class="text-[8px] font-black bg-cyan-100 text-cyan-800 px-1 py-0.5 rounded uppercase">PLATINUM</span>' : '')}
                 <img src="${escapeHtml(logo)}"
-                     alt="${escapeHtml(sp.sponsor_name)}"
+                     alt="${tierPill}${escapeHtml(sp.sponsor_name)}"
                      class="h-8 w-auto max-w-[96px] object-contain pointer-events-none"
                      loading="lazy"
                      onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[10px] font-black text-slate-600 uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
@@ -318,10 +332,25 @@ function buildHeatSponsorHeaderHtml(heat) {
         matchedSponsors = activeSponsors;
     }
 
-    // Lock 1 sponsor eksklusif per Event Number di seluruh Seri/Heat-nya (Power of Multi-Heat)
+    // Bronze hanya tampil di sticky bar; weighted pool: Main 3x, Platinum 2x, Gold 1x, Silver 1x
+    const nonBronze = matchedSponsors.filter(s => s._tier !== 'bronze');
+    const poolBase = nonBronze.length > 0 ? nonBronze : matchedSponsors;
+    const weightedPool = [];
+    poolBase.forEach(s => {
+        const w = s._tier === 'main' ? 3 : (s._tier === 'platinum' ? 2 : 1);
+        for (let i = 0; i < w; i++) weightedPool.push(s);
+    });
+
     const evNum = parseInt(heat.event_number) || 1;
-    const spIndex = Math.abs(evNum - 1) % matchedSponsors.length;
-    const sp = matchedSponsors[spIndex];
+    const spIndex = Math.abs(evNum - 1) % weightedPool.length;
+    const sp = weightedPool[spIndex];
+    const tierBadgeMap = {
+        main: '<span class="inline-block text-[8px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded mr-1.5 uppercase">👑 MAIN SPONSOR</span>',
+        platinum: '<span class="inline-block text-[8px] font-black bg-cyan-100 text-cyan-900 px-1.5 py-0.5 rounded mr-1.5 uppercase">💎 PLATINUM</span>',
+        gold: '<span class="inline-block text-[8px] font-black bg-yellow-100 text-yellow-900 px-1.5 py-0.5 rounded mr-1.5 uppercase">🥇 GOLD</span>',
+        silver: '<span class="inline-block text-[8px] font-black bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded mr-1.5 uppercase">🥈 SILVER</span>'
+    };
+    const tierPill = tierBadgeMap[sp._tier] || '';
 
     const logo = sp.logo_url || '/images/logo.png';
     const link = sp.link_url || '#';

@@ -268,18 +268,30 @@ document.addEventListener('DOMContentLoaded', async () => {
 // ==========================================
 // RENDER SPONSOR VIP DI HALAMAN COVER
 // ==========================================
+let eventSponsorTiers = {};
+let loadedEventSponsors = [];
+
+function getTierOrderRank(tier) {
+    const map = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+    return map[String(tier || '').toLowerCase()] || 4;
+}
+
 async function renderCoverSponsors() {
     try {
         const { data: linkData } = await supabaseClient
             .from('event_sponsors')
-            .select('sponsor_ids')
+            .select('*')
             .eq('event_id', currentEventId)
-            .single();
+            .maybeSingle();
 
         const coverSponsorDiv = document.getElementById('coverSponsors');
+        const mainSponsorDiv = document.getElementById('coverMainSponsor');
+        const contentHeaderDiv = document.getElementById('contentMainSponsorHeader');
 
         if (!linkData || !linkData.sponsor_ids || linkData.sponsor_ids.length === 0) {
             coverSponsorDiv.innerHTML = `<span class="text-xs text-slate-300 font-bold italic">Tanpa Dukungan Sponsor</span>`;
+            if (mainSponsorDiv) mainSponsorDiv.classList.add('hidden');
+            if (contentHeaderDiv) contentHeaderDiv.classList.add('hidden');
             return;
         }
 
@@ -293,17 +305,100 @@ async function renderCoverSponsors() {
             return;
         }
 
-        let spHtml = '';
-        sponsors.forEach(sp => {
-            spHtml += `
-                <img src="${sp.logo_url}" 
-                     alt="${sp.sponsor_name}" 
-                     class="transition-transform hover:scale-105"
-                     onerror="this.onerror=null; this.outerHTML='<div class=\\'bg-white border border-slate-200 px-4 py-2 rounded shadow-sm text-sm font-black text-slate-400 uppercase\\'>${sp.sponsor_name}</div>';">
-            `;
-        });
+        eventSponsorTiers = {
+            ...(currentEventData?.config?.sponsor_tiers || {}),
+            ...(linkData?.sponsor_tiers || {})
+        };
 
-        coverSponsorDiv.innerHTML = spHtml;
+        const enriched = sponsors.map(sp => {
+            const rawTier = String(eventSponsorTiers[String(sp.id)] || 'silver').toLowerCase();
+            return { ...sp, _tier: rawTier };
+        }).sort((a, b) => getTierOrderRank(a._tier) - getTierOrderRank(b._tier));
+
+        loadedEventSponsors = enriched;
+
+        const mainList = enriched.filter(s => s._tier === 'main');
+        const platinumList = enriched.filter(s => s._tier === 'platinum');
+        const goldList = enriched.filter(s => s._tier === 'gold');
+        const supportingList = enriched.filter(s => s._tier === 'silver' || s._tier === 'bronze');
+
+        const renderLogoItem = (sp, imgCls) => `
+            <div class="flex flex-col items-center justify-center">
+                <img src="${sp.logo_url}"
+                     alt="${sp.sponsor_name}"
+                     class="${imgCls} transition-transform hover:scale-105"
+                     onerror="this.onerror=null; this.outerHTML='<div class=\\'bg-white border border-slate-200 px-3 py-1.5 rounded shadow-xs text-xs font-black text-slate-600 uppercase\\'>${sp.sponsor_name}</div>';">
+            </div>`;
+
+        if (mainSponsorDiv) {
+            if (mainList.length > 0) {
+                mainSponsorDiv.classList.remove('hidden');
+                mainSponsorDiv.innerHTML = `
+                    <div class="sponsor-main-banner">
+                        <span class="inline-block bg-amber-500 text-slate-950 text-[9px] font-black px-3 py-0.5 rounded-full uppercase tracking-widest mb-2.5">
+                            👑 PRESENTED BY • MAIN SPONSOR
+                        </span>
+                        <div class="flex items-center justify-center gap-8 flex-wrap">
+                            ${mainList.map(sp => `
+                                <div class="flex flex-col items-center">
+                                    ${renderLogoItem(sp, '')}
+                                    <span class="text-[10px] font-black text-slate-700 uppercase tracking-wider mt-1.5">${sp.sponsor_name}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            } else {
+                mainSponsorDiv.classList.add('hidden');
+            }
+        }
+
+        if (contentHeaderDiv) {
+            if (mainList.length > 0) {
+                contentHeaderDiv.classList.remove('hidden');
+                contentHeaderDiv.classList.add('flex');
+                contentHeaderDiv.innerHTML = `
+                    <span class="text-[8px] font-black text-amber-700 uppercase tracking-wider">Presented By:</span>
+                    ${mainList.map(sp => `<img src="${sp.logo_url}" alt="${sp.sponsor_name}" class="h-7 w-auto max-w-[90px] object-contain" onerror="this.style.display='none'">`).join('')}
+                `;
+            } else {
+                contentHeaderDiv.classList.add('hidden');
+            }
+        }
+
+        let tieredHtml = '<div class="w-full space-y-4">';
+        if (platinumList.length > 0) {
+            tieredHtml += `
+                <div class="space-y-1.5">
+                    <p class="text-[9px] font-black text-cyan-700 uppercase tracking-widest">💎 Platinum Partners</p>
+                    <div class="sponsor-platinum-logos flex items-center justify-center gap-6 flex-wrap">
+                        ${platinumList.map(sp => renderLogoItem(sp, '')).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        if (goldList.length > 0) {
+            tieredHtml += `
+                <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                    <p class="text-[9px] font-black text-amber-700 uppercase tracking-widest">🥇 Gold Partners</p>
+                    <div class="sponsor-gold-logos flex items-center justify-center gap-5 flex-wrap">
+                        ${goldList.map(sp => renderLogoItem(sp, '')).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        if (supportingList.length > 0) {
+            tieredHtml += `
+                <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                    <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Silver & Supporting Partners</p>
+                    <div class="sponsor-supporting-logos flex items-center justify-center gap-4 flex-wrap">
+                        ${supportingList.map(sp => renderLogoItem(sp, '')).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        tieredHtml += '</div>';
+        coverSponsorDiv.innerHTML = tieredHtml;
     } catch (err) {
         console.error("Gagal merender sponsor cover:", err);
     }
@@ -769,10 +864,20 @@ function renderKertasA4() {
 
     Object.keys(groupedBySesi).forEach(namaSesi => {
         estUsedMm += 16;
+        const topTierSesiSponsors = loadedEventSponsors.filter(s => s._tier === 'main' || s._tier === 'platinum');
+        const sesiSponsorStrip = topTierSesiSponsors.length > 0
+            ? `<div class="bg-amber-50/80 border border-amber-200 px-3 py-1.5 mb-4 -mt-3 rounded-b-md flex items-center justify-between gap-2">
+                <span class="text-[8px] font-black text-amber-900 uppercase tracking-widest">👑 Session Presented By:</span>
+                <div class="flex items-center gap-3 flex-wrap">
+                    ${topTierSesiSponsors.map(sp => `<img src="${sp.logo_url}" alt="${sp.sponsor_name}" class="${sp._tier === 'main' ? 'h-6' : 'h-4'} w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+                </div>
+               </div>`
+            : '';
+
         container.innerHTML += `
         <div class="bg-slate-800 text-white p-2 text-center font-black uppercase tracking-widest text-sm mb-4 mt-8 print:mt-4 rounded-md print:rounded-none">
             --- ${namaSesi} ---
-        </div>`;
+        </div>${sesiSponsorStrip}`;
 
         groupedBySesi[namaSesi].forEach(ev => {
             let swimmers = matchSwimmersForEvent(ev);
@@ -864,6 +969,18 @@ function renderKertasA4() {
             container.innerHTML += heatHtml;
         });
     });
+
+    const footerSponsors = loadedEventSponsors.filter(s => ['main', 'platinum', 'gold'].includes(s._tier));
+    if (footerSponsors.length > 0) {
+        container.innerHTML += `
+            <div class="avoid-break mt-8 pt-4 border-t-2 border-slate-300 flex flex-col items-center gap-2">
+                <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Official Event Partners</span>
+                <div class="flex items-center justify-center gap-5 flex-wrap">
+                    ${footerSponsors.map(sp => `<img src="${sp.logo_url}" alt="${sp.sponsor_name}" class="${sp._tier === 'main' ? 'h-9' : (sp._tier === 'platinum' ? 'h-7' : 'h-5')} w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+                </div>
+            </div>
+        `;
+    }
 }
 
 window.simpanKeDatabase = async function() {

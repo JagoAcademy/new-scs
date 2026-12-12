@@ -4,6 +4,173 @@ let eventsData = [];
 let filteredEvents = [];
 let currentSelectedEventId = null;
 let masterSponsors = [];
+let eventSponsorTiers = {};
+
+const SPONSOR_TIER_META = {
+    main: {
+        label: 'MAIN SPONSOR',
+        short: '👑 Main',
+        quota: 2,
+        rank: 1,
+        badgeCls: 'bg-amber-400 text-slate-950 border-amber-300',
+        cardCls: 'border-amber-400 ring-1 ring-amber-400/50',
+        hint: 'Placement XL: Presented By di Cover Buku Acara & Handbook, Header Halaman Isi Buku Acara, Jembatan Start, Jersey, Merch, Entrance 3D, UPP Booth, Umbul-umbul, Free Booth 3x3m VIP.'
+    },
+    platinum: {
+        label: 'PLATINUM',
+        short: '💎 Platinum',
+        quota: 4,
+        rank: 2,
+        badgeCls: 'bg-cyan-400 text-slate-950 border-cyan-300',
+        cardCls: 'border-cyan-400/80',
+        hint: 'Placement L: Platinum Partners Cover Buku Acara & Handbook, Banner Sesi, Live Result & Medal Standing semua nomor, Jembatan Start, Jersey, Entrance 3D, UPP Booth, Free Booth 3x3m.'
+    },
+    gold: {
+        label: 'GOLD',
+        short: '🥇 Gold',
+        quota: 8,
+        rank: 3,
+        badgeCls: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/50',
+        cardCls: 'border-yellow-500/60',
+        hint: 'Placement M: Gold Partners Buku Acara & Handbook, Live Result & Medal Standing (50% nomor), Jersey Panitia, Entrance 3D, UPP Booth, Umbul-umbul, + Free Booth 3x3m.'
+    },
+    silver: {
+        label: 'SILVER',
+        short: '🥈 Silver',
+        quota: 16,
+        rank: 4,
+        badgeCls: 'bg-slate-600 text-slate-100 border-slate-400/50',
+        cardCls: 'border-slate-500',
+        hint: 'Placement S: Supporting Partner Buku Acara & Handbook, Live Result (5-10 nomor), Wall of Fame Entrance 3D, UPP Booth, Umbul-umbul Venue, & Adlibs MC 4x.'
+    },
+    bronze: {
+        label: 'BRONZE (IN-KIND)',
+        short: '🥉 Bronze',
+        quota: 32,
+        rank: 5,
+        badgeCls: 'bg-orange-900/60 text-orange-200 border-orange-500/40',
+        cardCls: 'border-orange-500/50',
+        hint: 'Produk In-Kind / Konsumsi / Voucher: Logo Supporting Partner di Buku Acara, Sticky Bar Live Result, Entrance 3D, UPP Booth, & Adlibs MC 2x.'
+    }
+};
+
+function normalizeTierKey(raw) {
+    const k = String(raw || '').toLowerCase().trim();
+    return SPONSOR_TIER_META[k] ? k : 'silver';
+}
+
+function getTierQuotaCounts() {
+    const counts = { main: 0, platinum: 0, gold: 0, silver: 0, bronze: 0 };
+    Object.values(eventSponsorTiers || {}).forEach(t => {
+        const key = normalizeTierKey(t);
+        counts[key] = (counts[key] || 0) + 1;
+    });
+    return counts;
+}
+
+function updateTierFormHelper() {
+    const sel = document.getElementById('inputSponsorTier');
+    const hintEl = document.getElementById('tierPlacementHint');
+    const quotaEl = document.getElementById('tierQuotaSummary');
+    if (!sel) return;
+    const key = normalizeTierKey(sel.value);
+    const meta = SPONSOR_TIER_META[key];
+    const counts = getTierQuotaCounts();
+    if (hintEl) hintEl.textContent = meta.hint;
+    if (quotaEl) {
+        const used = counts[key] || 0;
+        const isFull = used >= meta.quota;
+        quotaEl.textContent = `Terisi: ${used} / ${meta.quota} Slot${isFull ? ' (PENUH)' : ''}`;
+        quotaEl.className = isFull ? 'text-[10px] font-black text-red-400' : 'text-[10px] font-bold text-emerald-400';
+    }
+}
+
+function ensureTierSelectorUI() {
+    if (document.getElementById('inputSponsorTier')) return;
+    const urlInput = document.getElementById('inputSponsorUrl');
+    const anchor = urlInput ? (urlInput.closest('div') || urlInput) : null;
+    if (!anchor || !anchor.parentNode) return;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'mt-3 bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 space-y-2';
+    wrapper.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+            <label for="inputSponsorTier" class="block text-xs font-black text-amber-400 uppercase tracking-wider">
+                🏆 Pilih Tier Sponsorship (5 Paket)
+            </label>
+            <span id="tierQuotaSummary" class="text-[10px] font-bold text-slate-400"></span>
+        </div>
+        <select id="inputSponsorTier" class="w-full px-3 py-2.5 bg-slate-800 border border-slate-600 rounded-lg text-xs font-black text-white outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
+            <option value="main">👑 1. MAIN SPONSOR (2 Slot • Presented By / Cover XL)</option>
+            <option value="platinum">💎 2. PLATINUM SPONSOR (4 Slot • Co-Sponsor / Logo L)</option>
+            <option value="gold">🥇 3. GOLD SPONSOR (8 Slot • Official Partner / Free Booth 3×3m)</option>
+            <option value="silver" selected>🥈 4. SILVER SPONSOR (16 Slot • Supporting Partner / Logo S)</option>
+            <option value="bronze">🥉 5. BRONZE SPONSOR (32 Slot • Produk In-Kind / Konsumsi)</option>
+        </select>
+        <p id="tierPlacementHint" class="text-[10px] text-slate-400 leading-relaxed"></p>
+    `;
+    anchor.parentNode.insertBefore(wrapper, anchor.nextSibling);
+    document.getElementById('inputSponsorTier').addEventListener('change', updateTierFormHelper);
+    updateTierFormHelper();
+}
+
+async function persistEventSponsorState(eventId, sponsorIds, tierMap) {
+    const cleanMap = {};
+    (sponsorIds || []).forEach(id => {
+        cleanMap[String(id)] = normalizeTierKey(tierMap[String(id)]);
+    });
+
+    const sortedIds = [...(sponsorIds || [])].sort((a, b) => {
+        const ra = SPONSOR_TIER_META[cleanMap[String(a)]]?.rank ?? 9;
+        const rb = SPONSOR_TIER_META[cleanMap[String(b)]]?.rank ?? 9;
+        return ra - rb;
+    });
+
+    const { data: linkData } = await supabaseClient
+        .from('event_sponsors')
+        .select('*')
+        .eq('event_id', eventId)
+        .maybeSingle();
+
+    if (linkData) {
+        const { error: upErr } = await supabaseClient
+            .from('event_sponsors')
+            .update({ sponsor_ids: sortedIds, sponsor_tiers: cleanMap })
+            .eq('id', linkData.id);
+        if (upErr) {
+            await supabaseClient
+                .from('event_sponsors')
+                .update({ sponsor_ids: sortedIds })
+                .eq('id', linkData.id);
+        }
+    } else if (sortedIds.length > 0) {
+        const { error: insErr } = await supabaseClient
+            .from('event_sponsors')
+            .insert([{ event_id: eventId, sponsor_ids: sortedIds, sponsor_tiers: cleanMap }]);
+        if (insErr) {
+            await supabaseClient
+                .from('event_sponsors')
+                .insert([{ event_id: eventId, sponsor_ids: sortedIds }]);
+        }
+    }
+
+    const { data: evRow } = await supabaseClient
+        .from('events')
+        .select('config')
+        .eq('id', eventId)
+        .single();
+    const nextConfig = {
+        ...(evRow?.config || {}),
+        sponsor_tiers: cleanMap
+    };
+    await supabaseClient
+        .from('events')
+        .update({ config: nextConfig })
+        .eq('id', eventId);
+
+    eventSponsorTiers = cleanMap;
+    return sortedIds;
+}
 
 // Variabel Kontrol Filter Bank Sponsor
 let bankSearchQuery = '';
@@ -64,6 +231,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
 
         await loadMasterBank();
+        ensureTierSelectorUI();
 
     } catch (err) {
         alert("Sistem Error: " + err.message);
@@ -143,6 +311,9 @@ window.pilihEventLomba = function(eventId) {
     document.getElementById('previewLogo').classList.add('hidden');
     document.getElementById('previewCover').classList.add('hidden');
     document.getElementById('statusMsg').classList.add('hidden');
+    ensureTierSelectorUI();
+    const tierSel = document.getElementById('inputSponsorTier');
+    if (tierSel) tierSel.value = 'silver';
 
     renderActiveSponsors();
 
@@ -155,43 +326,105 @@ async function renderActiveSponsors() {
     const grid = document.getElementById('activeSponsorsGrid');
     grid.innerHTML = '<p class="text-xs text-slate-500 col-span-full">Memuat...</p>';
 
-    const { data: linkData } = await supabaseClient.from('event_sponsors').select('sponsor_ids').eq('event_id', currentSelectedEventId).single();
+    const [{ data: linkData }, { data: evData }] = await Promise.all([
+        supabaseClient.from('event_sponsors').select('*').eq('event_id', currentSelectedEventId).maybeSingle(),
+        supabaseClient.from('events').select('config').eq('id', currentSelectedEventId).maybeSingle()
+    ]);
 
     if (!linkData || !linkData.sponsor_ids || linkData.sponsor_ids.length === 0) {
+        eventSponsorTiers = {};
+        updateTierFormHelper();
         grid.innerHTML = '<p class="text-xs text-slate-500 italic col-span-full">Belum ada sponsor yang disuntikkan ke event ini.</p>';
         return;
     }
 
-    const activeIds = linkData.sponsor_ids;
-    const activeSponsors = masterSponsors.filter(s => activeIds.includes(s.id));
+    const storedTiers = {
+        ...(evData?.config?.sponsor_tiers || {}),
+        ...(linkData?.sponsor_tiers || {})
+    };
 
-    grid.innerHTML = '';
+    const activeIds = linkData.sponsor_ids;
+    eventSponsorTiers = {};
+    activeIds.forEach(id => {
+        eventSponsorTiers[String(id)] = normalizeTierKey(storedTiers[String(id)]);
+    });
+    updateTierFormHelper();
+
+    const activeSponsors = masterSponsors
+        .filter(s => activeIds.includes(s.id))
+        .sort((a, b) => {
+            const ra = SPONSOR_TIER_META[eventSponsorTiers[String(a.id)]]?.rank ?? 9;
+            const rb = SPONSOR_TIER_META[eventSponsorTiers[String(b.id)]]?.rank ?? 9;
+            return ra - rb;
+        });
+
+    const counts = getTierQuotaCounts();
+    grid.innerHTML = `
+        <div class="col-span-full bg-slate-900/90 border border-slate-700 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <span class="font-black text-slate-300 uppercase tracking-wider">Kuota Terisi:</span>
+            <div class="flex flex-wrap gap-1.5 font-black">
+                <span class="px-2 py-0.5 rounded bg-amber-400 text-slate-950">👑 Main: ${counts.main}/2</span>
+                <span class="px-2 py-0.5 rounded bg-cyan-400 text-slate-950">💎 Platinum: ${counts.platinum}/4</span>
+                <span class="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-300 border border-yellow-500/40">🥇 Gold: ${counts.gold}/8</span>
+                <span class="px-2 py-0.5 rounded bg-slate-700 text-slate-200">🥈 Silver: ${counts.silver}/16</span>
+                <span class="px-2 py-0.5 rounded bg-orange-900/60 text-orange-200 border border-orange-500/40">🥉 Bronze: ${counts.bronze}/32</span>
+            </div>
+        </div>
+    `;
+
     activeSponsors.forEach(sponsor => {
+        const tierKey = eventSponsorTiers[String(sponsor.id)] || 'silver';
+        const meta = SPONSOR_TIER_META[tierKey];
+        const tierOpts = Object.entries(SPONSOR_TIER_META).map(([k, m]) =>
+            `<option value="${k}" ${k === tierKey ? 'selected' : ''}>${m.short}</option>`
+        ).join('');
+
         grid.innerHTML += `
-            <div class="relative bg-slate-800 rounded-lg p-2 border border-emerald-500/50 shadow-md">
+            <div class="relative bg-slate-800 rounded-lg p-2 border ${meta.cardCls} shadow-md flex flex-col justify-between gap-1.5">
                 <button onclick="removeSponsorFromEvent(${sponsor.id})" class="absolute -top-2 -right-2 bg-red-600 hover:bg-red-500 text-white p-1 rounded-full z-10 shadow" title="Cabut dari Event">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
-                <div class="h-10 w-full flex items-center justify-center mb-1 overflow-hidden bg-white rounded">
+                <div class="text-center">
+                    <span class="inline-block px-1.5 py-0.5 rounded border text-[8px] font-black uppercase tracking-wider ${meta.badgeCls}">${meta.label}</span>
+                </div>
+                <div class="h-10 w-full flex items-center justify-center overflow-hidden bg-white rounded">
                     <img src="${sponsor.logo_url || '/images/logo.png'}" class="h-full w-full object-contain p-1">
                 </div>
-                <p class="text-[9px] font-black text-slate-300 truncate text-center">${sponsor.sponsor_name}</p>
+                <p class="text-[9px] font-black text-slate-200 truncate text-center">${sponsor.sponsor_name}</p>
+                <select onchange="window.updateActiveSponsorTier(${sponsor.id}, this.value)" class="w-full bg-slate-900 border border-slate-600 rounded px-1.5 py-1 text-[9px] font-black text-amber-300 outline-none cursor-pointer">
+                    ${tierOpts}
+                </select>
             </div>
         `;
     });
 }
+
+window.updateActiveSponsorTier = async function(sponsorId, newTier) {
+    if (!currentSelectedEventId) return;
+    try {
+        const { data: linkData } = await supabaseClient.from('event_sponsors').select('*').eq('event_id', currentSelectedEventId).single();
+        if (!linkData) return;
+        const nextMap = { ...eventSponsorTiers, [String(sponsorId)]: normalizeTierKey(newTier) };
+        await persistEventSponsorState(currentSelectedEventId, linkData.sponsor_ids || [], nextMap);
+        await renderActiveSponsors();
+    } catch (e) {
+        alert("Gagal mengubah tier sponsor: " + e.message);
+    }
+};
 
 window.removeSponsorFromEvent = async function(sponsorId) {
     if(!confirm("Cabut sponsor ini dari event?")) return;
     try {
         const { data: linkData } = await supabaseClient.from('event_sponsors').select('*').eq('event_id', currentSelectedEventId).single();
         if (linkData) {
-            const newIds = linkData.sponsor_ids.filter(id => id !== sponsorId);
-            await supabaseClient.from('event_sponsors').update({ sponsor_ids: newIds }).eq('id', linkData.id);
-            
+            const newIds = (linkData.sponsor_ids || []).filter(id => id !== sponsorId);
+            const nextMap = { ...eventSponsorTiers };
+            delete nextMap[String(sponsorId)];
+            await persistEventSponsorState(currentSelectedEventId, newIds, nextMap);
+
             const eventIndex = eventsData.findIndex(ev => ev.id == currentSelectedEventId);
             if (eventIndex !== -1) eventsData[eventIndex].sponsor_count = newIds.length;
-            
+
             renderActiveSponsors();
             renderEventTable();
         }
@@ -316,6 +549,12 @@ window.useMasterSponsor = function(encodedData) {
         previewCover.classList.add('hidden');
     }
 
+    ensureTierSelectorUI();
+    const tierEl = document.getElementById('inputSponsorTier');
+    if (tierEl) {
+        tierEl.value = eventSponsorTiers[String(sponsor.id)] || 'silver';
+        updateTierFormHelper();
+    }
     document.getElementById('adsWorkspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
     
     const statusMsg = document.getElementById('statusMsg');
@@ -400,24 +639,20 @@ document.getElementById('btnSaveAds').addEventListener('click', async () => {
             insertedMasterId = newSponsor.id;
         }
 
-        // 2. Hubungkan ke event_sponsors
-        const { data: linkData } = await supabaseClient.from('event_sponsors').select('*').eq('event_id', currentSelectedEventId).single();
+        // 2. Hubungkan ke event_sponsors & simpan Tier Sponsorship
+        const selectedTier = normalizeTierKey(document.getElementById('inputSponsorTier')?.value || 'silver');
+        const { data: linkData } = await supabaseClient.from('event_sponsors').select('*').eq('event_id', currentSelectedEventId).maybeSingle();
 
-        let newCount = 0;
-        if (linkData) {
-            let currentIds = linkData.sponsor_ids || [];
-            if (!currentIds.includes(insertedMasterId)) {
-                currentIds.push(insertedMasterId);
-                await supabaseClient.from('event_sponsors').update({ sponsor_ids: currentIds }).eq('id', linkData.id);
-            }
-            newCount = currentIds.length;
-        } else {
-            await supabaseClient.from('event_sponsors').insert([{
-                event_id: currentSelectedEventId,
-                sponsor_ids: [insertedMasterId]
-            }]);
-            newCount = 1;
+        let currentIds = linkData?.sponsor_ids ? [...linkData.sponsor_ids] : [];
+        if (!currentIds.includes(insertedMasterId)) {
+            currentIds.push(insertedMasterId);
         }
+        const nextTierMap = {
+            ...eventSponsorTiers,
+            [String(insertedMasterId)]: selectedTier
+        };
+        const sortedIds = await persistEventSponsorState(currentSelectedEventId, currentIds, nextTierMap);
+        const newCount = sortedIds.length;
 
         // 3. Refresh UI
         await loadMasterBank(); 
