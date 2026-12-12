@@ -6,19 +6,33 @@
     <title>Sponsor Bank SCS | Admin Dashboard</title>
     
     <style>
-        body { background-color: #0f172a; } /* Slate 900 */
-        .hide-scrollbar::-webkit-scrollbar { display: none; } 
+        body { background-color: #0f172a; color: #e2e8f0; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .sb-card { background-color: #1e293b; }
+        .sb-modal { background-color: #0f172a; }
+        .sb-surface { background-color: #1e293b; }
+        .sb-input {
+            background-color: #020617 !important;
+            color: #f8fafc !important;
+            border-color: #334155 !important;
+        }
+        .sb-input:focus {
+            border-color: #f59e0b !important;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+        }
+        .sb-input::-moz-placeholder { color: #64748b !important; }
+        .sb-input::placeholder { color: #64748b !important; }
     </style>
-  <script type="module" crossorigin src="/assets/sponsorPreview-f8ece658.js"></script>
+  <script type="module" crossorigin src="/assets/sponsorPreview-8b8ed061.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
   <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
   <link rel="stylesheet" href="/assets/style-3d1d0d67.css">
 </head>
-<body class="font-sans text-slate-200 pb-20 min-h-screen">
+<body class="bg-slate-900 font-sans text-slate-200 pb-20 min-h-screen">
 
     <!-- Topbar -->
-    <nav class="bg-[#0b1120] border-b border-slate-800 px-6 py-3 flex justify-between items-center sticky top-0 z-40">
+    <nav class="bg-slate-950 border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40" style="background-color:#0b1120;">
         <div class="flex items-center gap-2">
             <span class="text-blue-500 text-xl">💎</span>
             <span class="text-xs font-black tracking-widest text-amber-500 uppercase">SPONSOR BANK SCS</span>
@@ -26,31 +40,31 @@
         <a href="/admin.html" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-1.5 rounded-lg text-xs font-bold transition">Kembali ke Admin</a>
     </nav>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-8">
-        
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
+
         <!-- Header & Buttons -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 sm:mb-8">
             <div>
                 <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Katalog Brand Sponsor</h1>
-                <p class="text-slate-400 text-sm mt-1">Katalog brand untuk kebutuhan event.</p>
+                <p class="text-slate-400 text-sm mt-1">Katalog brand untuk kebutuhan event &amp; pitching proposal.</p>
             </div>
-            <div class="flex items-center gap-3">
-                <button id="btnAddNewSponsor" class="bg-amber-500 hover:bg-amber-600 text-slate-900 px-5 py-2.5 rounded-xl font-bold text-sm transition shadow-lg flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-3">
+                <button id="btnAddNewSponsor" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-5 py-2.5 rounded-xl font-black text-xs sm:text-sm transition shadow-lg flex items-center gap-2 cursor-pointer">
                     <span>+</span> TAMBAH SPONSOR
                 </button>
-                <button id="btnOpenCorporateModal" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition shadow-lg flex items-center gap-2">
+                <button id="btnOpenCorporateModal" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl font-black text-xs sm:text-sm transition shadow-lg flex items-center gap-2 cursor-pointer">
                     <span>🏢</span> TAMBAH CORPORATE
                 </button>
             </div>
         </div>
 
         <!-- Filter Tabs -->
-        <div class="flex overflow-x-auto hide-scrollbar gap-2 mb-8 pb-2">
-            <button data-filter="all" class="filter-btn shrink-0 bg-amber-500 text-slate-900 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition">SEMUA</button>
-            <button data-filter="scs_partner" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition">PARTNER SCS</button>
-            <button data-filter="high_potential" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition">HIGH POTENTIAL</button>
-            <button data-filter="corporate" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition">CORPORATE LINK</button>
-            <button data-filter="unofficial" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition">REGULAR CATALOG</button>
+        <div class="flex overflow-x-auto hide-scrollbar gap-2 mb-6 sm:mb-8 pb-2">
+            <button data-filter="all" class="filter-btn shrink-0 bg-amber-500 text-slate-900 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">SEMUA</button>
+            <button data-filter="scs_partner" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">PARTNER SCS</button>
+            <button data-filter="high_potential" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">HIGH POTENTIAL</button>
+            <button data-filter="corporate" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">CORPORATE LINK</button>
+            <button data-filter="unofficial" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">REGULAR CATALOG</button>
         </div>
 
         <!-- Loading State -->
@@ -66,123 +80,152 @@
 
     </div>
 
-    <!-- MODAL 1: SINGLE EDIT/ADD -->
-    <div id="modalEditSponsor" class="fixed inset-0 bg-[#0b1120]/90 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm overflow-y-auto">
-        <div class="bg-[#1e293b] rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden my-auto border border-slate-700 mt-10 mb-10">
-            <div class="p-5 border-b border-slate-700 bg-[#1e293b] flex justify-between items-center sticky top-0 z-10">
-                <h3 id="modalTitleText" class="font-black text-amber-500 text-sm tracking-widest uppercase flex items-center gap-2">
-                    <span>✏️</span> DETAIL SPONSOR
-                </h3>
-                <button id="btnCloseModal" class="text-slate-400 hover:text-white text-2xl font-bold">&times;</button>
-            </div>
-            
-            <div class="p-6 space-y-5">
-                <input type="hidden" id="editSponsorId">
-                <div id="editStatusMsg" class="hidden bg-emerald-900/30 text-emerald-400 p-3 rounded-lg text-xs font-bold border border-emerald-800"></div>
+    <!-- MODAL 1: SINGLE EDIT/ADD (TABLET & MOBILE OPTIMIZED) -->
+    <div id="modalEditSponsor" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md" style="background-color:rgba(2,6,23,0.88);">
+        <div class="sb-modal bg-slate-900 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl border border-slate-700 overflow-hidden">
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Nama Sponsor</label>
-                        <input type="text" id="editSponsorName" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl p-3 text-sm text-white focus:border-amber-500 outline-none" placeholder="Biskuit Roma">
+            <!-- Sticky Header -->
+            <div class="sb-surface bg-slate-800 px-5 py-4 border-b border-slate-700 flex justify-between items-center shrink-0">
+                <div>
+                    <h3 id="modalTitleText" class="font-black text-amber-400 text-sm sm:text-base tracking-widest uppercase flex items-center gap-2">
+                        <span>✏️</span> DETAIL SPONSOR
+                    </h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Kelola profil brand, status kemitraan &amp; smart-targeting iklan</p>
+                </div>
+                <button id="btnCloseModal" type="button" class="w-9 h-9 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-slate-200 hover:text-white text-xl font-bold flex items-center justify-center transition cursor-pointer">&times;</button>
+            </div>
+
+            <!-- Scrollable Form Content -->
+            <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
+                <input type="hidden" id="editSponsorId">
+                <div id="editStatusMsg" class="hidden bg-emerald-950 text-emerald-300 p-3 rounded-xl text-xs font-bold border border-emerald-700"></div>
+
+                <!-- Section 1: Identitas & Logo Brand -->
+                <div class="sb-surface bg-slate-800/90 p-4 rounded-2xl border border-slate-700/80 flex flex-col sm:flex-row items-center gap-4">
+                    <div class="h-24 w-36 bg-white rounded-xl border-2 border-slate-600 flex items-center justify-center p-2.5 relative shrink-0 shadow-inner">
+                        <img id="editPreviewLogo" src="" class="max-h-full max-w-full object-contain hidden z-10">
+                        <span id="logoPlaceholder" class="text-slate-400 text-[11px] font-black uppercase tracking-wider text-center">Belum Ada Logo</span>
                     </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">URL Promo / Website</label>
-                        <input type="text" id="editSponsorUrl" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl p-3 text-sm text-white focus:border-amber-500 outline-none" placeholder="https://...">
+
+                    <div class="flex-1 w-full space-y-2 text-center sm:text-left">
+                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest">Logo Brand (PNG / JPG / WebP)</label>
+                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                            <label for="editUploadLogo" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-black cursor-pointer transition">
+                                📁 Pilih / Ganti Logo
+                            </label>
+                            <button type="button" id="btnRemoveLogo" class="hidden px-3 py-2 rounded-xl bg-red-950/80 hover:bg-red-700 border border-red-700/60 text-red-200 text-xs font-bold cursor-pointer transition">
+                                Hapus Logo
+                            </button>
+                        </div>
+                        <p id="editLogoFileName" class="text-[11px] text-slate-400 truncate">Gunakan logo transparan/putih agar tampil bersih di pitch &amp; banner.</p>
+                        <input type="file" id="editUploadLogo" accept="image/*" class="hidden">
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Section 2: Informasi Utama (Grid 2 Kolom di Tablet) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Status Partner (Kasta)</label>
-                        <select id="editSponsorType" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl p-3 text-sm text-white focus:border-amber-500 outline-none">
-                            <option value="unofficial">⚪ REGULAR / DUMMY CATALOG (Default)</option>
+                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1.5">Nama Sponsor *</label>
+                        <input type="text" id="editSponsorName" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none" placeholder="Contoh: Decathlon / Bank Jatim">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1.5">Status Partner (Kasta)</label>
+                        <select id="editSponsorType" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none">
+                            <option value="unofficial">⚪ REGULAR / DUMMY CATALOG</option>
                             <option value="high_potential">💎 HIGH POTENTIAL TARGET</option>
                             <option value="corporate">🏢 CORPORATE (Direct Link Promo)</option>
                             <option value="scs_partner">🟢 OFFICIAL SCS PARTNER</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Kategori Industri</label>
-                        <input type="text" id="editSponsorKategori" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl p-3 text-sm text-white focus:border-amber-500 outline-none" placeholder="FnB">
+                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1.5">Kategori Industri</label>
+                        <input type="text" id="editSponsorKategori" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="Contoh: Sportswear / FnB / Banking">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1.5">URL Promo / Website</label>
+                        <input type="text" id="editSponsorUrl" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="https://...">
                     </div>
                 </div>
 
-                <!-- ✨ FITUR BARU: DYNAMIC SMART-TARGETING -->
-                <div class="bg-blue-900/20 p-4 rounded-xl border border-blue-500/30">
+                <!-- Section 3: Dynamic Smart-Targeting -->
+                <div class="sb-surface bg-slate-800/90 p-4 rounded-2xl border border-blue-500/40">
                     <label class="block text-[10px] font-black text-blue-400 uppercase tracking-widest mb-3 flex items-center gap-2">
                         <span>🎯</span> Dynamic Smart-Targeting (Ad-Tech)
                     </label>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Target Gender</label>
-                            <select id="editTargetGender" class="w-full bg-[#0f172a] border border-slate-600 rounded-lg p-2.5 text-sm text-white focus:border-blue-500 outline-none">
+                            <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1.5">Target Gender</label>
+                            <select id="editTargetGender" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none">
                                 <option value="ALL">Semua Gender</option>
                                 <option value="Putra">Khusus Putra</option>
                                 <option value="Putri">Khusus Putri</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Target Umur</label>
-                            <select id="editTargetUmur" class="w-full bg-[#0f172a] border border-slate-600 rounded-lg p-2.5 text-sm text-white focus:border-blue-500 outline-none">
+                            <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1.5">Target Umur</label>
+                            <select id="editTargetUmur" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none">
                                 <option value="ALL">Semua Umur</option>
                                 <option value="KIDS">Anak-anak (Pemula / Kids)</option>
                                 <option value="ADULT">Dewasa (Open / Senior)</option>
                             </select>
-                            <p class="text-[8px] text-slate-500 mt-1">*(KIDS akan otomatis tayang jika nama KU mengandung "Pemula" atau "Tahun". ADULT jika "Open")</p>
                         </div>
                     </div>
-                </div>
-                <!-- AKHIR FITUR BARU -->
-
-                <div>
-                    <label class="block text-[10px] font-bold text-amber-500 uppercase tracking-widest mb-1.5">🎁 Benefit Yang Ditawarkan</label>
-                    <input type="text" id="editSponsorBenefit" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl p-3 text-sm text-white focus:border-amber-500 outline-none" placeholder="Contoh: Product Support, Booth, Branding">
+                    <p class="text-[10px] text-slate-400 mt-2">KIDS otomatis tampil jika KU mengandung "Pemula" atau "Tahun". ADULT jika "Open".</p>
                 </div>
 
-                <div>
-                    <label class="block text-[10px] font-bold text-amber-500 uppercase tracking-widest mb-1.5">⚠️ Syarat Umum</label>
-                    <textarea id="editSponsorSyarat" rows="3" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl p-3 text-sm text-white focus:border-amber-500 outline-none" placeholder="Isi syarat umum..."></textarea>
-                </div>
+                <!-- Section 4: Benefit & Syarat -->
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-[10px] font-black text-amber-400 uppercase tracking-widest mb-1.5">🎁 Benefit Yang Ditawarkan</label>
+                        <input type="text" id="editSponsorBenefit" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="Contoh: Product Support, Booth, Branding">
+                    </div>
 
-                <div class="bg-[#0f172a] p-4 rounded-xl border border-slate-700">
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Update Logo</label>
-                    <input type="file" id="editUploadLogo" accept="image/*" class="text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-700 file:text-white hover:file:bg-slate-600 cursor-pointer w-full mb-3">
-                    <div class="h-24 w-40 bg-white rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center p-2 relative">
-                        <img id="editPreviewLogo" src="" class="max-h-full max-w-full object-contain hidden z-10">
-                        <span id="logoPlaceholder" class="text-slate-400 text-xs font-bold absolute z-0">Preview</span>
+                    <div>
+                        <label class="block text-[10px] font-black text-amber-400 uppercase tracking-widest mb-1.5">⚠️ Syarat Umum / Catatan Pitch</label>
+                        <textarea id="editSponsorSyarat" rows="3" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="Isi syarat umum atau catatan pendekatan brand..."></textarea>
                     </div>
                 </div>
             </div>
 
-            <div class="p-5 bg-[#1e293b] border-t border-slate-700 flex justify-between gap-4 sticky bottom-0 z-10">
-                <button id="btnDeleteSponsor" class="bg-red-900/50 hover:bg-red-600 text-red-200 px-6 py-3 rounded-xl font-bold text-sm transition hidden">Hapus</button>
-                <button id="btnSaveSponsor" class="bg-amber-500 hover:bg-amber-600 text-slate-900 px-6 py-3 rounded-xl font-bold text-sm transition shadow-lg flex-1">💾 SIMPAN SPONSOR</button>
+            <!-- Sticky Footer -->
+            <div class="sb-surface bg-slate-800 px-5 py-3.5 border-t border-slate-700 flex items-center justify-between gap-3 shrink-0">
+                <button id="btnDeleteSponsor" type="button" class="bg-red-950 hover:bg-red-600 text-red-200 hover:text-white border border-red-800 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition hidden cursor-pointer">
+                    🗑️ Hapus
+                </button>
+                <div class="flex items-center gap-2.5 ml-auto w-full sm:w-auto justify-end">
+                    <button id="btnCancelModal" type="button" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-xs sm:text-sm transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button id="btnSaveSponsor" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm transition shadow-lg flex-1 sm:flex-initial cursor-pointer">
+                        💾 SIMPAN SPONSOR
+                    </button>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- MODAL 2: BULK CORPORATE INJECTION (Tetap sama) -->
-    <div id="modalCorporate" class="fixed inset-0 bg-[#0b1120]/90 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm overflow-y-auto">
-        <div class="bg-[#1e293b] rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden my-auto border border-blue-900/50 max-h-[90vh] flex flex-col">
-            <div class="p-5 border-b border-slate-700 bg-gradient-to-r from-blue-900/40 to-[#1e293b] flex justify-between items-center shrink-0">
+    <!-- MODAL 2: BULK CORPORATE INJECTION -->
+    <div id="modalCorporate" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md" style="background-color:rgba(2,6,23,0.88);">
+        <div class="sb-modal bg-slate-900 rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden border border-blue-500/40 max-h-[90vh] flex flex-col">
+            <div class="sb-surface bg-slate-800 px-5 py-4 border-b border-slate-700 flex justify-between items-center shrink-0">
                 <div>
-                    <h3 class="font-black text-blue-400 text-sm tracking-widest uppercase flex items-center gap-2 mb-1">
+                    <h3 class="font-black text-blue-400 text-sm sm:text-base tracking-widest uppercase flex items-center gap-2 mb-0.5">
                         <span>🏢</span> INJEKSI CORPORATE SPONSOR
                     </h3>
-                    <p class="text-[10px] text-slate-400">Tambahkan banyak brand sekaligus. Sistem akan memecahnya menjadi entitas independen.</p>
+                    <p class="text-[11px] text-slate-400">Tambahkan banyak brand sekaligus sebagai entitas independen.</p>
                 </div>
-                <button id="btnCloseCorporate" class="text-slate-400 hover:text-white text-2xl font-bold">&times;</button>
+                <button id="btnCloseCorporate" type="button" class="w-9 h-9 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-slate-200 hover:text-white text-xl font-bold flex items-center justify-center transition cursor-pointer">&times;</button>
             </div>
-            
-            <div class="p-6 overflow-y-auto hide-scrollbar flex-1 bg-[#0f172a]">
-                <div id="corporateBrandList" class="space-y-6"></div>
-                <button id="btnAddCorporateRow" class="mt-6 w-full border-2 border-dashed border-slate-600 text-slate-400 hover:text-blue-400 hover:border-blue-500/50 hover:bg-blue-900/10 py-4 rounded-xl font-bold text-xs tracking-widest uppercase transition flex items-center justify-center gap-2">
+
+            <div class="p-4 sm:p-6 overflow-y-auto hide-scrollbar flex-1 bg-slate-950" style="background-color:#020617;">
+                <div id="corporateBrandList" class="space-y-4"></div>
+                <button id="btnAddCorporateRow" type="button" class="mt-5 w-full border-2 border-dashed border-slate-700 text-slate-300 hover:text-blue-400 hover:border-blue-500 hover:bg-blue-950/30 py-3.5 rounded-xl font-black text-xs tracking-widest uppercase transition flex items-center justify-center gap-2 cursor-pointer">
                     <span>+</span> TAMBAH BRAND LAINNYA
                 </button>
             </div>
 
-            <div class="p-5 bg-[#1e293b] border-t border-slate-700 flex justify-between gap-4 shrink-0">
-                <button id="btnSaveCorporate" class="w-full bg-blue-600 hover:bg-blue-500 text-white px-6 py-4 rounded-xl font-black text-sm transition shadow-lg uppercase tracking-widest flex justify-center items-center gap-2">
+            <div class="sb-surface bg-slate-800 px-5 py-3.5 border-t border-slate-700 flex justify-end gap-3 shrink-0">
+                <button id="btnSaveCorporate" type="button" class="w-full bg-blue-600 hover:bg-blue-500 text-white px-6 py-3.5 rounded-xl font-black text-xs sm:text-sm transition shadow-lg uppercase tracking-widest flex justify-center items-center gap-2 cursor-pointer">
                     <span>🚀</span> SUNTIK KE DATABASE
                 </button>
             </div>

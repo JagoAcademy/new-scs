@@ -2,7 +2,7 @@ import { supabaseClient } from '../src/supabase.js';
 
 let reusedLogoUrl = null;
 let allSponsors = [];
-let corporateRowCount = 0; 
+let corporateRowCount = 0;
 
 // --- DAFTAR "DEWA" YANG BOLEH MASUK ---
 const AUTHORIZED_ADMINS = ['FAJAR', 'INDRA', 'AY'];
@@ -11,36 +11,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     // --- VIP GATEKEEPER ---
     const currentSession = sessionStorage.getItem('pitching_name');
 
-    // Jika belum login atau yang login BUKAN Fajar, Indra, AY
     if (!currentSession || !AUTHORIZED_ADMINS.includes(currentSession.toUpperCase())) {
         const isInvestorAdmin = confirm("Masuk investor atau admin? \n(Klik OK untuk Y, Cancel untuk N)");
-        
+
         if (!isInvestorAdmin) {
             return window.location.replace('/openinvest.html');
         }
-        
+
         const namaInput = prompt("Silakan tulis nama Anda:");
-        
+
         if (!namaInput || namaInput.trim() === '') {
             return window.location.replace('/openinvest.html');
         }
-        
+
         const upperName = namaInput.trim().toUpperCase();
 
         if (AUTHORIZED_ADMINS.includes(upperName)) {
-            // Berhasil Validasi sebagai Dewa
             sessionStorage.setItem('pitching_name', upperName);
             sessionStorage.setItem('pitching_role', 'Super Admin');
             alert(`Selamat datang Super Admin ${upperName}! Akses Katalog Sponsor Terbuka.`);
         } else {
-            // Selain Dewa, langsung tendang keluar!
             alert("Akses Ditolak! Hubungi Vanessa 89691219977 untuk mendapat key akses halaman ini.");
             return window.location.replace('/openinvest.html');
         }
     }
-    // ----------------------------------------
-    
-    // Jika lolos gatekeeper, jalankan fungsi utama
+
     loadGallery();
     setupModalListeners();
     setupFilters();
@@ -68,28 +63,27 @@ async function loadGallery() {
 function renderCards(data) {
     const grid = document.getElementById('sponsorGrid');
     if (!data || data.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-10 bg-[#1e293b] rounded-xl border border-slate-700"><p class="text-slate-500 font-bold">Katalog kosong.</p></div>`;
+        grid.innerHTML = `<div class="col-span-full text-center py-10 bg-slate-800 rounded-xl border border-slate-700" style="background-color:#1e293b;"><p class="text-slate-400 font-bold">Katalog kosong.</p></div>`;
         return;
     }
 
     let htmlContent = '';
     data.forEach(sponsor => {
         let badge = '';
-        // LOGIKA 4 KASTA ADMIN
         if (sponsor.sponsor_type === 'scs_partner') {
-            badge = `<span class="bg-emerald-900/40 text-emerald-400 text-[9px] px-2 py-1 rounded border border-emerald-500/30 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>🟢</span> OFFICIAL</span>`;
+            badge = `<span class="bg-emerald-950 text-emerald-400 text-[9px] px-2 py-1 rounded border border-emerald-500/40 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>🟢</span> OFFICIAL</span>`;
         } else if (sponsor.sponsor_type === 'corporate') {
-            badge = `<span class="bg-blue-900/40 text-blue-400 text-[9px] px-2 py-1 rounded border border-blue-500/30 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>🏢</span> CORPORATE</span>`;
+            badge = `<span class="bg-blue-950 text-blue-400 text-[9px] px-2 py-1 rounded border border-blue-500/40 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>🏢</span> CORPORATE</span>`;
         } else if (sponsor.sponsor_type === 'high_potential') {
-            badge = `<span class="bg-amber-900/40 text-amber-400 text-[9px] px-2 py-1 rounded border border-amber-500/30 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>💎</span> HIGH POTENTIAL</span>`;
+            badge = `<span class="bg-amber-950 text-amber-400 text-[9px] px-2 py-1 rounded border border-amber-500/40 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>💎</span> HIGH POTENTIAL</span>`;
         } else {
-            badge = `<span class="bg-slate-700/50 text-slate-300 text-[9px] px-2 py-1 rounded border border-slate-600 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>⚪</span> REGULAR</span>`;
+            badge = `<span class="bg-slate-700 text-slate-200 text-[9px] px-2 py-1 rounded border border-slate-600 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>⚪</span> REGULAR</span>`;
         }
 
         const sponsorDataString = encodeURIComponent(JSON.stringify(sponsor));
 
         htmlContent += `
-            <div onclick="openEditModal('${sponsorDataString}')" class="bg-[#1e293b] rounded-2xl p-4 border border-slate-700 shadow-lg hover:border-amber-500 transition-all cursor-pointer flex flex-col justify-between h-full group">
+            <div onclick="openEditModal('${sponsorDataString}')" style="background-color:#1e293b;" class="bg-slate-800 rounded-2xl p-4 border border-slate-700 shadow-lg hover:border-amber-500 transition-all cursor-pointer flex flex-col justify-between h-full group">
                 <div>
                     <div class="h-20 md:h-24 w-full bg-white rounded-xl mb-4 flex items-center justify-center p-3 border border-slate-600 group-hover:scale-[1.02] transition-transform">
                         <img src="${sponsor.logo_url || '/images/logo.png'}" class="max-h-full max-w-full object-contain">
@@ -97,9 +91,9 @@ function renderCards(data) {
                     <h3 class="font-black text-white text-sm truncate leading-tight">${sponsor.sponsor_name}</h3>
                     <p class="text-[10px] text-slate-400 mt-1 mb-3 truncate">${sponsor.kategori || 'General'}</p>
                 </div>
-                <div class="border-t border-slate-700/50 pt-3 flex flex-col gap-2">
+                <div class="border-t border-slate-700/70 pt-3 flex flex-col gap-2">
                     ${badge}
-                    ${(sponsor.sponsor_type === 'corporate' && sponsor.link_url) ? `<p class="text-[9px] text-blue-400 truncate bg-blue-900/20 p-1 rounded border border-blue-800/50">🔗 ${sponsor.link_url}</p>` : ''}
+                    ${(sponsor.sponsor_type === 'corporate' && sponsor.link_url) ? `<p class="text-[9px] text-blue-400 truncate bg-blue-950/60 p-1 rounded border border-blue-800/60">🔗 ${sponsor.link_url}</p>` : ''}
                 </div>
             </div>
         `;
@@ -125,6 +119,27 @@ function setupFilters() {
     });
 }
 
+function setLogoPreviewState(srcUrl = '', labelText = '') {
+    const previewLogo = document.getElementById('editPreviewLogo');
+    const placeholder = document.getElementById('logoPlaceholder');
+    const removeBtn = document.getElementById('btnRemoveLogo');
+    const fileLabel = document.getElementById('editLogoFileName');
+
+    if (srcUrl) {
+        previewLogo.src = srcUrl;
+        previewLogo.classList.remove('hidden');
+        if (placeholder) placeholder.classList.add('hidden');
+        if (removeBtn) removeBtn.classList.remove('hidden');
+        if (fileLabel) fileLabel.innerText = labelText || 'Logo aktif terpasang.';
+    } else {
+        previewLogo.src = '';
+        previewLogo.classList.add('hidden');
+        if (placeholder) placeholder.classList.remove('hidden');
+        if (removeBtn) removeBtn.classList.add('hidden');
+        if (fileLabel) fileLabel.innerText = 'Gunakan logo transparan/putih agar tampil bersih di pitch & banner.';
+    }
+}
+
 window.openEditModal = function(encodedData) {
     const sponsor = JSON.parse(decodeURIComponent(encodedData));
     document.getElementById('editSponsorId').value = sponsor.id;
@@ -134,59 +149,74 @@ window.openEditModal = function(encodedData) {
     document.getElementById('editSponsorKategori').value = sponsor.kategori || '';
     document.getElementById('editSponsorBenefit').value = sponsor.jenis_bantuan || '';
     document.getElementById('editSponsorSyarat').value = sponsor.syarat || '';
-    
-    // TARIK DATA DYNAMIC TARGETING
+
     document.getElementById('editTargetGender').value = sponsor.target_gender || 'ALL';
     document.getElementById('editTargetUmur').value = sponsor.target_umur || 'ALL';
-    
+
     reusedLogoUrl = sponsor.logo_url || null;
     document.getElementById('editUploadLogo').value = '';
-    
-    const previewLogo = document.getElementById('editPreviewLogo');
-    if (reusedLogoUrl) {
-        previewLogo.src = reusedLogoUrl;
-        previewLogo.classList.remove('hidden');
-    } else {
-        previewLogo.classList.add('hidden');
-    }
+    setLogoPreviewState(reusedLogoUrl, reusedLogoUrl ? 'Logo tersimpan di database.' : '');
 
     document.getElementById('modalTitleText').innerHTML = '<span>✏️</span> DETAIL SPONSOR';
     document.getElementById('btnDeleteSponsor').classList.remove('hidden');
     document.getElementById('editStatusMsg').classList.add('hidden');
     document.getElementById('modalEditSponsor').classList.remove('hidden');
-}
+};
 
 function setupModalListeners() {
+    const modal = document.getElementById('modalEditSponsor');
+    const closeModal = () => modal.classList.add('hidden');
+
     document.getElementById('btnAddNewSponsor').addEventListener('click', () => {
         document.getElementById('editSponsorId').value = '';
-        ['editSponsorName', 'editSponsorUrl', 'editSponsorKategori', 'editSponsorBenefit', 'editSponsorSyarat', 'editUploadLogo'].forEach(id => document.getElementById(id).value = '');
-        document.getElementById('editSponsorType').value = 'unofficial'; // Default Regular
-        
-        // RESET TARGETING
+        ['editSponsorName', 'editSponsorUrl', 'editSponsorKategori', 'editSponsorBenefit', 'editSponsorSyarat', 'editUploadLogo'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+        document.getElementById('editSponsorType').value = 'unofficial';
         document.getElementById('editTargetGender').value = 'ALL';
         document.getElementById('editTargetUmur').value = 'ALL';
 
         reusedLogoUrl = null;
-        document.getElementById('editPreviewLogo').classList.add('hidden');
+        setLogoPreviewState('');
+
         document.getElementById('modalTitleText').innerHTML = '<span>➕</span> TAMBAH SPONSOR';
         document.getElementById('btnDeleteSponsor').classList.add('hidden');
         document.getElementById('editStatusMsg').classList.add('hidden');
-        document.getElementById('modalEditSponsor').classList.remove('hidden');
+        modal.classList.remove('hidden');
     });
 
-    document.getElementById('btnCloseModal').addEventListener('click', () => document.getElementById('modalEditSponsor').classList.add('hidden'));
+    document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+    const btnCancel = document.getElementById('btnCancelModal');
+    if (btnCancel) btnCancel.addEventListener('click', closeModal);
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+    });
 
     document.getElementById('editUploadLogo').addEventListener('change', function(e) {
-        if (e.target.files[0]) {
+        const file = e.target.files[0];
+        if (file) {
             const reader = new FileReader();
             reader.onload = (event) => {
-                document.getElementById('editPreviewLogo').src = event.target.result;
-                document.getElementById('editPreviewLogo').classList.remove('hidden');
+                setLogoPreviewState(event.target.result, `File siap upload: ${file.name}`);
                 reusedLogoUrl = null;
-            }
-            reader.readAsDataURL(e.target.files[0]);
+            };
+            reader.readAsDataURL(file);
         }
     });
+
+    const btnRemoveLogo = document.getElementById('btnRemoveLogo');
+    if (btnRemoveLogo) {
+        btnRemoveLogo.addEventListener('click', () => {
+            reusedLogoUrl = null;
+            document.getElementById('editUploadLogo').value = '';
+            setLogoPreviewState('');
+        });
+    }
 
     document.getElementById('btnSaveSponsor').addEventListener('click', async () => {
         const id = document.getElementById('editSponsorId').value;
@@ -194,12 +224,13 @@ function setupModalListeners() {
         if (!name) return alert("Nama Sponsor wajib diisi!");
 
         const btn = document.getElementById('btnSaveSponsor');
-        btn.innerText = "⏳ MENYIMPAN..."; btn.disabled = true;
+        btn.innerText = "⏳ MENYIMPAN...";
+        btn.disabled = true;
 
         try {
             let finalLogoUrl = reusedLogoUrl || '';
             const fileLogo = document.getElementById('editUploadLogo').files[0];
-            
+
             if (fileLogo) {
                 const ext = fileLogo.name.split('.').pop();
                 const fileName = `brand_${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
@@ -209,10 +240,9 @@ function setupModalListeners() {
                 finalLogoUrl = urlData.publicUrl;
             }
 
-            // PAYLOAD BARU PLUS TARGETING
-            const payloadData = { 
-                sponsor_name: name, 
-                link_url: document.getElementById('editSponsorUrl').value.trim(), 
+            const payloadData = {
+                sponsor_name: name,
+                link_url: document.getElementById('editSponsorUrl').value.trim(),
                 sponsor_type: document.getElementById('editSponsorType').value,
                 kategori: document.getElementById('editSponsorKategori').value.trim(),
                 jenis_bantuan: document.getElementById('editSponsorBenefit').value.trim(),
@@ -228,19 +258,26 @@ function setupModalListeners() {
                 await supabaseClient.from('master_sponsors').insert([payloadData]);
             }
 
-            document.getElementById('modalEditSponsor').classList.add('hidden');
+            closeModal();
             loadGallery();
-        } catch (err) { alert(err.message); } finally { btn.innerText = "💾 SIMPAN SPONSOR"; btn.disabled = false; }
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            btn.innerText = "💾 SIMPAN SPONSOR";
+            btn.disabled = false;
+        }
     });
 
     document.getElementById('btnDeleteSponsor').addEventListener('click', async () => {
         const id = document.getElementById('editSponsorId').value;
-        if(!confirm("Yakin hapus permanen?")) return;
+        if (!confirm("Yakin hapus permanen?")) return;
         try {
             await supabaseClient.from('master_sponsors').delete().eq('id', id);
-            document.getElementById('modalEditSponsor').classList.add('hidden');
+            closeModal();
             loadGallery();
-        } catch (err) { alert(err.message); }
+        } catch (err) {
+            alert(err.message);
+        }
     });
 }
 
@@ -255,11 +292,14 @@ function setupCorporateFlow() {
     btnOpen.addEventListener('click', () => {
         listContainer.innerHTML = '';
         corporateRowCount = 0;
-        appendCorporateRow(); 
+        appendCorporateRow();
         modal.classList.remove('hidden');
     });
 
     btnClose.addEventListener('click', () => modal.classList.add('hidden'));
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.add('hidden');
+    });
     btnAddRow.addEventListener('click', appendCorporateRow);
 
     btnSave.addEventListener('click', async () => {
@@ -280,7 +320,7 @@ function setupCorporateFlow() {
         try {
             rows.forEach((row, index) => {
                 const name = row.querySelector('.corp-name').value.trim();
-                if (!name) return; 
+                if (!name) return;
 
                 const url = row.querySelector('.corp-url').value.trim();
                 const category = row.querySelector('.corp-category').value.trim() || 'Corporate Deal';
@@ -301,15 +341,14 @@ function setupCorporateFlow() {
                     payloadArray.push({
                         sponsor_name: name,
                         link_url: url,
-                        sponsor_type: 'corporate', 
+                        sponsor_type: 'corporate',
                         kategori: category,
                         jenis_bantuan: 'Corporate Special Deal',
                         syarat: 'Exclusive Corporate Campaign',
-                        target_gender: 'ALL', // Set default saat injeksi masal
-                        target_umur: 'ALL'    // Set default saat injeksi masal
+                        target_gender: 'ALL',
+                        target_umur: 'ALL',
+                        logo_url: finalLogo
                     });
-
-                    payloadArray[payloadArray.length - 1].logo_url = finalLogo;
                 })();
 
                 uploadPromises.push(uploadTask);
@@ -322,7 +361,7 @@ function setupCorporateFlow() {
 
             alert(`🚀 BOOM! ${payloadArray.length} Brand berhasil disuntik sebagai entitas independen!`);
             modal.classList.add('hidden');
-            document.querySelector('[data-filter="corporate"]').click(); 
+            document.querySelector('[data-filter="corporate"]').click();
             loadGallery();
 
         } catch (err) {
@@ -337,17 +376,17 @@ function setupCorporateFlow() {
 function appendCorporateRow() {
     corporateRowCount++;
     const container = document.getElementById('corporateBrandList');
-    
+
     const rowHTML = `
-        <div class="corp-row-item bg-[#1e293b] p-5 rounded-xl border border-slate-700 relative group transition-colors hover:border-blue-500/50">
-            <button onclick="this.parentElement.remove()" class="absolute -top-3 -right-3 bg-slate-700 hover:bg-red-600 text-white w-8 h-8 rounded-full font-bold shadow-md opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">&times;</button>
-            
-            <div class="flex flex-col md:flex-row gap-5 items-start">
-                <div class="shrink-0 w-full md:w-32">
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Logo Brand</label>
-                    <div class="w-full aspect-square bg-white rounded-lg border-2 border-dashed border-slate-400 flex flex-col items-center justify-center relative overflow-hidden cursor-pointer hover:border-blue-500" onclick="document.getElementById('corpFile${corporateRowCount}').click()">
+        <div style="background-color:#1e293b;" class="corp-row-item bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-700 relative transition-colors hover:border-blue-500/60">
+            <button type="button" onclick="this.parentElement.remove()" title="Hapus Baris" class="absolute top-3 right-3 bg-slate-700 hover:bg-red-600 text-slate-200 hover:text-white w-7 h-7 rounded-lg font-bold shadow flex items-center justify-center transition cursor-pointer">&times;</button>
+
+            <div class="flex flex-col sm:flex-row gap-4 sm:gap-5 items-start">
+                <div class="shrink-0 w-28 sm:w-32">
+                    <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1.5">Logo Brand</label>
+                    <div class="w-full h-24 sm:h-28 bg-white rounded-xl border-2 border-dashed border-slate-400 flex flex-col items-center justify-center relative overflow-hidden cursor-pointer hover:border-blue-500" onclick="document.getElementById('corpFile${corporateRowCount}').click()">
                         <img id="corpPreview${corporateRowCount}" src="" class="w-full h-full object-contain absolute inset-0 z-10 hidden bg-white p-2">
-                        <span class="text-2xl text-slate-300 z-0">+</span>
+                        <span class="text-2xl text-slate-400 z-0 font-bold">+</span>
                     </div>
                     <input type="file" id="corpFile${corporateRowCount}" class="corp-file hidden" accept="image/*" onchange="
                         if(this.files[0]){
@@ -361,26 +400,26 @@ function appendCorporateRow() {
                         }
                     ">
                 </div>
-                
-                <div class="flex-1 w-full space-y-4">
+
+                <div class="flex-1 w-full space-y-3.5 pr-6 sm:pr-8">
                     <div>
-                        <label class="block text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-1.5">Nama Brand</label>
-                        <input type="text" class="corp-name w-full bg-[#0f172a] border border-slate-600 rounded-lg p-2.5 text-sm text-white focus:border-blue-500 outline-none" placeholder="Cth: JD Sports / iBox">
+                        <label class="block text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-1">Nama Brand *</label>
+                        <input type="text" class="corp-name sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none" placeholder="Cth: JD Sports / iBox">
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">URL Target Promo</label>
-                            <input type="text" class="corp-url w-full bg-[#0f172a] border border-slate-600 rounded-lg p-2.5 text-sm text-white focus:border-blue-500 outline-none" placeholder="https://...">
+                            <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1">URL Target Promo</label>
+                            <input type="text" class="corp-url sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="https://...">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Kategori / Divisi</label>
-                            <input type="text" class="corp-category w-full bg-[#0f172a] border border-slate-600 rounded-lg p-2.5 text-sm text-white focus:border-blue-500 outline-none" placeholder="Cth: Retail Fashion">
+                            <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1">Kategori / Divisi</label>
+                            <input type="text" class="corp-category sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="Cth: Retail Fashion">
                         </div>
                     </div>
                 </div>
             </div>
         </div>
     `;
-    
+
     container.insertAdjacentHTML('beforeend', rowHTML);
 }
