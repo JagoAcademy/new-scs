@@ -488,7 +488,7 @@ function renderHandbookForClub(clubKey) {
                     <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-center">
                         <div class="bg-slate-50 rounded-xl p-2.5">
                             <span class="text-lg font-black text-slate-900 block">${athletes.length}</span>
-                            <span class="text-[10px] font-bold text-slate-500 uppercase">Atlet Lunas</span>
+                            <span class="text-[10px] font-bold text-slate-500 uppercase">Registered</span>
                         </div>
                         <div class="bg-slate-50 rounded-xl p-2.5">
                             <span class="text-lg font-black text-emerald-700 block">${totalEntries}</span>
@@ -798,7 +798,7 @@ window.__f1ResolvedClubLogo = '';
         }
     }
 
-    // Fallback DOM: pastikan kotak inisial di atas "KONTINGEN / KLUB" diganti <img> logo
+    // Fallback DOM langsung pada kotak di atas "KONTINGEN / KLUB"
     function syncCoverPreviewImages(logoSrc) {
         if (!logoSrc) return;
         const labels = Array.from(document.querySelectorAll('p, div, span')).filter(
@@ -811,11 +811,14 @@ window.__f1ResolvedClubLogo = '';
             if (existingImg) {
                 if (existingImg.src !== logoSrc) existingImg.src = logoSrc;
             } else {
+                const wrap = document.createElement('div');
+                wrap.className = 'flex justify-center mb-3';
                 const img = document.createElement('img');
                 img.src = logoSrc;
                 img.alt = 'Logo Klub';
-                img.className = 'w-24 h-24 object-contain mx-auto mb-3 rounded-2xl bg-white p-1.5 border border-slate-200 shadow-xs';
-                prev.replaceWith(img);
+                img.className = 'w-24 h-24 object-contain rounded-2xl bg-white p-1.5 border border-slate-200 shadow-xs';
+                wrap.appendChild(img);
+                prev.replaceWith(wrap);
             }
         });
     }
@@ -857,19 +860,29 @@ window.__f1ResolvedClubLogo = '';
             return;
         }
 
-        const safeDataUrl = await fetchImageAsSafeDataUrl(foundUrl);
-        activeRegisteredLogoDataUrl = safeDataUrl || foundUrl;
-
+        // Pasang URL langsung tanpa tunggu konversi agar cover langsung berubah seketika
         if (!manualLogoUploaded) {
-            window.__f1ResolvedClubLogo = activeRegisteredLogoDataUrl;
+            activeRegisteredLogoDataUrl = foundUrl;
+            window.__f1ResolvedClubLogo = foundUrl;
             triggerNativeHandbookReRender();
-            setTimeout(() => syncCoverPreviewImages(activeRegisteredLogoDataUrl), 50);
+            syncCoverPreviewImages(foundUrl);
             updateAutoLogoStatusUI({
                 visible: true,
-                thumbUrl: activeRegisteredLogoDataUrl,
+                thumbUrl: foundUrl,
                 title: '✅ Logo Resmi Klub Terdaftar F1Swimming',
                 subtitle: 'Otomatis dipasang ke Cover Handbook (upload file jika ingin mengganti sementara).'
             });
+        }
+
+        // Konversi ke DataURL di background agar aman saat Print / Export PDF
+        const safeDataUrl = await fetchImageAsSafeDataUrl(foundUrl);
+        if (safeDataUrl && !manualLogoUploaded && window.__f1ResolvedClubLogo) {
+            activeRegisteredLogoDataUrl = safeDataUrl;
+            window.__f1ResolvedClubLogo = safeDataUrl;
+            triggerNativeHandbookReRender();
+            syncCoverPreviewImages(safeDataUrl);
+            const thumb = document.getElementById('f1ClubLogoAutoThumb');
+            if (thumb) thumb.src = safeDataUrl;
         }
     }
 
@@ -917,6 +930,13 @@ window.__f1ResolvedClubLogo = '';
                 }
             });
         }
+
+        // Pastikan logo tetap terpasang tepat sebelum dialog Print / PDF muncul
+        window.addEventListener('beforeprint', () => {
+            if (!manualLogoUploaded && activeRegisteredLogoDataUrl) {
+                syncCoverPreviewImages(activeRegisteredLogoDataUrl);
+            }
+        });
 
         const observer = new MutationObserver(() => {
             if (!manualLogoUploaded && activeRegisteredLogoDataUrl) {
