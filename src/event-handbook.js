@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const params = new URLSearchParams(window.location.search);
-    if (params.get('admin') === '1') {
+    if (false && new URLSearchParams(window.location.search).get('admin') === '1') {
         el('panelAdminTm').classList.remove('hidden');
     }
 
@@ -622,3 +622,304 @@ async function saveTechnicalMeetingNotes(e) {
         btn.textContent = '💾 Simpan Hasil TM ke Semua Handbook Klub';
     }
 }
+
+
+// ==================== KEAMANAN MAKER & AUTO-LOGO KLUB F1SWIMMING ====================
+
+window.__hbInternalBridge = {
+    setLogoDataUrl(val) {
+        
+    },
+    reRender() {
+        try { renderHandbookForClub(); } catch (_) {}
+    }
+};
+
+
+(function initHandbookPublicSecurityAndLogos() {
+    const KELOLA_BTN_ID = 'btnToggleTmPanel';
+    const clubLogoRegistry = new Map();
+    const clubLogoDataUrlCache = new Map();
+    let isVerifiedHandbookMaker = false;
+    let manualLogoUploaded = false;
+    let activeRegisteredLogoDataUrl = '';
+    let activeRegisteredLogoRawUrl = '';
+
+    function normalizeClubKey(name) {
+        return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    async function resolveHandbookEventId() {
+        const params = new URLSearchParams(window.location.search);
+        const id = params.get('id') || params.get('event_id');
+        if (id) return id;
+
+        const host = window.location.hostname.toLowerCase();
+        if (host.endsWith('.f1swimming.com')) {
+            const sub = host.replace('.f1swimming.com', '');
+            if (sub && sub !== 'www') {
+                const { data } = await supabaseClient
+                    .from('events')
+                    .select('id')
+                    .eq('subdomain', sub)
+                    .maybeSingle();
+                if (data?.id) return data.id;
+            }
+        }
+        return null;
+    }
+
+    // 1. Verifikasi apakah pengunjung adalah Event Maker / Collaborator
+    async function verifyAndToggleMakerControls() {
+        const btnKelola = document.getElementById(KELOLA_BTN_ID);
+        if (btnKelola) btnKelola.classList.add('hidden');
+
+        try {
+            const eventId = await resolveHandbookEventId();
+            if (!eventId) return;
+
+            const { data: sessionRes } = await supabaseClient.auth.getSession();
+            const currentUserId = sessionRes?.session?.user?.id || null;
+            if (!currentUserId) return;
+
+            const { data: ev } = await supabaseClient
+                .from('events')
+                .select('*')
+                .eq('id', eventId)
+                .maybeSingle();
+
+            if (!ev) return;
+
+            const ownerIds = [ev.user_id, ev.creator_id, ev.owner_id, ev.created_by]
+                .filter(Boolean)
+                .map(v => String(v));
+
+            if (ownerIds.includes(String(currentUserId))) {
+                isVerifiedHandbookMaker = true;
+            } else {
+                const { data: collab } = await supabaseClient
+                    .from('event_collaborators')
+                    .select('id')
+                    .eq('event_id', eventId)
+                    .eq('user_id', currentUserId)
+                    .maybeSingle();
+                if (collab) isVerifiedHandbookMaker = true;
+            }
+
+            if (isVerifiedHandbookMaker && btnKelola) {
+                btnKelola.classList.remove('hidden');
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('admin') === '1') {
+                    setTimeout(() => btnKelola.click(), 250);
+                }
+            }
+        } catch (err) {
+            console.warn('[SCS Handbook] Verifikasi maker dilewati:', err?.message || err);
+        }
+    }
+
+    // 2. Ambil seluruh logo klub terdaftar dari tabel clubs (sama seperti event-medal.js)
+    async function loadRegisteredClubLogos() {
+        try {
+            const { data, error } = await supabaseClient
+                .from('clubs')
+                .select('*');
+            if (error || !Array.isArray(data)) return;
+
+            clubLogoRegistry.clear();
+            data.forEach(c => {
+                const rawName = String(c.club_name || c.nama_klub || c.name || '').trim();
+                const logoUrl = String(c.logo_url || c.logo || c.club_logo || c.image_url || c.avatar_url || '').trim();
+                if (rawName && logoUrl) {
+                    clubLogoRegistry.set(rawName.toLowerCase(), logoUrl);
+                    clubLogoRegistry.set(normalizeClubKey(rawName), logoUrl);
+                }
+            });
+
+            // Jika dropdown klub sudah terisi/terpilih saat data selesai dimuat, langsung sinkronkan
+            const selectEl = findClubSelectElement();
+            if (selectEl && selectEl.value) {
+                await applyAutoClubLogo(selectEl.value);
+            }
+        } catch (err) {
+            console.warn('[SCS Handbook] Gagal memuat logo klub:', err?.message || err);
+        }
+    }
+
+    // Konversi URL gambar eksternal menjadi DataURL agar aman 100% saat export html2pdf
+    async function fetchImageAsSafeDataUrl(url) {
+        if (!url) return '';
+        if (url.startsWith('data:')) return url;
+        if (clubLogoDataUrlCache.has(url)) return clubLogoDataUrlCache.get(url);
+
+        try {
+            const resp = await fetch(url, { mode: 'cors' });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const blob = await resp.blob();
+            const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(String(reader.result || ''));
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+            if (dataUrl) {
+                clubLogoDataUrlCache.set(url, dataUrl);
+                return dataUrl;
+            }
+        } catch (_) {}
+        return url;
+    }
+
+    function findClubSelectElement() {
+        return document.querySelector('select');
+    }
+
+    function findLogoFileInput() {
+        return document.querySelector('input[type="file"]');
+    }
+
+    function findLogoResetButton() {
+        return Array.from(document.querySelectorAll('button')).find(
+            b => b.textContent.trim().toLowerCase() === 'reset'
+        );
+    }
+
+    function updateAutoLogoStatusUI({ visible, thumbUrl, title, subtitle }) {
+        const box = document.getElementById('f1ClubLogoAutoBox');
+        const thumb = document.getElementById('f1ClubLogoAutoThumb');
+        const titleEl = document.getElementById('f1ClubLogoAutoTitle');
+        const subEl = document.getElementById('f1ClubLogoAutoSub');
+        if (!box) return;
+
+        if (!visible) {
+            box.classList.add('hidden');
+            return;
+        }
+        box.classList.remove('hidden');
+        if (titleEl) titleEl.textContent = title || '';
+        if (subEl) subEl.textContent = subtitle || '';
+        if (thumb) {
+            if (thumbUrl) {
+                thumb.src = thumbUrl;
+                thumb.classList.remove('hidden');
+            } else {
+                thumb.classList.add('hidden');
+            }
+        }
+    }
+
+    // Pastikan elemen gambar cover di preview ikut memakai logo klub terdaftar
+    function syncCoverPreviewImages(logoSrc) {
+        if (!logoSrc) return;
+        const candidateImgs = document.querySelectorAll(
+            '#coverClubLogo, #handbookCoverLogo, img[alt*="Logo Klub" i], img[alt*="Cover" i]'
+        );
+        candidateImgs.forEach(img => {
+            if (img.id !== 'f1ClubLogoAutoThumb') {
+                img.src = logoSrc;
+                img.classList.remove('hidden');
+            }
+        });
+    }
+
+    async function applyAutoClubLogo(selectedClubValue) {
+        const rawVal = String(selectedClubValue || '').trim();
+        if (!rawVal) {
+            activeRegisteredLogoDataUrl = '';
+            activeRegisteredLogoRawUrl = '';
+            updateAutoLogoStatusUI({ visible: false });
+            return;
+        }
+
+        const foundUrl = clubLogoRegistry.get(rawVal.toLowerCase()) || clubLogoRegistry.get(normalizeClubKey(rawVal)) || '';
+
+        if (!foundUrl) {
+            activeRegisteredLogoDataUrl = '';
+            activeRegisteredLogoRawUrl = '';
+            if (!manualLogoUploaded) {
+                window.__hbInternalBridge?.setLogoDataUrl('');
+                window.__hbInternalBridge?.reRender();
+                updateAutoLogoStatusUI({
+                    visible: true,
+                    thumbUrl: '',
+                    title: 'Logo klub belum terdaftar di F1Swimming',
+                    subtitle: 'Menggunakan emblem default — Anda tetap bisa upload manual di atas.'
+                });
+            }
+            return;
+        }
+
+        activeRegisteredLogoRawUrl = foundUrl;
+        const safeDataUrl = await fetchImageAsSafeDataUrl(foundUrl);
+        activeRegisteredLogoDataUrl = safeDataUrl || foundUrl;
+
+        if (!manualLogoUploaded) {
+            window.__hbInternalBridge?.setLogoDataUrl(activeRegisteredLogoDataUrl);
+            window.__hbInternalBridge?.reRender();
+            setTimeout(() => syncCoverPreviewImages(activeRegisteredLogoDataUrl), 60);
+            updateAutoLogoStatusUI({
+                visible: true,
+                thumbUrl: activeRegisteredLogoDataUrl,
+                title: '✅ Logo Resmi Klub Terdaftar F1Swimming',
+                subtitle: 'Otomatis dipasang ke Cover Handbook (upload file jika ingin mengganti sementara).'
+            });
+        }
+    }
+
+    function bindHandbookEnhancements() {
+        verifyAndToggleMakerControls();
+        loadRegisteredClubLogos();
+
+        const selectEl = findClubSelectElement();
+        if (selectEl) {
+            selectEl.addEventListener('change', (e) => {
+                manualLogoUploaded = false;
+                const fileInput = findLogoFileInput();
+                if (fileInput) fileInput.value = '';
+                applyAutoClubLogo(e.target.value);
+            });
+        }
+
+        const fileInput = findLogoFileInput();
+        if (fileInput) {
+            fileInput.addEventListener('change', (e) => {
+                if (e.target?.files?.length > 0) {
+                    manualLogoUploaded = true;
+                    updateAutoLogoStatusUI({
+                        visible: true,
+                        thumbUrl: '',
+                        title: '🖼️ Menggunakan Logo Upload Manual',
+                        subtitle: 'Klik Reset untuk kembali memakai logo resmi klub dari F1Swimming.'
+                    });
+                }
+            });
+        }
+
+        const resetBtn = findLogoResetButton();
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                manualLogoUploaded = false;
+                const sel = findClubSelectElement();
+                if (sel && sel.value) {
+                    setTimeout(() => applyAutoClubLogo(sel.value), 50);
+                } else {
+                    updateAutoLogoStatusUI({ visible: false });
+                }
+            });
+        }
+
+        // Observer tambahan jika preview di-render ulang secara asinkron
+        const observer = new MutationObserver(() => {
+            if (!manualLogoUploaded && activeRegisteredLogoDataUrl) {
+                syncCoverPreviewImages(activeRegisteredLogoDataUrl);
+            }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindHandbookEnhancements);
+    } else {
+        bindHandbookEnhancements();
+    }
+})();
