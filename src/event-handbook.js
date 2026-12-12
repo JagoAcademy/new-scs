@@ -625,24 +625,18 @@ async function saveTechnicalMeetingNotes(e) {
 
 
 // ==================== HANDBOOK AUTO-LOGO CLUBS & MAKER SECURITY ====================
-
-window.__f1ResolvedClubLogo = '';
-window.__renderHandbookClubLogo = function(clubName) {
-    const src = window.__f1ResolvedClubLogo || '';
-    if (!src) return '';
-    const safeAlt = String(clubName || 'Logo Klub').replace(/"/g, '&quot;');
-    return `<div class="flex justify-center mb-4"><img src="${src}" alt="${safeAlt}" class="w-24 h-24 md:w-28 md:h-28 object-contain rounded-2xl bg-white p-2 border border-slate-200 shadow-xs mx-auto"></div>`;
-};
-
-
-(function initHandbookAutoClubLogoAndSecurity() {
-    const clubLogoRegistry = new Map();
+(function initHandbookAutoLogoAndSecurity() {
+    const clubLogoMap = new Map();
     const clubLogoDataUrlCache = new Map();
     let isVerifiedMaker = false;
-    let isInternalRefresh = false;
 
-    function normalizeClubKey(name) {
+    function normClub(name) {
         return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    function setNativeClubLogo(val) {
+        
+        if (typeof renderHandbookForClub === 'function') { try { renderHandbookForClub(); } catch (_) {} }
     }
 
     async function resolveEventId() {
@@ -665,7 +659,7 @@ window.__renderHandbookClubLogo = function(clubName) {
         return null;
     }
 
-    // 1. Kunci tombol Kelola Hasil TM hanya untuk Maker Event / Collaborator
+    // 1. Verifikasi Maker Event untuk tombol Kelola Hasil TM
     async function verifyMakerAccess() {
         const btnKelola = document.getElementById('btnKelolaHasilTM') ||
             Array.from(document.querySelectorAll('button')).find(b => /Kelola Hasil TM/i.test(b.textContent || ''));
@@ -711,30 +705,30 @@ window.__renderHandbookClubLogo = function(clubName) {
         } catch (_) {}
     }
 
-    // 2. Ambil daftar logo klub dari tabel clubs F1Swimming
-    async function loadClubsFromF1Swimming() {
+    // 2. Muat semua logo klub terdaftar dari tabel clubs
+    async function loadRegisteredClubLogos() {
         try {
             const { data, error } = await supabaseClient
                 .from('clubs')
                 .select('*');
             if (error || !Array.isArray(data)) return;
 
-            clubLogoRegistry.clear();
+            clubLogoMap.clear();
             data.forEach(c => {
                 const rawName = String(c.club_name || c.nama_klub || c.name || '').trim();
                 const logoUrl = String(c.logo_url || c.logo || c.club_logo || c.image_url || c.avatar_url || '').trim();
                 if (rawName && logoUrl) {
-                    clubLogoRegistry.set(rawName.toLowerCase(), logoUrl);
-                    clubLogoRegistry.set(normalizeClubKey(rawName), logoUrl);
+                    clubLogoMap.set(rawName.toLowerCase(), logoUrl);
+                    clubLogoMap.set(normClub(rawName), logoUrl);
                 }
             });
 
             const selectEl = document.querySelector('select');
             if (selectEl && selectEl.value) {
-                await syncClubLogoForSelection(selectEl.value);
+                await applyLogoForClub(selectEl.value);
             }
         } catch (err) {
-            console.warn('[SCS Handbook] Gagal load clubs:', err?.message || err);
+            console.warn('[SCS Handbook] Gagal load logo clubs:', err?.message || err);
         }
     }
 
@@ -761,102 +755,58 @@ window.__renderHandbookClubLogo = function(clubName) {
         return url;
     }
 
-    // Sinkronisasi DOM Cover jika dirender ulang:
-    // - Ada logo -> tampilkan <img> logo
-    // - Tidak ada logo -> hapus kotak inisial (PG/RP) agar tampil nama klub/sekolah saja
-    function applyCoverDomState() {
-        const logoSrc = window.__f1ResolvedClubLogo || '';
+    // Bersihkan kotak inisial (PG/RP) di DOM jika klub/sekolah tidak punya logo
+    function cleanEmptyInitialsBox() {
         const labels = Array.from(document.querySelectorAll('p, div, span')).filter(
             el => el.children.length === 0 && el.textContent.trim().toUpperCase() === 'KONTINGEN / KLUB'
         );
-
         labels.forEach(lbl => {
             const prev = lbl.previousElementSibling;
-            if (logoSrc) {
-                if (prev) {
-                    const img = prev.tagName === 'IMG' ? prev : prev.querySelector('img');
-                    if (img) {
-                        if (img.src !== logoSrc) img.src = logoSrc;
-                    } else {
-                        const wrap = document.createElement('div');
-                        wrap.className = 'flex justify-center mb-4';
-                        wrap.setAttribute('data-hb-club-logo', '1');
-                        wrap.innerHTML = `<img src="${logoSrc}" alt="Logo Klub" class="w-24 h-24 md:w-28 md:h-28 object-contain rounded-2xl bg-white p-2 border border-slate-200 shadow-xs mx-auto">`;
-                        prev.replaceWith(wrap);
-                    }
-                } else {
-                    const wrap = document.createElement('div');
-                    wrap.className = 'flex justify-center mb-4';
-                    wrap.setAttribute('data-hb-club-logo', '1');
-                    wrap.innerHTML = `<img src="${logoSrc}" alt="Logo Klub" class="w-24 h-24 md:w-28 md:h-28 object-contain rounded-2xl bg-white p-2 border border-slate-200 shadow-xs mx-auto">`;
-                    lbl.parentNode.insertBefore(wrap, lbl);
-                }
-            } else if (prev) {
-                // Jika klub/sekolah tidak punya logo, hilangkan kotak inisial agar langsung nama klub/sekolah saja
-                const hasImg = prev.tagName === 'IMG' || prev.querySelector('img');
-                const txt = prev.textContent.trim();
-                if (hasImg || prev.hasAttribute('data-hb-club-logo') || (txt.length > 0 && txt.length <= 3)) {
-                    prev.remove();
-                }
+            if (!prev) return;
+            const hasImg = prev.tagName === 'IMG' || prev.querySelector('img');
+            const txt = prev.textContent.trim();
+            if (!hasImg && txt.length > 0 && txt.length <= 3) {
+                prev.remove();
             }
         });
     }
 
-    function triggerCleanReRender() {
-        const selectEl = document.querySelector('select');
-        if (!selectEl) return;
-        isInternalRefresh = true;
-        try {
-            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-        } finally {
-            isInternalRefresh = false;
-        }
-    }
-
-    async function syncClubLogoForSelection(clubName) {
+    async function applyLogoForClub(clubName) {
         const raw = String(clubName || '').trim();
         if (!raw) {
-            window.__f1ResolvedClubLogo = '';
+            setNativeClubLogo('');
             return;
         }
 
-        const foundUrl = clubLogoRegistry.get(raw.toLowerCase()) || clubLogoRegistry.get(normalizeClubKey(raw)) || '';
+        const foundUrl = clubLogoMap.get(raw.toLowerCase()) || clubLogoMap.get(normClub(raw)) || '';
         if (!foundUrl) {
-            window.__f1ResolvedClubLogo = '';
-            triggerCleanReRender();
-            setTimeout(applyCoverDomState, 30);
+            setNativeClubLogo('');
+            setTimeout(cleanEmptyInitialsBox, 20);
             return;
         }
 
-        // Pasang langsung URL logo klub
-        window.__f1ResolvedClubLogo = foundUrl;
-        triggerCleanReRender();
-        setTimeout(applyCoverDomState, 30);
+        // Langsung tampilkan URL logo klub
+        setNativeClubLogo(foundUrl);
 
-        // Konversi ke DataURL di background agar aman saat Cetak / Simpan PDF
+        // Konversi ke DataURL di background agar aman saat Cetak / PDF
         const dataUrl = await toSafeDataUrl(foundUrl);
-        if (dataUrl && window.__f1ResolvedClubLogo === foundUrl) {
-            window.__f1ResolvedClubLogo = dataUrl;
-            triggerCleanReRender();
-            setTimeout(applyCoverDomState, 30);
+        if (dataUrl) {
+            setNativeClubLogo(dataUrl);
         }
     }
 
     function init() {
         verifyMakerAccess();
-        loadClubsFromF1Swimming();
+        loadRegisteredClubLogos();
 
         const selectEl = document.querySelector('select');
         if (selectEl) {
             selectEl.addEventListener('change', (e) => {
-                if (isInternalRefresh) return;
-                syncClubLogoForSelection(e.target.value);
+                applyLogoForClub(e.target.value);
             });
         }
 
-        window.addEventListener('beforeprint', applyCoverDomState);
-
-        const observer = new MutationObserver(() => applyCoverDomState());
+        const observer = new MutationObserver(() => cleanEmptyInitialsBox());
         observer.observe(document.body, { childList: true, subtree: true });
     }
 
