@@ -6,8 +6,9 @@ let registrations = [];
 let eventHeats = [];
 let clubList = [];
 let selectedClubKey = '';
-let customClubLogos = {}; // { CLUB_KEY: dataUrl }
+let registeredClubLogos = new Map(); // normalized club name -> logo_url / dataUrl
 let eventPageMap = new Map(); // event_number -> pageNumber (dimulai hal. 2 setelah cover buku acara)
+let isVerifiedEventMaker = false;
 
 const el = (id) => document.getElementById(id);
 
@@ -18,6 +19,10 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function normalizeClubKey(name) {
+    return String(name || '').trim().toUpperCase().replace(/\s+/g, ' ');
 }
 
 function showAlert(msg, type = 'info') {
@@ -34,7 +39,7 @@ function showAlert(msg, type = 'info') {
 
 async function resolveEventId() {
     const params = new URLSearchParams(window.location.search);
-    const paramId = params.get('id') || params.get('event');
+    const paramId = params.get('id') || params.get('event') || params.get('event_id');
     if (paramId) return paramId;
 
     const host = window.location.hostname.toLowerCase();
@@ -45,11 +50,52 @@ async function resolveEventId() {
                 .from('events')
                 .select('id')
                 .eq('subdomain', sub)
-                .single();
+                .maybeSingle();
             if (data?.id) return data.id;
         }
     }
     return null;
+}
+
+async function checkIsVerifiedMaker(ev, session) {
+    const uid = session?.user?.id || null;
+    if (!uid || !ev) return false;
+
+    const ownerIds = [ev.user_id, ev.creator_id, ev.owner_id, ev.created_by]
+        .filter(Boolean)
+        .map((v) => String(v));
+
+    if (ownerIds.includes(String(uid))) return true;
+
+    try {
+        const { data: collab } = await supabaseClient
+            .from('event_collaborators')
+            .select('id')
+            .eq('event_id', ev.id)
+            .eq('user_id', uid)
+            .maybeSingle();
+        if (collab) return true;
+    } catch (_) {}
+
+    return false;
+}
+
+async function convertUrlToSafeDataUrl(url) {
+    if (!url || url.startsWith('data:')) return url || '';
+    try {
+        const resp = await fetch(url, { mode: 'cors' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const blob = await resp.blob();
+        const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result || ''));
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+        return dataUrl || url;
+    } catch (_) {
+        return url;
+    }
 }
 
 // Kalkulasi estimasi nomor halaman di Buku Acara (Hal 1 = Cover Buku Acara, Hal 2+ = Start List)
@@ -63,9 +109,8 @@ function computeBookPageNumbers(heats) {
         return Number(a.heat_number || 0) - Number(b.heat_number || 0);
     });
 
-    // Tinggi efektif kertas A4 konten (~255mm). Header judul event = 22mm, 1 blok seri = ~14mm + (jumlah lintasan * 6.5mm)
     const MAX_MM_PER_PAGE = 250;
-    let currentPage = 2; // Halaman 1 adalah Cover Buku Acara
+    let currentPage = 2;
     let usedMm = 22;
     let lastSesi = '';
 
@@ -105,76 +150,56 @@ function getAthleteKey(row) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    const btnToggleTm = el('btnToggleTmPanel');
+    if (btnToggleTm) btnToggleTm.classList.add('hidden');
+
     currentEventId = await resolveEventId();
     if (!currentEventId) {
-        el('hbHeaderEvent').textContent = 'ID Event Tidak Ditemukan';
+        if (el('hbHeaderEvent')) el('hbHeaderEvent').textContent = 'ID Event Tidak Ditemukan';
         showAlert('Gunakan tautan resmi dari panitia (?id=...).', 'error');
         return;
     }
 
-    const params = new URLSearchParams(window.location.search);
-    if (false && new URLSearchParams(window.location.search).get('admin') === '1') {
-        el('panelAdminTm').classList.remove('hidden');
+    if (btnToggleTm) {
+        btnToggleTm.onclick = () => {
+            if (!isVerifiedEventMaker) return;
+            const panel = el('panelAdminTm');
+            if (panel) panel.classList.toggle('hidden');
+        };
     }
 
-    el('btnToggleTmPanel').onclick = async () => {
-        const panel = el('panelAdminTm');
-        if (!panel.classList.contains('hidden')) {
-            panel.classList.add('hidden');
-            return;
-        }
-        const { data: { session } } = await supabaseClient.auth.getSession();
-        if (session) {
-            panel.classList.remove('hidden');
-            return;
-        }
-        const pin = String(eventRecord?.config?.store_pin || eventRecord?.config?.admin_pin || '1234');
-        const input = prompt('Masukkan PIN Panitia untuk mengedit Hasil Technical Meeting:');
-        if (input !== null && input.trim() === pin) {
-            panel.classList.remove('hidden');
-        } else if (input !== null) {
-            showAlert('PIN Panitia tidak sesuai.', 'error');
-        }
-    };
+    const btnCloseTm = el('btnCloseTmPanel');
+    if (btnCloseTm) {
+        btnCloseTm.onclick = () => el('panelAdminTm')?.classList.add('hidden');
+    }
 
-    el('btnCloseTmPanel').onclick = () => el('panelAdminTm').classList.add('hidden');
-    el('btnPrintHandbook').onclick = () => {
-        if (!selectedClubKey) {
-            showAlert('Pilih nama klub terlebih dahulu sebelum mencetak PDF.', 'error');
-            return;
-        }
-        window.print();
-    };
-
-    el('inpClubLogoUpload').addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file || !selectedClubKey) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            customClubLogos[selectedClubKey] = ev.target.result;
-            renderHandbookForClub(selectedClubKey);
+    const btnPrint = el('btnPrintHandbook');
+    if (btnPrint) {
+        btnPrint.onclick = () => {
+            if (!selectedClubKey) {
+                showAlert('Pilih nama klub terlebih dahulu sebelum mencetak PDF.', 'error');
+                return;
+            }
+            window.print();
         };
-        reader.readAsDataURL(file);
-    });
+    }
 
-    el('btnResetClubLogo').onclick = () => {
-        if (!selectedClubKey) return;
-        delete customClubLogos[selectedClubKey];
-        el('inpClubLogoUpload').value = '';
-        renderHandbookForClub(selectedClubKey);
-    };
-
-    el('formSaveTm').addEventListener('submit', saveTechnicalMeetingNotes);
+    const formTm = el('formSaveTm');
+    if (formTm) {
+        formTm.addEventListener('submit', saveTechnicalMeetingNotes);
+    }
 
     await loadAllHandbookData();
 });
 
 async function loadAllHandbookData() {
     try {
-        const [evRes, regRes, heatRes] = await Promise.all([
+        const [evRes, regRes, heatRes, clubsRes, sessionRes] = await Promise.all([
             supabaseClient.from('events').select('*').eq('id', currentEventId).single(),
             supabaseClient.from('event_registrations').select('*').eq('event_id', currentEventId).eq('status_pembayaran', 'Lunas'),
-            supabaseClient.from('event_heats').select('*').eq('event_id', currentEventId).order('event_number', { ascending: true })
+            supabaseClient.from('event_heats').select('*').eq('event_id', currentEventId).order('event_number', { ascending: true }),
+            supabaseClient.from('clubs').select('*'),
+            supabaseClient.auth.getSession()
         ]);
 
         if (evRes.error || !evRes.data) throw new Error('Data event tidak ditemukan.');
@@ -183,15 +208,45 @@ async function loadAllHandbookData() {
         eventHeats = Array.isArray(heatRes.data) ? heatRes.data : [];
         eventPageMap = computeBookPageNumbers(eventHeats);
 
-        el('hbHeaderEvent').textContent = eventRecord.event_name || 'EVENT RENANG';
+        // Simpan peta logo klub resmi dari tabel clubs F1Swimming
+        registeredClubLogos.clear();
+        if (!clubsRes.error && Array.isArray(clubsRes.data)) {
+            clubsRes.data.forEach((c) => {
+                const rawName = String(c.club_name || c.nama_klub || c.name || '').trim();
+                const logoUrl = String(c.logo_url || c.logo || c.club_logo || c.image_url || c.avatar_url || '').trim();
+                if (rawName && logoUrl) {
+                    registeredClubLogos.set(rawName.toUpperCase(), logoUrl);
+                    registeredClubLogos.set(normalizeClubKey(rawName), logoUrl);
+                }
+            });
+        }
+
+        // Kunci tombol Kelola Hasil TM hanya untuk Maker Event / Collaborator
+        isVerifiedEventMaker = await checkIsVerifiedMaker(eventRecord, sessionRes?.data?.session || null);
+        const btnToggleTm = el('btnToggleTmPanel');
+        const panelTm = el('panelAdminTm');
+        if (isVerifiedEventMaker) {
+            if (btnToggleTm) btnToggleTm.classList.remove('hidden');
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('admin') === '1' && panelTm) {
+                panelTm.classList.remove('hidden');
+            }
+        } else {
+            if (btnToggleTm) btnToggleTm.classList.add('hidden');
+            if (panelTm) panelTm.classList.add('hidden');
+        }
+
+        if (el('hbHeaderEvent')) {
+            el('hbHeaderEvent').textContent = eventRecord.event_name || 'EVENT RENANG';
+        }
 
         // Isi form TM jika sudah tersimpan sebelumnya
         const tm = eventRecord.config?.tm_data || {};
-        el('inpTmDate').value = tm.tm_date || '';
-        el('inpTmWarmup').value = tm.tm_warmup || '';
-        el('inpTmNotes').value = tm.tm_notes || '';
-        el('inpTmLink').value = tm.tm_link || '';
-        if (tm.tm_file_url) {
+        if (el('inpTmDate')) el('inpTmDate').value = tm.tm_date || '';
+        if (el('inpTmWarmup')) el('inpTmWarmup').value = tm.tm_warmup || '';
+        if (el('inpTmNotes')) el('inpTmNotes').value = tm.tm_notes || '';
+        if (el('inpTmLink')) el('inpTmLink').value = tm.tm_link || '';
+        if (tm.tm_file_url && el('lblCurrentTmFile')) {
             const lbl = el('lblCurrentTmFile');
             lbl.textContent = `✓ File terlampir: ${tm.tm_file_name || 'Materi_TM'}`;
             lbl.classList.remove('hidden');
@@ -209,25 +264,32 @@ function buildClubDirectory() {
     registrations.forEach((r) => {
         const rawClub = (r.klub_asal || 'INDIVIDU').trim();
         const key = rawClub.toUpperCase();
+        const normKey = normalizeClubKey(rawClub);
+
         if (!map.has(key)) {
+            const officialLogo = registeredClubLogos.get(key) || registeredClubLogos.get(normKey) || r.logo_klub || r.club_logo || '';
             map.set(key, {
                 key,
                 name: rawClub,
-                logoUrl: r.logo_klub || r.club_logo || '',
+                logoUrl: officialLogo,
                 rows: []
             });
         }
         const entry = map.get(key);
-        if (!entry.logoUrl && (r.logo_klub || r.club_logo)) {
-            entry.logoUrl = r.logo_klub || r.club_logo;
+        if (!entry.logoUrl) {
+            entry.logoUrl = registeredClubLogos.get(key) || registeredClubLogos.get(normKey) || r.logo_klub || r.club_logo || '';
         }
         entry.rows.push(r);
     });
 
     clubList = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'id'));
-    el('hbBadgeTotalClubs').textContent = `${clubList.length} Klub Terdaftar`;
+    if (el('hbBadgeTotalClubs')) {
+        el('hbBadgeTotalClubs').textContent = `${clubList.length} Klub Terdaftar`;
+    }
 
     const sel = el('selectHandbookClub');
+    if (!sel) return;
+
     if (clubList.length === 0) {
         sel.innerHTML = '<option value="">Belum ada peserta Lunas terdaftar</option>';
         return;
@@ -289,7 +351,6 @@ function findHeatInfoForSwimmer(clubKey, athleteName, nomorLomba, ku, gender) {
         }
     }
 
-    // Fallback: cocokkan nomor lomba & KU saja jika start list belum dikunci
     const fallbackHeat = eventHeats.find(
         (h) =>
             String(h.nomor_lomba || '').trim().toUpperCase() === targetNomor &&
@@ -321,7 +382,7 @@ function findHeatInfoForSwimmer(clubKey, athleteName, nomorLomba, ku, gender) {
 function renderHandbookForClub(clubKey) {
     const club = clubList.find((c) => c.key === clubKey);
     const area = el('handbookPrintArea');
-    if (!club) return;
+    if (!club || !area) return;
 
     const cfg = eventRecord.config || {};
     const rawDate = eventRecord.start_date || eventRecord.event_date || '';
@@ -375,20 +436,27 @@ function renderHandbookForClub(clubKey) {
         at.events.sort((a, b) => Number(a.eventNumber || 9999) - Number(b.eventNumber || 9999));
     });
 
-    el('hbStatusInfo').textContent = `Menampilkan Handbook ${club.name}: ${athletes.length} Atlet • ${totalEntries} Nomor Lomba.`;
+    if (el('hbStatusInfo')) {
+        el('hbStatusInfo').textContent = `Menampilkan Handbook ${club.name}: ${athletes.length} Atlet • ${totalEntries} Nomor Lomba.`;
+    }
 
-    // Logo Klub (Custom upload > Logo dari DB > Inisial Klub)
-    const activeLogo = customClubLogos[club.key] || club.logoUrl;
-    const initials = club.name
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((w) => w[0] || '')
-        .join('')
-        .toUpperCase();
-
+    // Logo Klub dari F1Swimming: jika tidak terdaftar/tidak punya logo, kosongkan (tampil nama klub/sekolah saja)
+    const activeLogo = club.logoUrl || '';
     const logoBlockHtml = activeLogo
-        ? `<img src="${escapeHtml(activeLogo)}" alt="${escapeHtml(club.name)}" class="w-32 h-32 object-contain mx-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">`
-        : `<div class="w-28 h-28 mx-auto rounded-3xl bg-slate-900 text-amber-400 flex items-center justify-center text-3xl font-black tracking-wider shadow-md border-4 border-amber-400/40">${escapeHtml(initials || 'CLUB')}</div>`;
+        ? `<img src="${escapeHtml(activeLogo)}" alt="${escapeHtml(club.name)}" onerror="this.style.display='none'" class="w-32 h-32 object-contain mx-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">`
+        : '';
+
+    // Pre-cache ke DataURL di background agar aman 100% saat Cetak / Download PDF
+    if (activeLogo && !activeLogo.startsWith('data:')) {
+        convertUrlToSafeDataUrl(activeLogo).then((dataUrl) => {
+            if (dataUrl && dataUrl !== activeLogo && club.logoUrl === activeLogo) {
+                club.logoUrl = dataUrl;
+                if (selectedClubKey === club.key) {
+                    renderHandbookForClub(club.key);
+                }
+            }
+        });
+    }
 
     // Hasil TM
     const tm = cfg.tm_data || {};
@@ -404,7 +472,7 @@ function renderHandbookForClub(clubKey) {
                   .join('')}</ol>`
             : `<div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
                 <p class="font-bold">Catatan Hasil Technical Meeting belum diisi oleh panitia.</p>
-                <p class="mt-1 text-[11px]">Panitia dapat mengisi hasil TM melalui tombol <strong>"📝 Kelola Hasil TM"</strong> di bagian atas halaman ini.</p>
+                <p class="mt-1 text-[11px]">Keputusan dan tata tertib perlombaan akan tampil di sini setelah diperbarui oleh panitia.</p>
                </div>`;
 
     const tmAttachmentsHtml =
@@ -560,9 +628,16 @@ function renderHandbookForClub(clubKey) {
 
 async function saveTechnicalMeetingNotes(e) {
     e.preventDefault();
+    if (!isVerifiedEventMaker) {
+        showAlert('Hanya Maker Event yang dapat menyimpan Hasil Technical Meeting.', 'error');
+        return;
+    }
+
     const btn = el('btnSubmitTm');
-    btn.disabled = true;
-    btn.textContent = '⏳ Menyimpan Hasil TM...';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Menyimpan Hasil TM...';
+    }
 
     try {
         const { data: freshEv, error: fErr } = await supabaseClient
@@ -576,7 +651,7 @@ async function saveTechnicalMeetingNotes(e) {
         let fileUrl = existingTm.tm_file_url || '';
         let fileName = existingTm.tm_file_name || '';
 
-        const fileInput = el('inpTmFile').files[0];
+        const fileInput = el('inpTmFile')?.files?.[0];
         if (fileInput) {
             const ext = fileInput.name.split('.').pop() || 'pdf';
             const storagePath = `tm_${currentEventId}_${Date.now()}.${ext}`;
@@ -594,10 +669,10 @@ async function saveTechnicalMeetingNotes(e) {
         const updatedConfig = {
             ...(freshEv?.config || eventRecord?.config || {}),
             tm_data: {
-                tm_date: el('inpTmDate').value.trim(),
-                tm_warmup: el('inpTmWarmup').value.trim(),
-                tm_notes: el('inpTmNotes').value.trim(),
-                tm_link: el('inpTmLink').value.trim(),
+                tm_date: (el('inpTmDate')?.value || '').trim(),
+                tm_warmup: (el('inpTmWarmup')?.value || '').trim(),
+                tm_notes: (el('inpTmNotes')?.value || '').trim(),
+                tm_link: (el('inpTmLink')?.value || '').trim(),
                 tm_file_url: fileUrl,
                 tm_file_name: fileName,
                 updated_at: new Date().toISOString()
@@ -618,201 +693,9 @@ async function saveTechnicalMeetingNotes(e) {
     } catch (err) {
         showAlert('Gagal menyimpan hasil TM: ' + err.message, 'error');
     } finally {
-        btn.disabled = false;
-        btn.textContent = '💾 Simpan Hasil TM ke Semua Handbook Klub';
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = '💾 Simpan Hasil TM ke Semua Handbook Klub';
+        }
     }
 }
-
-
-// ==================== HANDBOOK AUTO-LOGO CLUBS & MAKER SECURITY ====================
-(function initHandbookAutoLogoAndSecurity() {
-    const clubLogoMap = new Map();
-    const clubLogoDataUrlCache = new Map();
-    let isVerifiedMaker = false;
-
-    function normClub(name) {
-        return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    }
-
-    function setNativeClubLogo(val) {
-        
-        if (typeof renderHandbookForClub === 'function') { try { renderHandbookForClub(); } catch (_) {} }
-    }
-
-    async function resolveEventId() {
-        const params = new URLSearchParams(window.location.search);
-        const id = params.get('id') || params.get('event_id');
-        if (id) return id;
-
-        const host = window.location.hostname.toLowerCase();
-        if (host.endsWith('.f1swimming.com')) {
-            const sub = host.replace('.f1swimming.com', '');
-            if (sub && sub !== 'www') {
-                const { data } = await supabaseClient
-                    .from('events')
-                    .select('id')
-                    .eq('subdomain', sub)
-                    .maybeSingle();
-                if (data?.id) return data.id;
-            }
-        }
-        return null;
-    }
-
-    // 1. Verifikasi Maker Event untuk tombol Kelola Hasil TM
-    async function verifyMakerAccess() {
-        const btnKelola = document.getElementById('btnKelolaHasilTM') ||
-            Array.from(document.querySelectorAll('button')).find(b => /Kelola Hasil TM/i.test(b.textContent || ''));
-        if (btnKelola) btnKelola.classList.add('hidden');
-
-        try {
-            const eventId = await resolveEventId();
-            if (!eventId) return;
-
-            const { data: sessionRes } = await supabaseClient.auth.getSession();
-            const uid = sessionRes?.session?.user?.id || null;
-            if (!uid) return;
-
-            const { data: ev } = await supabaseClient
-                .from('events')
-                .select('*')
-                .eq('id', eventId)
-                .maybeSingle();
-            if (!ev) return;
-
-            const owners = [ev.user_id, ev.creator_id, ev.owner_id, ev.created_by]
-                .filter(Boolean)
-                .map(v => String(v));
-
-            if (owners.includes(String(uid))) {
-                isVerifiedMaker = true;
-            } else {
-                const { data: collab } = await supabaseClient
-                    .from('event_collaborators')
-                    .select('id')
-                    .eq('event_id', eventId)
-                    .eq('user_id', uid)
-                    .maybeSingle();
-                if (collab) isVerifiedMaker = true;
-            }
-
-            if (isVerifiedMaker && btnKelola) {
-                btnKelola.classList.remove('hidden');
-                if (new URLSearchParams(window.location.search).get('admin') === '1') {
-                    setTimeout(() => btnKelola.click(), 250);
-                }
-            }
-        } catch (_) {}
-    }
-
-    // 2. Muat semua logo klub terdaftar dari tabel clubs
-    async function loadRegisteredClubLogos() {
-        try {
-            const { data, error } = await supabaseClient
-                .from('clubs')
-                .select('*');
-            if (error || !Array.isArray(data)) return;
-
-            clubLogoMap.clear();
-            data.forEach(c => {
-                const rawName = String(c.club_name || c.nama_klub || c.name || '').trim();
-                const logoUrl = String(c.logo_url || c.logo || c.club_logo || c.image_url || c.avatar_url || '').trim();
-                if (rawName && logoUrl) {
-                    clubLogoMap.set(rawName.toLowerCase(), logoUrl);
-                    clubLogoMap.set(normClub(rawName), logoUrl);
-                }
-            });
-
-            const selectEl = document.querySelector('select');
-            if (selectEl && selectEl.value) {
-                await applyLogoForClub(selectEl.value);
-            }
-        } catch (err) {
-            console.warn('[SCS Handbook] Gagal load logo clubs:', err?.message || err);
-        }
-    }
-
-    async function toSafeDataUrl(url) {
-        if (!url) return '';
-        if (url.startsWith('data:')) return url;
-        if (clubLogoDataUrlCache.has(url)) return clubLogoDataUrlCache.get(url);
-
-        try {
-            const res = await fetch(url, { mode: 'cors' });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const blob = await res.blob();
-            const dataUrl = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onloadend = () => resolve(String(reader.result || ''));
-                reader.onerror = reject;
-                reader.readAsDataURL(blob);
-            });
-            if (dataUrl) {
-                clubLogoDataUrlCache.set(url, dataUrl);
-                return dataUrl;
-            }
-        } catch (_) {}
-        return url;
-    }
-
-    // Bersihkan kotak inisial (PG/RP) di DOM jika klub/sekolah tidak punya logo
-    function cleanEmptyInitialsBox() {
-        const labels = Array.from(document.querySelectorAll('p, div, span')).filter(
-            el => el.children.length === 0 && el.textContent.trim().toUpperCase() === 'KONTINGEN / KLUB'
-        );
-        labels.forEach(lbl => {
-            const prev = lbl.previousElementSibling;
-            if (!prev) return;
-            const hasImg = prev.tagName === 'IMG' || prev.querySelector('img');
-            const txt = prev.textContent.trim();
-            if (!hasImg && txt.length > 0 && txt.length <= 3) {
-                prev.remove();
-            }
-        });
-    }
-
-    async function applyLogoForClub(clubName) {
-        const raw = String(clubName || '').trim();
-        if (!raw) {
-            setNativeClubLogo('');
-            return;
-        }
-
-        const foundUrl = clubLogoMap.get(raw.toLowerCase()) || clubLogoMap.get(normClub(raw)) || '';
-        if (!foundUrl) {
-            setNativeClubLogo('');
-            setTimeout(cleanEmptyInitialsBox, 20);
-            return;
-        }
-
-        // Langsung tampilkan URL logo klub
-        setNativeClubLogo(foundUrl);
-
-        // Konversi ke DataURL di background agar aman saat Cetak / PDF
-        const dataUrl = await toSafeDataUrl(foundUrl);
-        if (dataUrl) {
-            setNativeClubLogo(dataUrl);
-        }
-    }
-
-    function init() {
-        verifyMakerAccess();
-        loadRegisteredClubLogos();
-
-        const selectEl = document.querySelector('select');
-        if (selectEl) {
-            selectEl.addEventListener('change', (e) => {
-                applyLogoForClub(e.target.value);
-            });
-        }
-
-        const observer = new MutationObserver(() => cleanEmptyInitialsBox());
-        observer.observe(document.body, { childList: true, subtree: true });
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
-})();
