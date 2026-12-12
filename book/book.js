@@ -757,6 +757,9 @@ function renderKertasA4() {
     }
 
     let spearheadPattern = generateSpearheadPattern(LINTASAN_MAX);
+    const MAX_MM_PER_PAGE = 250;
+    let estPage = 2; // Halaman 1 adalah Cover
+    let estUsedMm = 22;
 
     let groupedBySesi = {};
     orderOfEvents.forEach((ev, index) => {
@@ -765,6 +768,7 @@ function renderKertasA4() {
     });
 
     Object.keys(groupedBySesi).forEach(namaSesi => {
+        estUsedMm += 16;
         container.innerHTML += `
         <div class="bg-slate-800 text-white p-2 text-center font-black uppercase tracking-widest text-sm mb-4 mt-8 print:mt-4 rounded-md print:rounded-none">
             --- ${namaSesi} ---
@@ -835,11 +839,13 @@ function renderKertasA4() {
                     }
                 }
 
+                const blockMm = 15 + (LINTASAN_MAX * 6.4);
+                if (estUsedMm + blockMm > MAX_MM_PER_PAGE) { estPage += 1; estUsedMm = 20 + blockMm; } else { estUsedMm += blockMm; }
                 heatHtml += `
                 <div class="avoid-break mb-6 mt-4">
                     <div class="flex justify-between items-end border-b-2 border-slate-700 pb-1 mb-1">
                         <h3 class="font-extrabold text-[11px] uppercase text-slate-900">Event #${ev.eventNumber}: ${ev.nomor} - ${ev.gender} - ${ev.ku}</h3>
-                        <span class="font-bold text-[10px] text-slate-600 uppercase">SERI/HEAT ${heatNumber} of ${totalHeats}</span>
+                        <span class="font-bold text-[10px] text-slate-600 uppercase">SERI/HEAT ${heatNumber} of ${totalHeats} • <span class="text-slate-900">Hal. ${estPage}</span></span>
                     </div>
                     <table class="w-full text-left border-collapse table-fixed">
                         <thead>
