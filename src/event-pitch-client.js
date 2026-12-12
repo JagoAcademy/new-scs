@@ -28,7 +28,7 @@ function resolveSlug() {
 
     const segments = window.location.pathname.split('/').filter(Boolean);
     const last = segments[segments.length - 1] || '';
-    if (last && !last.endsWith('.html')) {
+    if (last && !last.endsWith('.html') && last !== 'event-pitch' && last !== 'event-pitch-client') {
         return decodeURIComponent(last).trim().toLowerCase();
     }
     return '';
