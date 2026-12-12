@@ -26,8 +26,11 @@ function resolveSlug() {
     const qBrand = params.get('brand') || params.get('slug');
     if (qBrand) return qBrand.trim().toLowerCase();
 
-    const segments = window.location.pathname.split('/').filter(Boolean);
-    const last = segments[segments.length - 1] || '';
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    if (pathParts.length >= 2 && pathParts[0] === 'event-pitch') {
+        return decodeURIComponent(pathParts[1]).trim().toLowerCase();
+    }
+    const last = pathParts[pathParts.length - 1] || '';
     if (last && !last.endsWith('.html') && last !== 'event-pitch' && last !== 'event-pitch-client') {
         return decodeURIComponent(last).trim().toLowerCase();
     }
@@ -112,6 +115,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (!brandLogoUrl && parsedMeta.brandLogoUrl) {
             brandLogoUrl = parsedMeta.brandLogoUrl;
+        }
+        if (!brandLogoUrl && Array.isArray(pitch.brand_ids) && pitch.brand_ids.length > 0) {
+            const { data: spList } = await supabaseClient
+                .from('master_sponsors')
+                .select('logo_url')
+                .in('id', pitch.brand_ids);
+            if (spList && spList[0]?.logo_url) {
+                brandLogoUrl = spList[0].logo_url;
+            }
         }
 
         if (Array.isArray(pitch.slides_data) && pitch.slides_data.length > 0) {
