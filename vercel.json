@@ -3,12 +3,12 @@
   "trailingSlash": false,
   "rewrites": [
     {
-      "source": "/sponsor",
-      "destination": "/sponsor/dashboard.html"
+      "source": "/event-pitch/:brand",
+      "destination": "/event-pitch-client.html"
     },
     {
-      "source": "/event-pitch/:brand",
-      "destination": "/event-pitch-client.html?brand=:brand"
+      "source": "/sponsor",
+      "destination": "/sponsor/dashboard.html"
     },
     {
       "source": "/tiket",
