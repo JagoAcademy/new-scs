@@ -10,7 +10,7 @@ const LAYOUT_LABELS = {
     cover: 'Cover Proposal (Hero)',
     problem_solution: 'Problem & Solusi Ad-Tech',
     audience_stats: 'Statistik & Target Audiens',
-    sponsorship_tiers: 'Paket Sponsorship (3 Tier)',
+    sponsorship_tiers: 'Paket Sponsorship (5 Tier + Diskon 50%)',
     ad_placement: 'Simulasi Penempatan Brand',
     image_showcase: 'Visual / Foto Event',
     closing_cta: 'Closing & CTA WhatsApp'
@@ -64,57 +64,69 @@ function createFiveStarterSlides(brandName = 'Partner Brand', eventName = 'F1 Sw
         { ...createDefaultSlide(0, brandName, eventName), theme: activeTheme },
         {
             id: 's2_' + Date.now(),
-            layout: 'problem_solution',
+            layout: 'ad_placement',
             theme: activeTheme,
-            badge: 'THE OPPORTUNITY',
-            title: 'Bukan Sekadar Spanduk di Pinggir Kolam',
-            subtitle: 'Kami menggabungkan branding fisik di venue dengan injeksi iklan digital presisi di sistem Live Result.',
+            badge: '12 TITIK BRAND PLACEMENT',
+            title: 'Dari Ribuan Perangkat Digital ke Mockup Venue Kolam',
+            subtitle: 'Integrasi menyeluruh mulai dari dokumen wajib peserta hingga titik interaksi foto & podium juara.',
             imageUrl: '',
             items: [
-                { tag: 'MASALAH UMUM', heading: 'Sponsorship Konvensional Sulit Diukur', desc: 'Logo hanya tercetak di backdrop tanpa interaksi langsung ke smartphone audiens.' },
-                { tag: 'SOLUSI F1 SWIMMING', heading: 'On-Venue + Real-Time Digital Ads', desc: 'Brand tampil di setiap nomor lomba, sertifikat digital, dan area start/finish kolam.' }
+                { tag: '01 • DIGITAL & CETAK', heading: 'Buku Acara Resmi', desc: 'Dicetak & diakses di ribuan device atlet, pelatih, dan orang tua.' },
+                { tag: '02 • DIGITAL & CETAK', heading: 'Team Handbook Klub', desc: 'Dokumen resmi tiap kontingen, dicetak & dibuka di ribuan device.' },
+                { tag: '03 • DIGITAL & CETAK', heading: 'Sertifikat & E-Sertifikat', desc: 'Dicetak ribuan lembar sebagai dokumen prestasi resmi atlet.' },
+                { tag: '04 • HIGH TRAFFIC', heading: 'Live Result Real-Time', desc: 'Di-refresh puluhan ribu kali sepanjang lomba oleh orang tua & pelatih.' },
+                { tag: '05 • HIGH TRAFFIC', heading: 'Live Medal Standing', desc: 'Klasemen medali klub yang di-refresh puluhan ribu kali hingga penutupan.' },
+                { tag: '06 • VENUE KOLAM', heading: 'Jembatan Start / Starting Block', desc: 'Titik fokus utama kamera & pandangan penonton di setiap start.' },
+                { tag: '07 • VENUE KOLAM', heading: 'Jersey Resmi Panitia', desc: 'Eksposur bergerak sepanjang hari di seluruh area kolam & lintasan.' },
+                { tag: '08 • MERCHANDISE', heading: 'Official Event Merchandise', desc: 'Payung, Topi Kering, Swim Cap, Sticker, dan Tumbler Anak.' },
+                { tag: '09 • VIRAL UGC', heading: 'Entrance 3D & Lomba Foto', desc: 'Area cek gelang & swafoto Instagram dengan ribuan tagging brand.' },
+                { tag: '10 • PODIUM JUARA', heading: 'UPP Booth (Podium)', desc: 'Latar belakang wajib foto penyerahan medali seluruh juara.' },
+                { tag: '11 • JALUR MASUK', heading: 'Umbul-Umbul (Parking–Entrance)', desc: 'Penyambutan visual beruntun dari area parkir hingga pintu masuk.' },
+                { tag: '12 • AKTIVASI LANGSUNG', heading: 'Free Booth 3×3m (Gold ke Atas)', desc: 'Ruang sampling & penjualan gratis khusus Gold, Platinum, & Main.' }
             ]
         },
         {
             id: 's3_' + Date.now(),
             layout: 'audience_stats',
             theme: activeTheme,
-            badge: 'AUDIENCE INSIGHT',
-            title: 'Profil & Jangkauan Audiens Kompetisi',
-            subtitle: 'Segmen keluarga aktif peduli kesehatan, nutrisi, pendidikan, dan gaya hidup olahraga.',
+            badge: 'AUDIENCE & VIRAL REACH',
+            title: 'Eksposur Terukur di Setiap Momen Perlombaan',
+            subtitle: 'Kombinasi trafik digital berulang dan aktivasi foto keluarga di area kolam.',
             imageUrl: '',
             items: [
-                { tag: '72%', heading: 'Orang Tua & Keluarga', desc: 'Hadir mendampingi penuh dari pagi hingga sore' },
-                { tag: '30+ Klub', heading: 'Kontingen Peserta', desc: 'Jaringan pelatih dan komunitas se-Jawa Timur' },
-                { tag: '100% Digital', heading: 'Startlist & Live Timing', desc: 'Akses wajib via HP seluruh peserta & penonton' }
+                { tag: '50.000+', heading: 'Refresh Live Result & Medal Standing', desc: 'Dipantau terus-menerus oleh orang tua & pelatih dari HP masing-masing' },
+                { tag: 'Ribuan', heading: 'Buku Acara, Handbook & Sertifikat', desc: 'Dokumen resmi yang dicetak, disimpan, dan dibagikan kontingen' },
+                { tag: '100% Tag', heading: 'Lomba Foto Entrance 3D & UPP Booth', desc: 'Pengecekan gelang & spot swafoto mendorong tag brand di Instagram' }
             ]
         },
         {
             id: 's4_' + Date.now(),
             layout: 'sponsorship_tiers',
             theme: activeTheme,
-            badge: 'INVESTMENT PACKAGES',
-            title: `Pilihan Paket Kemitraan ${brandName}`,
-            subtitle: 'Skema fleksibel yang dapat disesuaikan dengan target KPI kampanye brand Anda.',
+            badge: 'EARLY BIRD PROMO • DISKON 50%',
+            title: `Kuota Slot & Paket Kemitraan ${brandName}`,
+            subtitle: 'Penawaran terbatas per kategori dengan potongan investasi 50% untuk mitra awal.',
             imageUrl: '',
             items: [
-                { tag: 'SILVER PARTNER', heading: 'Rp 3.500.000', desc: 'Logo di Live Result 5 Nomor Lomba, Adlibs MC 4x, Booth/Umbul-umbul Venue.' },
-                { tag: 'GOLD PARTNER', heading: 'Rp 7.500.000', desc: 'Logo di Semua Nomor Lomba, Banner Pop-Up Digital, Booth Strategis 3x3m, Adlibs 10x.' },
-                { tag: 'TITLE SPONSOR', heading: 'Rp 15.000.000', desc: 'Nama Brand di Judul Event, Eksklusif Kategori Produk, Branding Podium & E-Sertifikat.' }
+                { tag: 'MAIN SPONSOR • 2 SLOT', heading: 'Rp 50 Jt (Normal 100 Jt • Diskon 50%)', desc: 'Naming rights, semua 12 titik placement XL (Jembatan Start, Jersey Panitia, Merch, Entrance 3D, UPP Booth, Umbul-umbul), Free Booth 3×3m VIP.' },
+                { tag: 'PLATINUM • 4 SLOT', heading: 'Rp 25 Jt (Normal 50 Jt • Diskon 50%)', desc: '11 titik placement L: Buku Acara, Handbook, Sertifikat, Live Result & Medal Standing, Jembatan Start, Jersey, Entrance 3D, UPP Booth, Free Booth 3×3m.' },
+                { tag: 'GOLD • 8 SLOT', heading: 'Rp 10 Jt (Normal 20 Jt • Diskon 50%)', desc: '9 titik placement M: Buku Acara, Handbook, Live Result & Medal Standing, Jersey Panitia, Entrance 3D, UPP Booth, Umbul-umbul, + Free Booth 3×3m.' },
+                { tag: 'SILVER • 16 SLOT', heading: 'Rp 5 Jt (Normal 10 Jt • Diskon 50%)', desc: '6 titik placement S: Buku Acara, Handbook Klub, Live Result, Wall of Fame Entrance 3D, UPP Booth, Umbul-umbul Venue, & Adlibs MC 4x.' },
+                { tag: 'BRONZE IN-KIND • 32 SLOT', heading: 'Bebas (Produk / Konsumsi / Voucher)', desc: 'Makan siang/snack panitia, voucher diskon, atau produk atlet. Dapat logo Buku Acara, Live Result, Entrance 3D, UPP Booth, & Adlibs MC 2x.' }
             ]
         },
         {
             id: 's5_' + Date.now(),
             layout: 'closing_cta',
             theme: activeTheme,
-            badge: 'LET’S COLLABORATE',
-            title: `Siap Mengamankan Slot Eksklusif untuk ${brandName}?`,
-            subtitle: 'Slot per kategori industri dibatasi agar brand Anda tampil dominan tanpa kompetitor langsung.',
+            badge: 'LIMITED SLOTS • SECURE NOW',
+            title: `Amankan Slot Promo 50% untuk ${brandName}`,
+            subtitle: 'Kuota dibatasi ketat (2 Main • 4 Platinum • 8 Gold • 16 Silver • 32 Bronze) demi menjaga eksklusivitas tiap mitra.',
             imageUrl: '',
             items: [
-                { tag: 'STEP 1', heading: 'Pilih Paket / Custom Benefit', desc: 'Sesuaikan kebutuhan aktivasi produk & target audiens' },
-                { tag: 'STEP 2', heading: 'Kirim Aset Logo & Link CTA', desc: 'Tim kami siapkan integrasi digital & produksi venue' },
-                { tag: 'STEP 3', heading: 'Laporan Performa Pasca-Event', desc: 'Data impresi, klik digital, dan dokumentasi lengkap' }
+                { tag: 'STEP 1', heading: 'Kunci Slot & Promo Diskon 50%', desc: 'Pilih paket tunai (Main–Silver) atau kontribusi produk (Bronze)' },
+                { tag: 'STEP 2', heading: 'Kirim Logo & Materi Aktivasi', desc: 'Tim kami siapkan layout digital, produksi venue, & setup Booth 3×3m' },
+                { tag: 'STEP 3', heading: 'Laporan Performa Pasca-Event', desc: 'Rekap impresi Live Result, dokumentasi UPP Booth, & rekap foto Instagram' }
             ]
         }
     ];
@@ -754,79 +766,107 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
             </div>
         `;
     } else if (layout === 'sponsorship_tiers') {
+        const renderTierCard = (it, isHighlight, badgeText = 'LIMITED', compact = false) => {
+            const cardStyle = isHighlight ? t.featuredCardStyle : t.cardStyle;
+            const tagStyle = isHighlight ? t.featuredAccentStyle : t.accentStyle;
+            const descStyle = isHighlight ? t.featuredSubStyle : t.subStyle;
+            const padCls = compact ? 'p-2 sm:p-2.5 xl:p-3 rounded-xl' : 'p-3.5 sm:p-5 rounded-2xl';
+            const headCls = compact ? 'text-[11px] sm:text-xs xl:text-sm mt-0.5 pb-1' : 'text-base sm:text-xl mt-1 pb-2';
+            const descCls = compact ? 'text-[8.5px] sm:text-[9.5px] xl:text-[10.5px] mt-1 leading-snug' : 'text-[10px] sm:text-xs mt-2.5 leading-relaxed';
+            return `
+                <div style="${cardStyle}" class="${padCls} border flex flex-col justify-between relative">
+                    <div>
+                        <div class="flex items-center justify-between gap-1">
+                            <span style="${tagStyle}" class="text-[8px] sm:text-[9px] font-black uppercase tracking-wider truncate">${esc(it.tag)}</span>
+                            ${isHighlight ? `<span style="background:#fbbf24;color:#0f172a;" class="px-1.5 py-0.5 rounded-full text-[7px] font-black uppercase shrink-0">${badgeText}</span>` : ''}
+                        </div>
+                        <h4 class="${headCls} font-black border-b border-current/15">${esc(it.heading)}</h4>
+                        <p style="${descStyle}" class="${descCls}">${esc(it.desc)}</p>
+                    </div>
+                </div>
+            `;
+        };
+
+        const tiersGridHtml = items.length >= 4
+            ? `<div class="space-y-1.5 xl:space-y-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 xl:gap-2 items-stretch">
+                    ${items.slice(0, 2).map((it, idx) => renderTierCard(it, idx === 0, 'DISKON 50%', true)).join('')}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 xl:gap-2 items-stretch">
+                    ${items.slice(2).map((it, idx) => renderTierCard(it, idx === 0, 'FREE BOOTH 3×3', true)).join('')}
+                </div>
+               </div>`
+            : `<div class="grid ${gridColsClass} gap-3 sm:gap-4 items-stretch">
+                ${items.map((it, idx) => renderTierCard(it, items.length >= 2 && idx === 1, 'RECOMMENDED', false)).join('')}
+               </div>`;
+
         bodyHtml = `
-            <div class="space-y-3 sm:space-y-4 my-auto">
+            <div class="space-y-1.5 sm:space-y-2.5 my-auto">
                 <div>
-                    <h2 class="text-lg sm:text-2xl lg:text-3xl font-black leading-tight">${esc(slide.title)}</h2>
-                    <p style="${t.subStyle}" class="text-xs sm:text-sm mt-1">${esc(slide.subtitle)}</p>
+                    <h2 class="text-base sm:text-xl lg:text-2xl font-black leading-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-[10px] sm:text-xs mt-0.5">${esc(slide.subtitle)}</p>
                 </div>
-                <div class="grid ${gridColsClass} gap-3 sm:gap-4 items-stretch">
-                    ${items.map((it, idx) => {
-                        const isHighlight = items.length >= 2 && idx === 1;
-                        const cardStyle = isHighlight ? t.featuredCardStyle : t.cardStyle;
-                        const tagStyle = isHighlight ? t.featuredAccentStyle : t.accentStyle;
-                        const descStyle = isHighlight ? t.featuredSubStyle : t.subStyle;
-                        return `
-                            <div style="${cardStyle}" class="rounded-2xl border p-3.5 sm:p-5 flex flex-col justify-between relative">
-                                <div>
-                                    <div class="flex items-center justify-between gap-1">
-                                        <span style="${tagStyle}" class="text-[9px] font-black uppercase tracking-widest">${esc(it.tag)}</span>
-                                        ${isHighlight ? '<span style="background:#fbbf24;color:#0f172a;" class="px-2 py-0.5 rounded-full text-[8px] font-black uppercase">RECOMMENDED</span>' : ''}
-                                    </div>
-                                    <h4 class="text-base sm:text-xl font-black mt-1 pb-2 border-b border-current/15">${esc(it.heading)}</h4>
-                                    <p style="${descStyle}" class="text-[10px] sm:text-xs mt-2.5 leading-relaxed">${esc(it.desc)}</p>
-                                </div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
+                ${tiersGridHtml}
             </div>
         `;
     } else if (layout === 'ad_placement') {
         const phoneLogo = logoUrl
-            ? `<img src="${esc(logoUrl)}" class="h-5 w-auto object-contain">`
+            ? `<img src="${esc(logoUrl)}" class="h-4 w-auto object-contain">`
             : `<span class="text-[8px] font-black text-amber-700 uppercase">${esc(brandName)}</span>`;
 
-        bodyHtml = `
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 xl:gap-6 items-center my-auto">
-                <div class="md:col-span-7 space-y-2 xl:space-y-3">
-                    <h2 class="text-lg sm:text-2xl lg:text-3xl font-black leading-tight">${esc(slide.title)}</h2>
-                    <p style="${t.subStyle}" class="text-xs sm:text-sm leading-relaxed">${esc(slide.subtitle)}</p>
-                    <div class="space-y-2 pt-1">
-                        ${items.map(it => `
-                            <div style="${t.cardStyle}" class="rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5">
-                                <span style="${t.accentStyle}" class="text-xs font-black shrink-0">●</span>
-                                <div>
-                                    <p class="text-xs font-black">${esc(it.heading)} <span class="text-[9px] font-bold opacity-70">(${esc(it.tag)})</span></p>
-                                    <p style="${t.subStyle}" class="text-[10px] sm:text-xs">${esc(it.desc)}</p>
-                                </div>
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-                <div class="md:col-span-5 flex justify-center">
-                    <div class="w-full max-w-[260px] rounded-[1.75rem] bg-slate-900 border-4 border-slate-700 p-2.5 shadow-2xl text-slate-900">
-                        <div class="bg-red-600 text-white text-center py-1.5 rounded-t-xl">
-                            <p class="text-[9px] font-black tracking-widest uppercase">🔴 LIVE RESULT SCS</p>
+        const isManyItems = items.length > 4;
+        const itemsHtml = isManyItems
+            ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                ${items.map(it => `
+                    <div style="${t.cardStyle}" class="rounded-lg border px-2 py-1 flex items-start gap-1.5">
+                        <span style="${t.accentStyle}" class="text-[8px] font-black shrink-0 mt-0.5">●</span>
+                        <div class="min-w-0">
+                            <p class="text-[9.5px] xl:text-[10.5px] font-black leading-tight truncate">${esc(it.heading)}</p>
+                            <p style="${t.subStyle}" class="text-[8px] xl:text-[9px] leading-tight line-clamp-1">${esc(it.desc)}</p>
                         </div>
-                        <div class="bg-slate-100 p-2 rounded-b-xl space-y-2">
-                            <div class="bg-white rounded-lg border border-amber-300 overflow-hidden shadow-sm">
-                                <div class="bg-amber-50 border-b border-amber-200 px-2.5 py-1.5 flex items-center justify-between">
-                                    <span class="text-[7px] font-black text-amber-700 uppercase">Supported By:</span>
-                                    <div class="bg-white px-1.5 py-0.5 rounded border border-slate-200">${phoneLogo}</div>
-                                </div>
-                                <div class="p-2">
-                                    <p class="text-[9px] font-black text-slate-800 uppercase">Event #1: 50m Gaya Bebas Putra</p>
-                                    <p class="text-[7px] text-slate-400 font-bold mb-1">SERI/HEAT 1 • FINAL</p>
-                                    <div class="text-[8px] space-y-1 border-t border-slate-100 pt-1">
-                                        <div class="flex justify-between font-bold"><span>LN 4 • Atlet Juara 1</span><span class="text-emerald-600 font-mono">27.84</span></div>
-                                        <div class="flex justify-between text-slate-500"><span>LN 3 • Atlet Finalis 2</span><span class="font-mono">28.19</span></div>
-                                    </div>
-                                </div>
+                    </div>
+                `).join('')}
+               </div>`
+            : `<div class="space-y-2 pt-1">
+                ${items.map(it => `
+                    <div style="${t.cardStyle}" class="rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5">
+                        <span style="${t.accentStyle}" class="text-xs font-black shrink-0">●</span>
+                        <div>
+                            <p class="text-xs font-black">${esc(it.heading)} <span class="text-[9px] font-bold opacity-70">(${esc(it.tag)})</span></p>
+                            <p style="${t.subStyle}" class="text-[10px] sm:text-xs">${esc(it.desc)}</p>
+                        </div>
+                    </div>
+                `).join('')}
+               </div>`;
+
+        bodyHtml = `
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 xl:gap-5 items-center my-auto">
+                <div class="md:col-span-8 space-y-1 xl:space-y-1.5">
+                    <h2 class="text-base sm:text-xl lg:text-2xl font-black leading-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-[10px] sm:text-xs leading-snug">${esc(slide.subtitle)}</p>
+                    ${itemsHtml}
+                </div>
+                <div class="md:col-span-4 flex justify-center">
+                    <div class="w-full max-w-[235px] rounded-2xl bg-slate-900 border-2 border-slate-700 p-2 shadow-2xl text-slate-900 space-y-1.5">
+                        <div class="bg-red-600 text-white text-center py-1 rounded-t-xl">
+                            <p class="text-[8px] font-black tracking-widest uppercase">📱 DIGITAL LIVE RESULT & HANDBOOK</p>
+                        </div>
+                        <div class="bg-white rounded-lg border border-amber-300 px-2 py-1.5 flex items-center justify-between">
+                            <div>
+                                <p class="text-[8px] font-black text-slate-800">Live Result & Medal Standing</p>
+                                <p class="text-[7px] text-slate-500">Refresh puluhan ribu kali</p>
                             </div>
-                            <div class="bg-white rounded-lg border border-amber-300 px-2.5 py-1.5 flex items-center justify-between">
-                                <span class="text-[8px] font-black text-slate-700">Event #2: 50m Gaya Dada</span>
-                                <span class="text-[7px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">${esc(brandName)}</span>
+                            <div class="bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200">${phoneLogo}</div>
+                        </div>
+                        <div class="bg-emerald-950 text-white rounded-lg border border-emerald-500/40 p-2 space-y-1">
+                            <p class="text-[8px] font-black text-emerald-300 uppercase">🏊‍♂️ MOCKUP VENUE KOLAM</p>
+                            <div class="grid grid-cols-2 gap-1 text-[7px] font-bold">
+                                <span class="bg-white/10 px-1.5 py-0.5 rounded">🏁 Jembatan Start</span>
+                                <span class="bg-white/10 px-1.5 py-0.5 rounded">👕 Jersey Panitia</span>
+                                <span class="bg-white/10 px-1.5 py-0.5 rounded">📸 Entrance 3D</span>
+                                <span class="bg-white/10 px-1.5 py-0.5 rounded">🏆 UPP Podium</span>
+                                <span class="bg-white/10 px-1.5 py-0.5 rounded">🚩 Umbul-Umbul</span>
+                                <span class="bg-amber-400 text-slate-950 font-black px-1.5 py-0.5 rounded">⛺ Booth 3×3m</span>
                             </div>
                         </div>
                     </div>
