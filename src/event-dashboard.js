@@ -444,8 +444,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             generateFramedQR(publicResultLink, `QR_LiveResult_${eventTitle.replace(/\s+/g, '_')}.png`, eventTitle, "Scan Untuk Live Result");
         });
 
-        // LINK TIKET HTM PENONTON
-        const publicTicketLink = `https://${eventData.subdomain}.f1swimming.com/tiket?id=${currentEventId}`;
+        // Link Event Handbook Kontingen PENONTON
+        const publicTicketLink = `https://${eventData.subdomain}.f1swimming.com/event-handbook.html?id=${currentEventId}`;
         const ticketLinkInput = document.getElementById('publicTicketLinkInput');
         if (ticketLinkInput) ticketLinkInput.value = publicTicketLink;
 
