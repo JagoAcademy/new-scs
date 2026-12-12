@@ -582,7 +582,8 @@ function renderHandbookForClub(clubKey) {
             ${(() => {
                 if (!eventSponsors || eventSponsors.length === 0) return '';
                 const mains = eventSponsors.filter(s => s._tier === 'main');
-                const others = eventSponsors.filter(s => s._tier !== 'main');
+                const others = eventSponsors.filter(s => ['platinum', 'gold', 'silver'].includes(s._tier));
+                const bronzes = eventSponsors.filter(s => s._tier === 'bronze');
                 return `
                     <div class="w-full max-w-lg mx-auto space-y-2.5 pt-2">
                         ${mains.length > 0 ? `
@@ -601,6 +602,13 @@ function renderHandbookForClub(clubKey) {
                             </div>` : ''}
                     </div>`;
             })()}
+${bronzes.length > 0 ? `
+                            <div class="pt-2 border-t border-slate-200">
+                                <span class="text-[8px] font-black text-orange-700/80 uppercase tracking-widest block mb-1">🥉 Bronze &amp; Supporting Partners</span>
+                                <div class="flex items-center justify-center gap-3 flex-wrap">
+                                    ${bronzes.map(sp => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-5 w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+                                </div>
+                            </div>` : ''}
             <div class="w-full pt-4 border-t border-slate-200 text-[10px] text-slate-400 flex justify-between">
                 <span>Berisi Hasil Technical Meeting & Indeks Halaman Buku Acara</span>
                 <span class="font-bold text-slate-600">Halaman 1</span>

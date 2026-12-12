@@ -1,6 +1,7 @@
 import { supabaseClient } from '../src/supabase.js';
 
-const CACHE_PREFIX = 'f1s_startlist_offline_v1_';
+const CACHE_PREFIX = 'f1s_startlist_offline_v2_';
+let loadedPrintSponsors = [];
 const ASSET_CACHE_NAME = 'f1s-startlist-assets-v1';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -28,8 +29,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (eventError) throw eventError;
 
-        // 2. Tarik Data Sponsor
-        const sponsors = await fetchSponsorsData(currentEventId);
+        // 2. Tarik Data Sponsor (5 Tier)
+        const sponsors = await fetchSponsorsData(currentEventId, eventData?.config?.sponsor_tiers || {});
 
         // 3. Tarik Data Formasi (event_heats)
         const { data: heats, error: heatsError } = await supabaseClient
@@ -60,7 +61,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const cached = loadOfflineCache(currentEventId);
         if (cached && cached.eventData) {
             renderEventHeader(cached.eventData);
-            renderSponsorsDOM(cached.sponsors || []);
+            const cachedTiers = cached.eventData?.config?.sponsor_tiers || {};
+            const enrichedCached = (cached.sponsors || []).map(sp => ({
+                ...sp,
+                _tier: String(sp._tier || cachedTiers[String(sp.id)] || 'silver').toLowerCase()
+            }));
+            renderSponsorsDOM(enrichedCached);
             renderHeatsDOM(cached.heats || []);
             updateStatusBadge('offline', cached.savedAt);
         } else {
@@ -192,13 +198,18 @@ function renderEventHeader(eventData) {
     document.getElementById('coverLocation').innerText = teksLokasiLengkap || 'Lokasi belum dikonfirmasi';
 }
 
-async function fetchSponsorsData(eventId) {
+function getPrintTierRank(tier) {
+    const map = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+    return map[String(tier || '').toLowerCase()] || 4;
+}
+
+async function fetchSponsorsData(eventId, configTiers = {}) {
     try {
         const { data: linkData } = await supabaseClient
             .from('event_sponsors')
-            .select('sponsor_ids')
+            .select('*')
             .eq('event_id', eventId)
-            .single();
+            .maybeSingle();
 
         if (!linkData || !linkData.sponsor_ids || linkData.sponsor_ids.length === 0) {
             return [];
@@ -209,7 +220,11 @@ async function fetchSponsorsData(eventId) {
             .select('*')
             .in('id', linkData.sponsor_ids);
 
-        return sponsors || [];
+        const mergedTiers = { ...(configTiers || {}), ...(linkData?.sponsor_tiers || {}) };
+        return (sponsors || []).map(sp => ({
+            ...sp,
+            _tier: String(mergedTiers[String(sp.id)] || 'silver').toLowerCase()
+        })).sort((a, b) => getPrintTierRank(a._tier) - getPrintTierRank(b._tier));
     } catch (err) {
         console.error("Gagal mengambil sponsor:", err);
         return [];
@@ -218,26 +233,131 @@ async function fetchSponsorsData(eventId) {
 
 function renderSponsorsDOM(sponsors) {
     const coverSponsorDiv = document.getElementById('coverSponsors');
+    const mainSponsorDiv = document.getElementById('coverMainSponsor');
+    const bronzeFooterDiv = document.getElementById('coverBronzeFooter');
+    const contentHeaderDiv = document.getElementById('contentMainSponsorHeader');
+    const repeatHeaderDiv = document.getElementById('repeatMainSponsorHeader');
     if (!coverSponsorDiv) return;
 
     if (!sponsors || sponsors.length === 0) {
+        loadedPrintSponsors = [];
         coverSponsorDiv.innerHTML = `<span class="text-xs text-slate-300 font-bold italic">Tanpa Dukungan Sponsor</span>`;
+        if (mainSponsorDiv) mainSponsorDiv.classList.add('hidden');
+        if (bronzeFooterDiv) bronzeFooterDiv.classList.add('hidden');
+        if (contentHeaderDiv) contentHeaderDiv.classList.add('hidden');
+        if (repeatHeaderDiv) repeatHeaderDiv.classList.add('hidden');
         return;
     }
 
-    let spHtml = '';
-    sponsors.forEach(sp => {
+    const enriched = sponsors.map(sp => ({
+        ...sp,
+        _tier: String(sp._tier || 'silver').toLowerCase()
+    })).sort((a, b) => getPrintTierRank(a._tier) - getPrintTierRank(b._tier));
+
+    loadedPrintSponsors = enriched;
+
+    const mainList = enriched.filter(s => s._tier === 'main');
+    const platinumList = enriched.filter(s => s._tier === 'platinum');
+    const goldList = enriched.filter(s => s._tier === 'gold');
+    const silverList = enriched.filter(s => s._tier === 'silver');
+    const bronzeList = enriched.filter(s => s._tier === 'bronze');
+
+    const renderLogo = (sp) => {
         const imgSrc = sp.offline_data_url || sp.logo_url;
         const safeName = String(sp.sponsor_name || 'SPONSOR').replace(/'/g, "\\'");
-        spHtml += `
-            <img src="${imgSrc}" 
-                 alt="${sp.sponsor_name}" 
-                 class="transition-transform hover:scale-105"
-                 onerror="this.onerror=null; this.outerHTML='<div class=\\'bg-white border border-slate-200 px-4 py-2 rounded shadow-sm text-sm font-black text-slate-400 uppercase\\'>${safeName}</div>';">
-        `;
+        return `
+            <div class="flex flex-col items-center justify-center">
+                <img src="${imgSrc}"
+                     alt="${sp.sponsor_name}"
+                     class="transition-transform hover:scale-105"
+                     onerror="this.onerror=null; this.outerHTML='<div class=\\'bg-white border border-slate-200 px-3 py-1.5 rounded shadow-xs text-xs font-black text-slate-600 uppercase\\'>${safeName}</div>';">
+            </div>`;
+    };
+
+    if (mainSponsorDiv) {
+        if (mainList.length > 0) {
+            mainSponsorDiv.classList.remove('hidden');
+            mainSponsorDiv.innerHTML = `
+                <div class="sponsor-main-banner">
+                    <span class="inline-block bg-amber-500 text-slate-950 text-[9px] font-black px-3 py-0.5 rounded-full uppercase tracking-widest mb-2.5">
+                        👑 PRESENTED BY • MAIN SPONSOR
+                    </span>
+                    <div class="flex items-center justify-center gap-8 flex-wrap">
+                        ${mainList.map(sp => `
+                            <div class="flex flex-col items-center">
+                                ${renderLogo(sp)}
+                                <span class="text-[10px] font-black text-slate-700 uppercase tracking-wider mt-1.5">${sp.sponsor_name}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        } else {
+            mainSponsorDiv.classList.add('hidden');
+        }
+    }
+
+    const headerBadgesHtml = mainList.length > 0
+        ? `<span class="text-[8px] font-black text-amber-700 uppercase tracking-wider">Presented By:</span>` +
+          mainList.map(sp => `<img src="${sp.offline_data_url || sp.logo_url}" alt="${sp.sponsor_name}" class="h-7 w-auto max-w-[90px] object-contain" onerror="this.style.display='none'">`).join('')
+        : '';
+
+    [contentHeaderDiv, repeatHeaderDiv].forEach(el => {
+        if (!el) return;
+        if (mainList.length > 0) {
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+            el.innerHTML = headerBadgesHtml;
+        } else {
+            el.classList.add('hidden');
+        }
     });
 
-    coverSponsorDiv.innerHTML = spHtml;
+    let tieredHtml = '<div class="w-full space-y-4">';
+    if (platinumList.length > 0) {
+        tieredHtml += `
+            <div class="space-y-1.5">
+                <p class="text-[9px] font-black text-cyan-700 uppercase tracking-widest">💎 Platinum Partners</p>
+                <div class="sponsor-platinum-logos flex items-center justify-center gap-6 flex-wrap">
+                    ${platinumList.map(renderLogo).join('')}
+                </div>
+            </div>`;
+    }
+    if (goldList.length > 0) {
+        tieredHtml += `
+            <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                <p class="text-[9px] font-black text-amber-700 uppercase tracking-widest">🥇 Gold Partners</p>
+                <div class="sponsor-gold-logos flex items-center justify-center gap-5 flex-wrap">
+                    ${goldList.map(renderLogo).join('')}
+                </div>
+            </div>`;
+    }
+    if (silverList.length > 0) {
+        tieredHtml += `
+            <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                <p class="text-[8px] font-black text-slate-500 uppercase tracking-widest">🥈 Silver Partners</p>
+                <div class="sponsor-supporting-logos flex items-center justify-center gap-4 flex-wrap">
+                    ${silverList.map(renderLogo).join('')}
+                </div>
+            </div>`;
+    }
+    tieredHtml += '</div>';
+    coverSponsorDiv.innerHTML = tieredHtml;
+
+    if (bronzeFooterDiv) {
+        if (bronzeList.length > 0) {
+            bronzeFooterDiv.classList.remove('hidden');
+            bronzeFooterDiv.classList.add('flex');
+            bronzeFooterDiv.innerHTML = `
+                <p class="text-[8px] font-black text-orange-700/80 uppercase tracking-widest">🥉 Bronze &amp; In-Kind Partners</p>
+                <div class="sponsor-bronze-footer-logos flex items-center justify-center gap-4 flex-wrap">
+                    ${bronzeList.map(renderLogo).join('')}
+                </div>
+            `;
+        } else {
+            bronzeFooterDiv.classList.add('hidden');
+        }
+    }
 }
 
 function renderHeatsDOM(heats) {
@@ -262,11 +382,21 @@ function renderHeatsDOM(heats) {
     });
 
     // Render ke Kertas A4 (Aturan kolom identik mutlak dengan book.js)
+    const topTierSesiSponsors = loadedPrintSponsors.filter(s => s._tier === 'main' || s._tier === 'platinum');
+    const sesiSponsorStrip = topTierSesiSponsors.length > 0
+        ? `<div class="bg-amber-50/80 border border-amber-200 px-3 py-1.5 mb-4 -mt-3 rounded-b-md flex items-center justify-between gap-2">
+            <span class="text-[8px] font-black text-amber-900 uppercase tracking-widest">👑 Session Presented By:</span>
+            <div class="flex items-center gap-3 flex-wrap">
+                ${topTierSesiSponsors.map(sp => `<img src="${sp.offline_data_url || sp.logo_url}" alt="${sp.sponsor_name}" class="${sp._tier === 'main' ? 'h-6' : 'h-4'} w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+            </div>
+           </div>`
+        : '';
+
     Object.keys(groupedBySesi).forEach(sesiName => {
         container.innerHTML += `
         <div class="bg-slate-800 text-white p-2 text-center font-black uppercase tracking-widest text-sm mb-4 mt-8 print:mt-4 rounded-md print:rounded-none print:border-y-2 print:border-black print:bg-transparent print:text-black">
             --- ${sesiName} ---
-        </div>`;
+        </div>${sesiSponsorStrip}`;
 
         let html = '';
         groupedBySesi[sesiName].forEach(heat => {
@@ -319,6 +449,18 @@ function renderHeatsDOM(heats) {
         });
         container.innerHTML += html;
     });
+
+    const bronzeFooterSponsors = loadedPrintSponsors.filter(s => s._tier === 'bronze');
+    if (bronzeFooterSponsors.length > 0) {
+        container.innerHTML += `
+            <div class="avoid-break mt-8 pt-4 border-t-2 border-slate-300 flex flex-col items-center gap-2">
+                <span class="text-[8px] font-black text-orange-700/80 uppercase tracking-widest">🥉 Bronze &amp; Supporting Partners</span>
+                <div class="flex items-center justify-center gap-4 flex-wrap">
+                    ${bronzeFooterSponsors.map(sp => `<img src="${sp.offline_data_url || sp.logo_url}" alt="${sp.sponsor_name}" class="h-6 w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+                </div>
+            </div>
+        `;
+    }
 }
 
 async function cachePageAssetsForOffline() {

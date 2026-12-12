@@ -287,11 +287,13 @@ async function renderCoverSponsors() {
         const coverSponsorDiv = document.getElementById('coverSponsors');
         const mainSponsorDiv = document.getElementById('coverMainSponsor');
         const contentHeaderDiv = document.getElementById('contentMainSponsorHeader');
+        const bronzeFooterDiv = document.getElementById('coverBronzeFooter');
 
         if (!linkData || !linkData.sponsor_ids || linkData.sponsor_ids.length === 0) {
             coverSponsorDiv.innerHTML = `<span class="text-xs text-slate-300 font-bold italic">Tanpa Dukungan Sponsor</span>`;
             if (mainSponsorDiv) mainSponsorDiv.classList.add('hidden');
             if (contentHeaderDiv) contentHeaderDiv.classList.add('hidden');
+            if (bronzeFooterDiv) bronzeFooterDiv.classList.add('hidden');
             return;
         }
 
@@ -320,7 +322,8 @@ async function renderCoverSponsors() {
         const mainList = enriched.filter(s => s._tier === 'main');
         const platinumList = enriched.filter(s => s._tier === 'platinum');
         const goldList = enriched.filter(s => s._tier === 'gold');
-        const supportingList = enriched.filter(s => s._tier === 'silver' || s._tier === 'bronze');
+        const silverList = enriched.filter(s => s._tier === 'silver');
+        const bronzeList = enriched.filter(s => s._tier === 'bronze');
 
         const renderLogoItem = (sp, imgCls) => `
             <div class="flex flex-col items-center justify-center">
@@ -387,18 +390,33 @@ async function renderCoverSponsors() {
                 </div>
             `;
         }
-        if (supportingList.length > 0) {
+        if (silverList.length > 0) {
             tieredHtml += `
                 <div class="space-y-1.5 pt-2 border-t border-slate-100">
-                    <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Silver & Supporting Partners</p>
+                    <p class="text-[8px] font-black text-slate-500 uppercase tracking-widest">🥈 Silver Partners</p>
                     <div class="sponsor-supporting-logos flex items-center justify-center gap-4 flex-wrap">
-                        ${supportingList.map(sp => renderLogoItem(sp, '')).join('')}
+                        ${silverList.map(sp => renderLogoItem(sp, '')).join('')}
                     </div>
                 </div>
             `;
         }
         tieredHtml += '</div>';
         coverSponsorDiv.innerHTML = tieredHtml;
+
+        if (bronzeFooterDiv) {
+            if (bronzeList.length > 0) {
+                bronzeFooterDiv.classList.remove('hidden');
+                bronzeFooterDiv.classList.add('flex');
+                bronzeFooterDiv.innerHTML = `
+                    <p class="text-[8px] font-black text-orange-700/80 uppercase tracking-widest">🥉 Bronze &amp; In-Kind Partners</p>
+                    <div class="sponsor-bronze-footer-logos flex items-center justify-center gap-4 flex-wrap">
+                        ${bronzeList.map(sp => renderLogoItem(sp, '')).join('')}
+                    </div>
+                `;
+            } else {
+                bronzeFooterDiv.classList.add('hidden');
+            }
+        }
     } catch (err) {
         console.error("Gagal merender sponsor cover:", err);
     }
@@ -970,13 +988,13 @@ function renderKertasA4() {
         });
     });
 
-    const footerSponsors = loadedEventSponsors.filter(s => ['main', 'platinum', 'gold'].includes(s._tier));
-    if (footerSponsors.length > 0) {
+    const bronzeFooterSponsors = loadedEventSponsors.filter(s => s._tier === 'bronze');
+    if (bronzeFooterSponsors.length > 0) {
         container.innerHTML += `
             <div class="avoid-break mt-8 pt-4 border-t-2 border-slate-300 flex flex-col items-center gap-2">
-                <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Official Event Partners</span>
-                <div class="flex items-center justify-center gap-5 flex-wrap">
-                    ${footerSponsors.map(sp => `<img src="${sp.logo_url}" alt="${sp.sponsor_name}" class="${sp._tier === 'main' ? 'h-9' : (sp._tier === 'platinum' ? 'h-7' : 'h-5')} w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+                <span class="text-[8px] font-black text-orange-700/80 uppercase tracking-widest">🥉 Bronze &amp; Supporting Partners</span>
+                <div class="flex items-center justify-center gap-4 flex-wrap">
+                    ${bronzeFooterSponsors.map(sp => `<img src="${sp.logo_url}" alt="${sp.sponsor_name}" class="h-6 w-auto object-contain" onerror="this.style.display='none'">`).join('')}
                 </div>
             </div>
         `;
