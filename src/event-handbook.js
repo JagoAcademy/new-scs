@@ -193,6 +193,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 showAlert('Pilih nama klub terlebih dahulu sebelum mencetak PDF.', 'error');
                 return;
             }
+            const activeClub = clubList.find((c) => c.key === selectedClubKey);
+            if (activeClub) {
+                document.title = `Handbook ${activeClub.name} | F1Swimming`;
+            }
             window.print();
         };
     }
@@ -409,6 +413,8 @@ function renderHandbookForClub(clubKey) {
     const club = clubList.find((c) => c.key === clubKey);
     const area = el('handbookPrintArea');
     if (!club || !area) return;
+
+    document.title = `Handbook ${club.name} | F1Swimming`;
 
     const cfg = eventRecord.config || {};
     const rawDate = eventRecord.start_date || eventRecord.event_date || '';
