@@ -7,6 +7,7 @@ let registrations = [];
 let eventHeats = [];
 let clubList = [];
 let selectedClubKey = '';
+let hideSponsorLogos = false;
 let registeredClubLogos = new Map(); // normalized club name -> logo_url / dataUrl
 let eventPageMap = new Map(); // event_number -> pageNumber (dimulai hal. 2 setelah cover buku acara)
 let isVerifiedEventMaker = false;
@@ -199,6 +200,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             window.print();
         };
+    }
+
+    const toggleSponsor = el('toggleHideSponsor');
+    if (toggleSponsor) {
+        hideSponsorLogos = toggleSponsor.checked;
+        toggleSponsor.addEventListener('change', () => {
+            hideSponsorLogos = toggleSponsor.checked;
+            if (selectedClubKey) {
+                renderHandbookForClub(selectedClubKey);
+            }
+        });
     }
 
     const formTm = el('formSaveTm');
@@ -599,7 +611,7 @@ function renderHandbookForClub(clubKey) {
             </div>
 
             ${(() => {
-                if (!eventSponsors || eventSponsors.length === 0) return '';
+                if (hideSponsorLogos || !eventSponsors || eventSponsors.length === 0) return '';
                 const mains = eventSponsors.filter(s => s._tier === 'main');
                 const others = eventSponsors.filter(s => ['platinum', 'gold', 'silver'].includes(s._tier));
                 const bronzes = eventSponsors.filter(s => s._tier === 'bronze');
