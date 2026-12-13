@@ -1746,9 +1746,12 @@ function getFilteredKuotaRows() {
     return cachedKuotaRows.filter(r => {
         const isLimited = r.kuota > 0;
         const isFull = isLimited && r.sisa === 0;
+        const isEmpty = isLimited && r.terpakai === 0;
         const isLow = isLimited && r.sisa > 0 && r.sisa <= Math.max(3, Math.ceil(r.kuota * 0.2));
 
         if (mode === 'limited' && !isLimited) return false;
+        if (mode === 'empty' && !isEmpty) return false;
+        if (mode === 'full' && !isFull) return false;
         if (mode === 'low_full' && !(isFull || isLow)) return false;
         if (mode === 'available' && isFull) return false;
 
@@ -1766,12 +1769,14 @@ function renderModalMonitorKuota() {
     if (!container) return;
 
     const limitedRows = cachedKuotaRows.filter(r => r.kuota > 0);
+    const emptyCount = limitedRows.filter(r => r.terpakai === 0).length;
     const fullCount = limitedRows.filter(r => r.sisa === 0).length;
     const lowCount = limitedRows.filter(r => r.sisa > 0 && r.sisa <= Math.max(3, Math.ceil(r.kuota * 0.2))).length;
 
     if (bar) {
         bar.innerHTML = `
             <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300">Kategori Berkuota: ${limitedRows.length}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-cyan-100 text-cyan-800">Belum Terisi: ${emptyCount}</span>
             <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800">Menipis: ${lowCount}</span>
             <span class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700">Penuh: ${fullCount}</span>
         `;
