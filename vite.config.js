@@ -2,7 +2,14 @@ import { defineConfig } from 'vite';
 import { resolve } from 'path';
 
 export default defineConfig({
+  esbuild: {
+    drop: ['console', 'debugger'],
+    legalComments: 'none',
+  },
   build: {
+    sourcemap: false,
+    minify: 'esbuild',
+    cssMinify: true,
     rollupOptions: {
       input: {
         "event-pitch-print": "event-pitch-print.html",
