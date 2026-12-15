@@ -76,7 +76,7 @@ function injectPortraitAndPrintStyles() {
             display: none;
         }
 
-        /* Mode Print to PDF: Full-Bleed Colorful A4 Portrait */
+        /* Mode Print to PDF: Full-Bleed Colorful A4 Portrait (1 Slide = 1 Halaman) */
         @media print {
             @page {
                 size: A4 portrait;
@@ -90,10 +90,17 @@ function injectPortraitAndPrintStyles() {
             html, body {
                 width: 210mm !important;
                 height: auto !important;
+                min-height: 0 !important;
                 overflow: visible !important;
                 margin: 0 !important;
                 padding: 0 !important;
-                background: #0f172a !important;
+                background: #ffffff !important;
+                display: block !important;
+            }
+            body > * {
+                height: auto !important;
+                min-height: 0 !important;
+                overflow: visible !important;
             }
             header, nav, footer,
             #prevBtn, #nextBtn, #slideDotsContainer,
@@ -102,9 +109,10 @@ function injectPortraitAndPrintStyles() {
                 display: none !important;
             }
             #deck {
-                max-width: 100% !important;
-                width: 100% !important;
+                max-width: 210mm !important;
+                width: 210mm !important;
                 height: auto !important;
+                min-height: 0 !important;
                 overflow: visible !important;
                 display: block !important;
                 padding: 0 !important;
@@ -117,17 +125,18 @@ function injectPortraitAndPrintStyles() {
                 flex-direction: column !important;
                 justify-content: space-between !important;
                 width: 210mm !important;
-                height: 297mm !important;
-                min-height: 297mm !important;
-                max-height: 297mm !important;
-                padding: 14mm 16mm !important;
+                height: 296mm !important;
+                min-height: 296mm !important;
+                max-height: 296mm !important;
+                padding: 13mm 15mm !important;
                 margin: 0 !important;
                 border-radius: 0 !important;
                 box-sizing: border-box !important;
                 overflow: hidden !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
                 page-break-after: always !important;
                 break-after: page !important;
-                break-inside: avoid !important;
             }
             #deck .slide:last-child {
                 page-break-after: auto !important;
