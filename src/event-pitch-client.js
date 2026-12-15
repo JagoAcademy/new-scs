@@ -195,7 +195,13 @@ function injectPrintButtonInHeader() {
     btn.title = 'Simpan / Cetak Proposal ke PDF';
     btn.className = 'no-print px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-300 text-[11px] font-black tracking-wide transition cursor-pointer shrink-0';
     btn.innerHTML = '📄 PDF';
-    btn.addEventListener('click', () => window.print());
+    btn.addEventListener('click', () => {
+        const currentSlug = resolveSlug();
+        const target = currentSlug
+            ? `/event-pitch-print.html?brand=${encodeURIComponent(currentSlug)}`
+            : '/event-pitch-print.html';
+        window.location.href = target;
+    });
 
     pillContainer.parentElement.insertBefore(btn, pillContainer);
 }
