@@ -726,6 +726,22 @@ function bindEvents() {
 
     document.getElementById('btnSaveDeck').addEventListener('click', saveDeckToSupabase);
 
+    
+    const btnCopyAdmin = document.getElementById("btnCopyLink");
+    if (btnCopyAdmin && !document.getElementById("btnPrintPdfAdmin")) {
+        const btnPdf = document.createElement("button");
+        btnPdf.id = "btnPrintPdfAdmin";
+        btnPdf.type = "button";
+        btnPdf.className = "px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-xs font-black transition";
+        btnPdf.innerHTML = "📄 Print / PDF";
+        btnPdf.addEventListener("click", () => {
+            const slug = document.getElementById("inputPitchSlug").value.trim().toLowerCase();
+            if (!slug) return alert("Pilih atau simpan deck brand terlebih dahulu!");
+            window.open("/event-pitch-client.html?brand=" + encodeURIComponent(slug) + "&print=1", "_blank");
+        });
+        btnCopyAdmin.parentElement.insertBefore(btnPdf, btnCopyAdmin.nextSibling);
+    }
+  
     document.getElementById('btnCopyLink').addEventListener('click', () => {
         const slug = document.getElementById('inputPitchSlug').value.trim();
         const url = `https://f1swimming.com/event-pitch/${slug}`;
