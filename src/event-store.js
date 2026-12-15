@@ -700,7 +700,7 @@ function renderMerchCatalog() {
     el('merchCountBadge').textContent = `${merchProducts.length} produk`;
     if (merchProducts.length === 0) {
         grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
-            Belum ada merchandise yang diunggah panitia untuk event ini.
+            Belum ada produk Official Store (Merchandise) yang diunggah panitia untuk event ini.
         </div>`;
         return;
     }
@@ -1124,13 +1124,13 @@ function resetStoreItemForm(cat = activeAdminSubTab) {
         el('lblStoreItemQty').textContent = 'Jumlah Slot Tersedia *';
         el('adminListTitle').textContent = 'Daftar Paket Booth Aktif';
     } else {
-        el('formStoreItemTitle').textContent = '+ Tambah Produk Merchandise';
+        el('formStoreItemTitle').textContent = '+ Tambah Produk Official Store (Merchandise)';
         el('lblStoreItemName').textContent = 'Nama Produk *';
         el('inpStoreItemName').placeholder = 'Contoh: Kaos Official Event';
         el('lblStoreItemVariant').textContent = 'Varian / Ukuran';
         el('inpStoreItemVariant').placeholder = 'Contoh: Size S, M, L, XL';
         el('lblStoreItemQty').textContent = 'Stok Qty *';
-        el('adminListTitle').textContent = 'Daftar Produk Merch Aktif';
+        el('adminListTitle').textContent = 'Daftar Produk Official Store (Merchandise) Aktif';
     }
 }
 
