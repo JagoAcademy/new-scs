@@ -1,3 +1,30 @@
+/* __placementVisualGalleryInjected */
+
+function __buildPlacementClientVisuals(slide, brandName) {
+    const imgs = Array.isArray(slide?.images)
+        ? slide.images.filter(Boolean)
+        : (slide?.imageUrl ? [slide.imageUrl] : []);
+    const caps = Array.isArray(slide?.imageCaptions) ? slide.imageCaptions : [];
+    const layout = String(slide?.layout || '');
+    const isPlacementEx = layout.startsWith('placement_') && layout !== 'placement_overview_12';
+    if (imgs.length === 0 && !isPlacementEx) return '';
+    if (imgs.length === 0 && isPlacementEx) {
+        return `<div class="w-full max-w-3xl mx-auto mt-4 p-6 rounded-2xl border-2 border-dashed border-white/25 bg-white/5 text-center">
+            <p class="text-sm font-black uppercase">Contoh Visual Placement (${brandName || 'Partner Brand'})</p>
+            <p class="text-xs opacity-75 mt-1">Mockup visual untuk titik placement ini sedang disiapkan.</p>
+        </div>`;
+    }
+    const cols = imgs.length === 1 ? 'grid-cols-1 max-w-3xl' : imgs.length === 2 ? 'grid-cols-1 sm:grid-cols-2 max-w-4xl' : 'grid-cols-1 sm:grid-cols-3 max-w-5xl';
+    return `<div class="grid ${cols} gap-3 mx-auto mt-4 w-full">
+        ${imgs.map((url, idx) => `
+            <a href="${url}" target="_blank" title="Klik untuk perbesar gambar" class="block relative rounded-2xl overflow-hidden border border-white/20 bg-slate-950/60 shadow-2xl group">
+                <img src="${url}" class="w-full max-h-[44vh] sm:max-h-[50vh] object-contain mx-auto">
+                ${caps[idx] ? `<span class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-950/85 text-cyan-300 border border-cyan-400/40 text-[10px] font-black uppercase">${caps[idx]}</span>` : ''}
+            </a>
+        `).join('')}
+    </div>`;
+}
+
 import { supabaseClient } from './supabase.js';
 
 const DEFAULT_ADMIN_ADS_WA = '6285185223186';
@@ -297,7 +324,7 @@ function renderAllSlides(rawCpWa) {
                         <p class="text-xs md:text-sm font-black tracking-widest uppercase ${p.accentText} mt-2">PT. Teknologi Prestasi Indonesia • <span class="underline">www.f1swimming.com</span></p>
                     </div>
 
-                    ${items.length > 0 ? `
+                    ${__buildPlacementClientVisuals(slide, typeof deckData !== "undefined" ? deckData.brandName : "")}${items.length > 0 ? `
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 text-left max-w-4xl mx-auto w-full">
                             ${items.map((it, i) => `
                                 <div class="${p.cardClass} p-6 rounded-3xl border shadow-xl">

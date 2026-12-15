@@ -18,156 +18,120 @@ const TWELVE_PLACEMENTS = [
         num: '01',
         name: 'Buku Acara Resmi',
         category: 'DIGITAL & CETAK',
-        titleTemplate: 'Buku Acara Resmi — {brand}',
-        subtitleTemplate: 'Dicetak dan diakses di ribuan smartphone atlet, pelatih, serta orang tua selama seluruh rangkaian perlombaan.',
-        defaultCaption: 'Mockup Buku Acara Resmi',
-        items: [
-            { tag: 'FORMAT', heading: 'Cetak & Digital PDF', desc: 'Dibagikan ke seluruh kontingen & panitia resmi' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Semua Tier (Main – Bronze)', desc: 'Ukuran & posisi halaman disesuaikan tier sponsor' }
-        ]
+        shortDesc: 'Dicetak & diakses di ribuan device atlet, pelatih, dan orang tua.',
+        exampleTitle: 'Contoh 01 — Buku Acara Resmi ({brand})',
+        exampleSubtitle: 'Tampilan penempatan logo {brand} pada halaman Buku Acara Resmi (cetak & digital PDF).',
+        defaultCaption: 'Contoh Buku Acara Resmi'
     },
     {
         layout: 'placement_02',
         num: '02',
         name: 'Team Handbook Klub',
         category: 'DIGITAL & CETAK',
-        titleTemplate: 'Team Handbook Klub — {brand}',
-        subtitleTemplate: 'Dokumen panduan wajib setiap kontingen klub yang dicetak dan dibuka berulang kali di ribuan perangkat.',
-        defaultCaption: 'Mockup Team Handbook Klub',
-        items: [
-            { tag: 'FORMAT', heading: 'Dokumen Resmi Kontingen', desc: 'Pegangan utama manajer & pelatih tiap klub peserta' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Tier Silver ke Atas', desc: 'Silver (S), Gold (M), Platinum (L), Main (XL)' }
-        ]
+        shortDesc: 'Dokumen panduan resmi tiap kontingen, dicetak & dibuka di ribuan device.',
+        exampleTitle: 'Contoh 02 — Team Handbook Klub ({brand})',
+        exampleSubtitle: 'Tampilan logo {brand} pada buku pegangan resmi pelatih dan manajer kontingen.',
+        defaultCaption: 'Contoh Team Handbook Klub'
     },
     {
         layout: 'placement_03',
         num: '03',
         name: 'Sertifikat & E-Sertifikat',
         category: 'DOKUMEN PRESTASI',
-        titleTemplate: 'Sertifikat & E-Sertifikat — {brand}',
-        subtitleTemplate: 'Dicetak ribuan lembar dan diunduh secara digital sebagai dokumen prestasi resmi yang disimpan jangka panjang oleh atlet & orang tua.',
-        defaultCaption: 'Mockup Sertifikat & E-Sertifikat',
-        items: [
-            { tag: 'DAYA SIMPAN', heading: 'Arsip Prestasi Permanen', desc: 'Disimpan & dipajang keluarga atlet sebagai bukti kejuaraan' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Platinum & Main Sponsor', desc: 'Logo resmi berdampingan dengan penyelenggara' }
-        ]
+        shortDesc: 'Dicetak ribuan lembar sebagai dokumen prestasi resmi yang disimpan atlet.',
+        exampleTitle: 'Contoh 03 — Sertifikat & E-Sertifikat ({brand})',
+        exampleSubtitle: 'Tampilan logo {brand} pada sertifikat prestasi resmi yang disimpan jangka panjang oleh atlet & orang tua.',
+        defaultCaption: 'Contoh Sertifikat & E-Sertifikat'
     },
     {
         layout: 'placement_04',
         num: '04',
         name: 'Live Result Real-Time',
         category: 'HIGH TRAFFIC DIGITAL',
-        titleTemplate: 'Live Result Real-Time — {brand}',
-        subtitleTemplate: 'Halaman hasil lomba real-time di f1swimming.com yang di-refresh puluhan ribu kali sepanjang acara oleh orang tua & pelatih.',
-        defaultCaption: 'Mockup Banner Live Result',
-        items: [
-            { tag: 'TRAFIK', heading: 'Puluhan Ribu Refresh', desc: 'Momen puncak perhatian orang tua menunggu catatan waktu anak' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Semua Tier (Main – Bronze)', desc: 'Banner & logo interaktif langsung di layar HP' }
-        ]
+        shortDesc: 'Di-refresh puluhan ribu kali sepanjang lomba oleh orang tua & pelatih.',
+        exampleTitle: 'Contoh 04 — Live Result Real-Time ({brand})',
+        exampleSubtitle: 'Tampilan banner logo {brand} di halaman hasil lomba real-time f1swimming.com.',
+        defaultCaption: 'Contoh Banner Live Result'
     },
     {
         layout: 'placement_05',
         num: '05',
         name: 'Live Medal Standing',
         category: 'HIGH TRAFFIC DIGITAL',
-        titleTemplate: 'Live Medal Standing — {brand}',
-        subtitleTemplate: 'Klasemen perolehan medali antar klub yang dipantau dan di-refresh puluhan ribu kali hingga upacara penutupan.',
-        defaultCaption: 'Mockup Live Medal Standing',
-        items: [
-            { tag: 'ENGAGEMENT', heading: 'Pantauan Klasemen Klub', desc: 'Diakses intensif oleh pelatih, official, dan pendukung klub' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Tier Gold ke Atas', desc: 'Gold (M), Platinum (L), & Main Sponsor (XL)' }
-        ]
+        shortDesc: 'Klasemen medali klub yang di-refresh puluhan ribu kali hingga penutupan.',
+        exampleTitle: 'Contoh 05 — Live Medal Standing ({brand})',
+        exampleSubtitle: 'Tampilan banner logo {brand} pada halaman klasemen perolehan medali antar klub.',
+        defaultCaption: 'Contoh Live Medal Standing'
     },
     {
         layout: 'placement_06',
         num: '06',
         name: 'Jembatan Start / Starting Block',
         category: 'VENUE KOLAM UTAMA',
-        titleTemplate: 'Jembatan Start / Starting Block — {brand}',
-        subtitleTemplate: 'Titik fokus utama kamera dokumentasi dan pandangan seluruh penonton setiap kali aba-aba start perlombaan dimulai.',
-        defaultCaption: 'Mockup Jembatan Start / Starting Block',
-        items: [
-            { tag: 'VISIBILITAS', heading: 'Center of Attention Kolam', desc: 'Masuk dalam ribuan foto & video start seluruh nomor lomba' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Platinum & Main Sponsor', desc: 'Branding eksklusif di area start lintasan' }
-        ]
+        shortDesc: 'Titik fokus utama kamera & pandangan penonton di setiap start lomba.',
+        exampleTitle: 'Contoh 06 — Jembatan Start / Starting Block ({brand})',
+        exampleSubtitle: 'Tampilan branding logo {brand} pada area Jembatan Start & Starting Block lintasan kolam.',
+        defaultCaption: 'Contoh Jembatan Start'
     },
     {
         layout: 'placement_07',
         num: '07',
         name: 'Jersey Resmi Panitia',
         category: 'VENUE KOLAM',
-        titleTemplate: 'Jersey Resmi Panitia — {brand}',
-        subtitleTemplate: 'Eksposur brand bergerak sepanjang hari di seluruh area kolam, lintasan, meja juri, dan ruang koordinasi.',
-        defaultCaption: 'Mockup Jersey Resmi Panitia',
-        items: [
-            { tag: 'MOBILITAS', heading: 'Eksposur Penuh Sepanjang Hari', desc: 'Dikenakan seluruh panitia & petugas lapangan' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Tier Gold ke Atas', desc: 'Penempatan logo di lengan / punggung / dada jersey' }
-        ]
+        shortDesc: 'Eksposur bergerak sepanjang hari di seluruh area kolam & lintasan.',
+        exampleTitle: 'Contoh 07 — Jersey Resmi Panitia ({brand})',
+        exampleSubtitle: 'Tampilan penempatan logo {brand} pada seragam/jersey resmi seluruh panitia pelaksana.',
+        defaultCaption: 'Contoh Jersey Resmi Panitia'
     },
     {
         layout: 'placement_08',
         num: '08',
         name: 'Official Event Merchandise',
         category: 'MERCHANDISE EKSKLUSIF',
-        titleTemplate: 'Official Event Merchandise — {brand}',
-        subtitleTemplate: 'Co-branding pada Payung, Topi Kering, Swim Cap, Sticker, dan Tumbler Anak yang digunakan peserta setelah event usai.',
-        defaultCaption: 'Mockup Official Merchandise',
-        items: [
-            { tag: 'ITEM MERCH', heading: 'Payung, Topi, Swim Cap, Tumbler', desc: 'Digunakan berulang kali saat latihan harian di kolam' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Main Sponsor Exclusive', desc: 'Co-branding eksklusif pada merchandise resmi event' }
-        ]
+        shortDesc: 'Payung, Topi Kering, Swim Cap, Sticker, dan Tumbler Anak.',
+        exampleTitle: 'Contoh 08 — Official Event Merchandise ({brand})',
+        exampleSubtitle: 'Tampilan co-branding {brand} pada Payung, Topi Kering, Swim Cap, Sticker, dan Tumbler Anak.',
+        defaultCaption: 'Contoh Official Merchandise'
     },
     {
         layout: 'placement_09',
         num: '09',
         name: 'Entrance 3D & Lomba Foto',
         category: 'VIRAL UGC & INSTAGRAM',
-        titleTemplate: 'Entrance 3D & Lomba Foto — {brand}',
-        subtitleTemplate: 'Area pengecekan gelang peserta sekaligus spot swafoto berhadiah dengan ribuan tagging akun Instagram brand.',
-        defaultCaption: 'Mockup Entrance 3D & Wall of Fame',
-        items: [
-            { tag: 'AKTIVASI', heading: 'Wajib Lewat & Lomba Swafoto', desc: 'Mendorong ribuan unggahan & mention brand di media sosial' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Semua Tier (Main – Bronze)', desc: 'Wall of Fame & Gate Entrance 3D' }
-        ]
+        shortDesc: 'Area cek gelang & swafoto Instagram dengan ribuan tagging brand.',
+        exampleTitle: 'Contoh 09 — Entrance 3D & Lomba Foto ({brand})',
+        exampleSubtitle: 'Tampilan logo {brand} pada Gate Entrance 3D & Wall of Fame spot swafoto peserta.',
+        defaultCaption: 'Contoh Entrance 3D & Wall of Fame'
     },
     {
         layout: 'placement_10',
         num: '10',
         name: 'UPP Booth (Podium)',
         category: 'PODIUM JUARA',
-        titleTemplate: 'UPP Booth (Podium Juara) — {brand}',
-        subtitleTemplate: 'Latar belakang wajib dokumentasi resmi penyerahan medali bagi seluruh peraih juara dari semua kelompok umur.',
-        defaultCaption: 'Mockup UPP Booth Podium',
-        items: [
-            { tag: 'DOKUMENTASI', heading: '100% Foto Juara & Medali', desc: 'Dibagikan orang tua & klub ke WhatsApp serta Instagram' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Semua Tier (Main – Bronze)', desc: 'Backdrop resmi Upacara Penghormatan Pemenang' }
-        ]
+        shortDesc: 'Latar belakang wajib foto penyerahan medali seluruh juara.',
+        exampleTitle: 'Contoh 10 — UPP Booth Podium Juara ({brand})',
+        exampleSubtitle: 'Tampilan backdrop logo {brand} pada podium Upacara Penghormatan Pemenang (UPP).',
+        defaultCaption: 'Contoh UPP Booth Podium'
     },
     {
         layout: 'placement_11',
         num: '11',
         name: 'Umbul-Umbul (Parking–Entrance)',
         category: 'JALUR KEDATANGAN',
-        titleTemplate: 'Umbul-Umbul (Parking–Entrance) — {brand}',
-        subtitleTemplate: 'Penyambutan visual beruntun sepanjang jalur dari area parkir hingga pintu masuk utama venue perlombaan.',
-        defaultCaption: 'Mockup Umbul-Umbul Area Masuk',
-        items: [
-            { tag: 'TITIK PASANG', heading: 'Area Parkir hingga Pintu Masuk', desc: 'Kesan pertama yang dilihat seluruh pengunjung saat tiba' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Tier Silver ke Atas', desc: 'Silver, Gold, Platinum, & Main Sponsor' }
-        ]
+        shortDesc: 'Penyambutan visual beruntun dari area parkir hingga pintu masuk.',
+        exampleTitle: 'Contoh 11 — Umbul-Umbul Area Masuk ({brand})',
+        exampleSubtitle: 'Tampilan umbul-umbul beruntun logo {brand} dari area parkir menuju pintu masuk venue.',
+        defaultCaption: 'Contoh Umbul-Umbul Venue'
     },
     {
         layout: 'placement_12',
         num: '12',
         name: 'Free Booth 3×3m (Gold ke Atas)',
         category: 'AKTIVASI LANGSUNG',
-        titleTemplate: 'Free Booth 3×3m — {brand}',
-        subtitleTemplate: 'Ruang pameran, sampling produk, dan penjualan langsung di area strategis venue khusus mitra Gold, Platinum, & Main Sponsor.',
-        defaultCaption: 'Mockup Booth 3×3m Venue',
-        items: [
-            { tag: 'FASILITAS', heading: 'Tenda / Space Booth 3×3 Meter', desc: 'Interaksi tatap muka & transaksi langsung dengan keluarga atlet' },
-            { tag: 'PAKET KEMITRAAN', heading: 'Gratis Khusus Gold ke Atas', desc: 'Gold, Platinum, & Main Sponsor VIP' }
-        ]
+        shortDesc: 'Ruang sampling & penjualan gratis khusus Gold, Platinum, & Main.',
+        exampleTitle: 'Contoh 12 — Free Booth 3×3m ({brand})',
+        exampleSubtitle: 'Tampilan area booth pameran & penjualan 3×3m untuk {brand} di lokasi strategis venue.',
+        defaultCaption: 'Contoh Booth 3×3m Venue'
     }
 ];
 
@@ -177,12 +141,13 @@ const LAYOUT_LABELS = {
     cover: 'Cover Proposal (Hero)',
     problem_solution: 'Problem & Solusi Ad-Tech',
     audience_stats: 'Statistik & Target Audiens',
+    placement_overview_12: 'Ringkasan 12 Titik Placement (Deskripsi)',
     sponsorship_tiers: 'Paket Sponsorship (5 Tier + Diskon 50%)',
     image_showcase: 'Visual / Foto Event',
     closing_cta: 'Closing & CTA WhatsApp',
-    brand_placement_view: 'Brand Logo Placement View',
-    ad_placement: 'Brand Placement View',
-    ...Object.fromEntries(TWELVE_PLACEMENTS.map(p => [p.layout, `${p.num}. ${p.name}`]))
+    brand_placement_view: 'Contoh Visual Placement',
+    ad_placement: 'Ringkasan 12 Titik Placement',
+    ...Object.fromEntries(TWELVE_PLACEMENTS.map(p => [p.layout, `Contoh ${p.num}. ${p.name}`]))
 };
 
 function esc(str) {
@@ -218,18 +183,37 @@ function getSlideCaptions(slide) {
     return ['', '', ''];
 }
 
-function createPlacementSlide(placementDef, brandName = 'Partner Brand', theme = 'navy') {
+function createOverview12Slide(brandName = 'Partner Brand', theme = 'navy') {
     return {
-        id: `pl_${placementDef.num}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        id: 'ov12_' + Date.now(),
+        layout: 'placement_overview_12',
+        theme,
+        badge: '12 TITIK BRAND PLACEMENT',
+        title: `12 Titik Eksposur Brand ${brandName} (Digital & Venue)`,
+        subtitle: 'Integrasi menyeluruh dari ribuan perangkat digital hingga titik fokus venue kolam sebelum contoh visual di slide berikutnya.',
+        imageUrl: '',
+        images: ['', '', ''],
+        imageCaptions: ['', '', ''],
+        items: TWELVE_PLACEMENTS.map(p => ({
+            tag: `${p.num} • ${p.category}`,
+            heading: p.name,
+            desc: p.shortDesc
+        }))
+    };
+}
+
+function createPlacementExampleSlide(placementDef, brandName = 'Partner Brand', theme = 'navy') {
+    return {
+        id: `ex_${placementDef.num}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
         layout: placementDef.layout,
         theme,
-        badge: `PLACEMENT ${placementDef.num} / 12 • ${placementDef.category}`,
-        title: placementDef.titleTemplate.replace('{brand}', brandName),
-        subtitle: placementDef.subtitleTemplate.replace('{brand}', brandName),
+        badge: `CONTOH PLACEMENT ${placementDef.num} / 12 • ${placementDef.category}`,
+        title: placementDef.exampleTitle.replace('{brand}', brandName),
+        subtitle: placementDef.exampleSubtitle.replace('{brand}', brandName),
         imageUrl: '',
         images: ['', '', ''],
         imageCaptions: [placementDef.defaultCaption, '', ''],
-        items: JSON.parse(JSON.stringify(placementDef.items))
+        items: []
     };
 }
 
@@ -272,7 +256,7 @@ function createDefaultSlide(index = 0, brandName = 'Partner Brand', eventName = 
 
 function createFullPlacementTemplateSlides(brandName = 'Partner Brand', eventName = 'F1 Swimming Championship') {
     const activeTheme = (slides[activeSlideIndex] && slides[activeSlideIndex].theme) || 'navy';
-    const placementSlides = TWELVE_PLACEMENTS.map(p => createPlacementSlide(p, brandName, activeTheme));
+    const exampleSlides = TWELVE_PLACEMENTS.map(p => createPlacementExampleSlide(p, brandName, activeTheme));
 
     return [
         { ...createDefaultSlide(0, brandName, eventName), theme: activeTheme },
@@ -292,7 +276,8 @@ function createFullPlacementTemplateSlides(brandName = 'Partner Brand', eventNam
                 { tag: '100% Tag', heading: 'Lomba Foto Entrance 3D & UPP Booth', desc: 'Pengecekan gelang & spot swafoto mendorong tag brand di Instagram' }
             ]
         },
-        ...placementSlides,
+        createOverview12Slide(brandName, activeTheme),
+        ...exampleSlides,
         {
             id: 's_tier_' + Date.now(),
             layout: 'sponsorship_tiers',
@@ -625,7 +610,7 @@ function bindEvents() {
     });
 
     document.getElementById('btnAutoTemplate5').addEventListener('click', () => {
-        if (!confirm('Isi workspace dengan Template Proposal lengkap berisi 12 Slide Placement (upload satu per satu) sebelum Kuota Slot?')) return;
+        if (!confirm('Isi workspace dengan Template Proposal lengkap (Slide Ringkasan 12 Placement + 12 Slide Contoh Visual + Kuota Slot)?')) return;
         const brandName = inputBrandName.value.trim() || 'Partner Brand';
         currentBrandLabel = brandName;
         const evId = document.getElementById('selectRefEvent').value;
@@ -667,16 +652,21 @@ function bindEvents() {
     document.getElementById('propLayout').addEventListener('change', (e) => {
         const chosenLayout = e.target.value;
         const s = slides[activeSlideIndex];
+        const brandName = inputBrandName.value.trim() || 'Partner Brand';
         s.layout = chosenLayout;
 
-        // Jika memilih salah satu dari 12 Placement di dropdown Layout Slide, otomatis isi teks & kartu placement tersebut
-        if (PLACEMENT_MAP[chosenLayout]) {
+        if (chosenLayout === 'placement_overview_12') {
+            const ov = createOverview12Slide(brandName, s.theme || 'navy');
+            s.badge = ov.badge;
+            s.title = ov.title;
+            s.subtitle = ov.subtitle;
+            s.items = ov.items;
+        } else if (PLACEMENT_MAP[chosenLayout]) {
             const p = PLACEMENT_MAP[chosenLayout];
-            const brandName = inputBrandName.value.trim() || 'Partner Brand';
-            s.badge = `PLACEMENT ${p.num} / 12 • ${p.category}`;
-            s.title = p.titleTemplate.replace('{brand}', brandName);
-            s.subtitle = p.subtitleTemplate.replace('{brand}', brandName);
-            s.items = JSON.parse(JSON.stringify(p.items));
+            s.badge = `CONTOH PLACEMENT ${p.num} / 12 • ${p.category}`;
+            s.title = p.exampleTitle.replace('{brand}', brandName);
+            s.subtitle = p.exampleSubtitle.replace('{brand}', brandName);
+            s.items = [];
             const caps = getSlideCaptions(s);
             if (!caps[0]) caps[0] = p.defaultCaption;
             s.imageCaptions = caps;
@@ -729,7 +719,7 @@ function bindEvents() {
     document.getElementById('btnAddSlideItem').addEventListener('click', () => {
         const s = slides[activeSlideIndex];
         if (!Array.isArray(s.items)) s.items = [];
-        s.items.push({ tag: 'HIGHLIGHT', heading: 'Poin Keunggulan Baru', desc: 'Deskripsi singkat benefit untuk brand.' });
+        s.items.push({ tag: 'CATATAN', heading: 'Keterangan Contoh', desc: 'Penjelasan singkat contoh visual.' });
         renderInspectorItems();
         renderStage();
     });
@@ -855,15 +845,15 @@ function renderFilmstrip() {
     container.innerHTML = slides.map((s, idx) => {
         const active = idx === activeSlideIndex;
         const imgs = getSlideImages(s).filter(Boolean);
-        const isPlacement = Boolean(PLACEMENT_MAP[s.layout]) || s.layout === 'brand_placement_view';
-        const statusTag = isPlacement
-            ? (imgs.length > 0 ? `✅ ${imgs.length} Foto` : '📤 Upload')
+        const isExampleSlide = Boolean(PLACEMENT_MAP[s.layout]) || s.layout === 'brand_placement_view';
+        const statusTag = isExampleSlide
+            ? (imgs.length > 0 ? `✅ ${imgs.length} Foto` : '📤 Contoh')
             : esc(s.theme);
         return `
             <button type="button" data-idx="${idx}" class="canvas-thumb min-w-[130px] md:min-w-0 md:w-full text-left p-2 rounded-xl border transition shrink-0 ${active ? 'bg-slate-800 border-cyan-400 ring-2 ring-cyan-400/30' : 'bg-slate-950 border-slate-800 hover:border-slate-600'}">
                 <div class="flex items-center justify-between mb-1">
                     <span class="text-[10px] font-black uppercase ${active ? 'text-cyan-300' : 'text-slate-400'}">Slide ${idx + 1}</span>
-                    <span class="text-[9px] font-mono ${imgs.length > 0 && isPlacement ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${statusTag}</span>
+                    <span class="text-[9px] font-mono ${imgs.length > 0 && isExampleSlide ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${statusTag}</span>
                 </div>
                 <div class="aspect-video rounded-lg bg-slate-900 border border-slate-800 p-2 flex flex-col justify-between overflow-hidden">
                     <p class="text-[9px] font-black text-white line-clamp-2 leading-tight">${esc(s.title || 'Untitled Slide')}</p>
@@ -887,7 +877,6 @@ function renderUploadSlots() {
     const caps = getSlideCaptions(s);
     const container = document.getElementById('uploadSlotsContainer');
 
-    // Tampilkan Upload 1 utama + slot tambahan jika sudah diisi atau dibuka
     const hasExtra = Boolean(imgs[1] || imgs[2] || s._showExtraUploads);
 
     const renderSingleSlot = (idx, isPrimary) => {
@@ -901,7 +890,7 @@ function renderUploadSlots() {
                     </span>
                     ${url ? `<button type="button" data-slot-clear="${idx}" class="btn-slot-clear text-[10px] font-bold text-red-400 hover:underline">🗑️ Hapus</button>` : ''}
                 </div>
-                <input type="text" data-slot-caption="${idx}" value="${esc(cap)}" placeholder="Keterangan Gambar ${idx + 1}" class="inp-slot-caption w-full px-2 py-1 bg-slate-900 border border-slate-700 rounded text-[10px] font-bold text-slate-200">
+                <input type="text" data-slot-caption="${idx}" value="${esc(cap)}" placeholder="Keterangan Contoh ${idx + 1}" class="inp-slot-caption w-full px-2 py-1 bg-slate-900 border border-slate-700 rounded text-[10px] font-bold text-slate-200">
                 <input type="file" data-slot-file="${idx}" accept="image/*" class="inp-slot-file w-full px-2 py-1 bg-slate-900 border border-slate-700 rounded-lg text-[10px] text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:bg-cyan-500/20 file:text-cyan-300 file:font-bold">
                 ${url ? `
                     <div class="relative rounded-lg overflow-hidden border border-slate-700 bg-slate-900 h-20">
@@ -986,6 +975,8 @@ function renderInspector() {
     const propLayoutEl = document.getElementById('propLayout');
     if ([...propLayoutEl.options].some(o => o.value === s.layout)) {
         propLayoutEl.value = s.layout;
+    } else if (s.layout === 'ad_placement') {
+        propLayoutEl.value = 'placement_overview_12';
     } else {
         propLayoutEl.value = 'placement_01';
     }
@@ -1132,7 +1123,7 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
     const gridColsClass = items.length === 1 ? 'grid-cols-1' : items.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3';
     let bodyHtml = '';
 
-    const isPlacementLayout = Boolean(PLACEMENT_MAP[layout]) || layout === 'brand_placement_view' || layout === 'ad_placement';
+    const isExamplePlacement = Boolean(PLACEMENT_MAP[layout]) || layout === 'brand_placement_view';
 
     if (layout === 'cover') {
         const heroLogoBox = logoUrl
@@ -1171,14 +1162,36 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
                 </div>
             </div>
         `;
-    } else if (isPlacementLayout) {
+    } else if (layout === 'placement_overview_12' || layout === 'ad_placement') {
+        const listItems = items.length > 0
+            ? items
+            : TWELVE_PLACEMENTS.map(p => ({ tag: `${p.num} • ${p.category}`, heading: p.name, desc: p.shortDesc }));
+
+        bodyHtml = `
+            <div class="space-y-1.5 sm:space-y-2 my-auto min-h-0">
+                <div>
+                    <h2 class="text-sm sm:text-xl lg:text-2xl font-black leading-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-[10px] sm:text-xs mt-0.5 leading-snug line-clamp-1">${esc(slide.subtitle)}</p>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 xl:gap-2">
+                    ${listItems.map(it => `
+                        <div style="${t.cardStyle}" class="rounded-xl border px-2.5 py-1.5 xl:py-2 flex flex-col justify-between">
+                            <p style="${t.accentStyle}" class="text-[7px] xl:text-[8px] font-black uppercase tracking-wider truncate">${esc(it.tag)}</p>
+                            <p class="text-[10px] xl:text-[11px] font-black leading-tight mt-0.5 truncate">${esc(it.heading)}</p>
+                            <p style="${t.subStyle}" class="text-[8px] xl:text-[9px] leading-tight mt-0.5 line-clamp-2">${esc(it.desc)}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    } else if (isExamplePlacement) {
         let visualShowcaseHtml = '';
 
         if (uploadedSlots.length === 1) {
             const single = uploadedSlots[0];
             visualShowcaseHtml = `
-                <div style="${t.cardStyle}" class="w-full h-48 sm:h-64 xl:h-72 rounded-2xl border overflow-hidden relative flex items-center justify-center bg-slate-950/40">
-                    <img src="${esc(single.url)}" class="w-full h-full object-contain">
+                <div style="${t.cardStyle}" class="w-full h-52 sm:h-72 xl:h-80 rounded-2xl border overflow-hidden relative flex items-center justify-center bg-slate-950/40 p-2">
+                    <img src="${esc(single.url)}" class="w-full h-full object-contain rounded-xl">
                     ${single.caption ? `
                         <span style="${t.pillStyle}" class="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-lg border text-[9px] font-black uppercase">
                             ${esc(single.caption)}
@@ -1187,14 +1200,14 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
                 </div>
             `;
         } else if (uploadedSlots.length > 1) {
-            const cols = uploadedSlots.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3';
+            const cols = uploadedSlots.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
             visualShowcaseHtml = `
-                <div class="grid ${cols} gap-2.5">
+                <div class="grid ${cols} gap-2.5 w-full">
                     ${uploadedSlots.map((slot, i) => `
-                        <div style="${t.cardStyle}" class="h-44 sm:h-60 rounded-2xl border overflow-hidden relative flex items-center justify-center bg-slate-950/40">
-                            <img src="${esc(slot.url)}" class="w-full h-full object-contain">
+                        <div style="${t.cardStyle}" class="h-52 sm:h-72 xl:h-80 rounded-2xl border overflow-hidden relative flex items-center justify-center bg-slate-950/40 p-1.5">
+                            <img src="${esc(slot.url)}" class="w-full h-full object-contain rounded-lg">
                             <span style="${t.pillStyle}" class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md border text-[8px] font-black uppercase">
-                                ${esc(slot.caption || `Foto ${i + 1}`)}
+                                ${esc(slot.caption || `Contoh ${i + 1}`)}
                             </span>
                         </div>
                     `).join('')}
@@ -1202,40 +1215,39 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
             `;
         } else {
             const pInfo = PLACEMENT_MAP[layout];
-            const placeholderTitle = pInfo ? pInfo.name : (slide.title || 'Mockup Placement');
+            const placeholderTitle = pInfo ? pInfo.name : (slide.title || 'Contoh Placement');
             visualShowcaseHtml = `
-                <div style="${t.cardStyle}" class="w-full h-48 sm:h-64 xl:h-72 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center text-center p-5 gap-2">
+                <div style="${t.cardStyle}" class="w-full h-52 sm:h-72 xl:h-80 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center text-center p-5 gap-2">
                     ${logoUrl
                         ? `<img src="${esc(logoUrl)}" class="h-10 sm:h-12 w-auto object-contain bg-white rounded-xl px-3 py-1.5 shadow">`
                         : `<span style="${t.pillStyle}" class="px-3 py-1 rounded-lg border text-xs font-black uppercase">${esc(brandName)}</span>`}
-                    <p class="text-sm sm:text-base font-black mt-1">${esc(placeholderTitle)}</p>
-                    <p style="${t.subStyle}" class="text-[10px] sm:text-xs max-w-sm">
-                        Upload foto mockup penempatan logo <strong>${esc(brandName)}</strong> melalui panel editor kanan (<strong>Upload 1</strong>).
+                    <p class="text-sm sm:text-base font-black mt-1">Contoh Visual: ${esc(placeholderTitle)}</p>
+                    <p style="${t.subStyle}" class="text-[10px] sm:text-xs max-w-md">
+                        Silakan upload gambar contoh penempatan logo <strong>${esc(brandName)}</strong> melalui panel kanan (<strong>Upload 1</strong>).
                     </p>
                 </div>
             `;
         }
 
         bodyHtml = `
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 xl:gap-6 items-center my-auto min-h-0">
-                <div class="md:col-span-5 space-y-2 xl:space-y-2.5">
-                    <h2 class="text-base sm:text-xl xl:text-2xl font-black leading-tight">${esc(slide.title)}</h2>
-                    <p style="${t.subStyle}" class="text-[11px] sm:text-xs leading-relaxed">${esc(slide.subtitle)}</p>
-                    ${items.length > 0 ? `
-                        <div class="space-y-1.5 pt-1">
-                            ${items.slice(0, 3).map(it => `
-                                <div style="${t.cardStyle}" class="rounded-xl border px-3 py-2">
-                                    <p style="${t.accentStyle}" class="text-[8px] font-black uppercase tracking-wider">${esc(it.tag)}</p>
-                                    <p class="text-[11px] sm:text-xs font-black mt-0.5">${esc(it.heading)}</p>
-                                    ${it.desc ? `<p style="${t.subStyle}" class="text-[9.5px] mt-0.5 leading-snug">${esc(it.desc)}</p>` : ''}
-                                </div>
-                            `).join('')}
-                        </div>
-                    ` : ''}
+            <div class="space-y-2 my-auto min-h-0 flex flex-col justify-center">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-1">
+                    <div>
+                        <h2 class="text-base sm:text-xl xl:text-2xl font-black leading-tight">${esc(slide.title)}</h2>
+                        ${slide.subtitle ? `<p style="${t.subStyle}" class="text-[10px] sm:text-xs mt-0.5 line-clamp-1">${esc(slide.subtitle)}</p>` : ''}
+                    </div>
                 </div>
-                <div class="md:col-span-7">
-                    ${visualShowcaseHtml}
-                </div>
+                ${visualShowcaseHtml}
+                ${items.length > 0 ? `
+                    <div class="grid ${gridColsClass} gap-2 pt-1">
+                        ${items.map(it => `
+                            <div style="${t.cardStyle}" class="rounded-xl border px-2.5 py-1.5">
+                                <p style="${t.accentStyle}" class="text-[8px] font-black uppercase">${esc(it.tag)}</p>
+                                <p class="text-[10px] font-bold truncate">${esc(it.heading)}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : ''}
             </div>
         `;
     } else if (layout === 'problem_solution') {
