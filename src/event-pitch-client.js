@@ -1,30 +1,3 @@
-/* __placementVisualGalleryInjected */
-
-function __buildPlacementClientVisuals(slide, brandName) {
-    const imgs = Array.isArray(slide?.images)
-        ? slide.images.filter(Boolean)
-        : (slide?.imageUrl ? [slide.imageUrl] : []);
-    const caps = Array.isArray(slide?.imageCaptions) ? slide.imageCaptions : [];
-    const layout = String(slide?.layout || '');
-    const isPlacementEx = layout.startsWith('placement_') && layout !== 'placement_overview_12';
-    if (imgs.length === 0 && !isPlacementEx) return '';
-    if (imgs.length === 0 && isPlacementEx) {
-        return `<div class="w-full max-w-3xl mx-auto mt-4 p-6 rounded-2xl border-2 border-dashed border-white/25 bg-white/5 text-center">
-            <p class="text-sm font-black uppercase">Contoh Visual Placement (${brandName || 'Partner Brand'})</p>
-            <p class="text-xs opacity-75 mt-1">Mockup visual untuk titik placement ini sedang disiapkan.</p>
-        </div>`;
-    }
-    const cols = imgs.length === 1 ? 'grid-cols-1 max-w-3xl' : imgs.length === 2 ? 'grid-cols-1 sm:grid-cols-2 max-w-4xl' : 'grid-cols-1 sm:grid-cols-3 max-w-5xl';
-    return `<div class="grid ${cols} gap-3 mx-auto mt-4 w-full">
-        ${imgs.map((url, idx) => `
-            <a href="${url}" target="_blank" title="Klik untuk perbesar gambar" class="block relative rounded-2xl overflow-hidden border border-white/20 bg-slate-950/60 shadow-2xl group">
-                <img src="${url}" class="w-full max-h-[44vh] sm:max-h-[50vh] object-contain mx-auto">
-                ${caps[idx] ? `<span class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-950/85 text-cyan-300 border border-cyan-400/40 text-[10px] font-black uppercase">${caps[idx]}</span>` : ''}
-            </a>
-        `).join('')}
-    </div>`;
-}
-
 import { supabaseClient } from './supabase.js';
 
 const DEFAULT_ADMIN_ADS_WA = '6285185223186';
@@ -47,6 +20,48 @@ function esc(str) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 }
+
+function getSlideImagesClient(slide) {
+    if (!slide) return [];
+    if (Array.isArray(slide.images)) {
+        return slide.images.filter(Boolean);
+    }
+    return slide.imageUrl ? [slide.imageUrl] : [];
+}
+
+function getSlideCaptionsClient(slide) {
+    if (!slide || !Array.isArray(slide.imageCaptions)) return [];
+    return slide.imageCaptions;
+}
+
+function openClientZoomModal(url, caption = '') {
+    let modal = document.getElementById('clientZoomModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'clientZoomModal';
+        modal.className = 'fixed inset-0 z-[9999] bg-black/90 backdrop-blur-sm hidden flex-col items-center justify-center p-4 cursor-zoom-out';
+        modal.innerHTML = `
+            <button type="button" id="clientZoomCloseBtn" class="absolute top-4 right-4 px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-black">✕ Tutup</button>
+            <img id="clientZoomImg" src="" alt="Preview" class="max-w-[95vw] max-h-[82vh] object-contain rounded-2xl shadow-2xl border border-white/20">
+            <p id="clientZoomCap" class="mt-3 text-xs font-black uppercase tracking-wider text-cyan-300 text-center"></p>
+        `;
+        modal.addEventListener('click', () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+        document.body.appendChild(modal);
+    }
+    const imgEl = document.getElementById('clientZoomImg');
+    const capEl = document.getElementById('clientZoomCap');
+    if (imgEl) imgEl.src = url || '';
+    if (capEl) {
+        capEl.textContent = caption || '';
+        capEl.style.display = caption ? 'block' : 'none';
+    }
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+window.openClientZoomModal = openClientZoomModal;
 
 function resolveSlug() {
     const params = new URLSearchParams(window.location.search);
@@ -179,7 +194,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const rawCpWa = parsedMeta.eventCpWa || DEFAULT_ADMIN_ADS_WA;
         adminAdsWaUrl = normalizeWhatsappUrl(rawCpWa, brandName, eventName);
 
-        // Update SEO Title & Top/Floating Chrome
         document.title = `Sponsorship Deck: ${eventName} × ${brandName} | F1Swimming`;
         document.getElementById('headerBrandName').innerText = brandName;
         document.getElementById('headerBrandBadge').classList.remove('hidden');
@@ -291,6 +305,10 @@ function renderAllSlides(rawCpWa) {
         const p = getThemePalette(slide.theme || 'navy');
         const items = Array.isArray(slide.items) ? slide.items : [];
         const layout = slide.layout || 'cover';
+        const slideImgs = getSlideImagesClient(slide);
+        const slideCaps = getSlideCaptionsClient(slide);
+        const isLastSlide = idx === deckSlides.length - 1;
+        const isExamplePlacement = (layout.startsWith('placement_') && layout !== 'placement_overview_12') || layout === 'brand_placement_view';
 
         const badgePill = slide.badge
             ? `<div class="mb-4"><span class="${p.pillClass} font-black px-4 py-1.5 rounded-full text-xs tracking-widest uppercase border inline-block">${esc(slide.badge)}</span></div>`
@@ -320,11 +338,11 @@ function renderAllSlides(rawCpWa) {
                     </h2>
 
                     <div class="mb-8 flex flex-col items-center gap-3">
-                        ${slide.imageUrl ? `<img src="${esc(slide.imageUrl)}" class="w-full max-w-xl h-48 md:h-60 object-cover rounded-3xl shadow-2xl border border-slate-700 mb-2">` : partnerBox}
+                        ${slideImgs[0] ? `<img src="${esc(slideImgs[0])}" class="w-full max-w-xl h-48 md:h-60 object-cover rounded-3xl shadow-2xl border border-slate-700 mb-2">` : partnerBox}
                         <p class="text-xs md:text-sm font-black tracking-widest uppercase ${p.accentText} mt-2">PT. Teknologi Prestasi Indonesia • <span class="underline">www.f1swimming.com</span></p>
                     </div>
 
-                    ${__buildPlacementClientVisuals(slide, typeof deckData !== "undefined" ? deckData.brandName : "")}${items.length > 0 ? `
+                    ${items.length > 0 ? `
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 text-left max-w-4xl mx-auto w-full">
                             ${items.map((it, i) => `
                                 <div class="${p.cardClass} p-6 rounded-3xl border shadow-xl">
@@ -383,6 +401,86 @@ function renderAllSlides(rawCpWa) {
                             </div>
                         `).join('')}
                     </div>
+                </div>
+            `;
+        } else if (layout === 'placement_overview_12') {
+            innerHtml = `
+                <div class="slide flex-col w-full max-w-6xl m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+                    <div class="text-center mb-5 md:mb-7">
+                        ${badgePill}
+                        <h2 class="text-2xl md:text-4xl font-black mb-2 tracking-tight">${esc(slide.title)}</h2>
+                        <p class="text-xs md:text-base ${p.subTextClass} max-w-3xl mx-auto">${esc(slide.subtitle)}</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 w-full text-left">
+                        ${items.map(it => `
+                            <div class="${p.cardClass} p-4 rounded-2xl border shadow-lg flex flex-col justify-between">
+                                <div>
+                                    <p class="text-[10px] font-black uppercase tracking-wider ${p.accentText}">${esc(it.tag)}</p>
+                                    <h4 class="text-sm md:text-base font-black mt-0.5 leading-snug">${esc(it.heading)}</h4>
+                                </div>
+                                <p class="text-xs ${p.mutedTextClass} mt-1.5 leading-relaxed">${esc(it.desc)}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        } else if (isExamplePlacement) {
+            let galleryHtml = '';
+            if (slideImgs.length === 1) {
+                const cap = slideCaps[0] || '';
+                galleryHtml = `
+                    <div class="w-full max-w-4xl mx-auto">
+                        <div onclick="window.openClientZoomModal('${esc(slideImgs[0])}', '${esc(cap)}')" title="Ketuk untuk perbesar gambar" class="cursor-zoom-in relative rounded-3xl overflow-hidden border border-white/20 bg-slate-950/60 shadow-2xl p-3 flex items-center justify-center group">
+                            <img src="${esc(slideImgs[0])}" alt="${esc(slide.title)}" class="w-full max-h-[54vh] md:max-h-[60vh] object-contain rounded-2xl transition-transform duration-200 group-hover:scale-[1.01]">
+                            ${cap ? `<span class="absolute bottom-3 left-3 px-3 py-1 rounded-xl bg-slate-950/85 text-cyan-300 border border-cyan-400/40 text-xs font-black uppercase">${esc(cap)}</span>` : ''}
+                            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-slate-950/80 text-white/90 text-[10px] font-bold">🔍 Ketuk untuk Perbesar</span>
+                        </div>
+                    </div>
+                `;
+            } else if (slideImgs.length > 1) {
+                const gridCols = slideImgs.length === 2 ? 'grid-cols-1 sm:grid-cols-2 max-w-5xl' : 'grid-cols-1 sm:grid-cols-3 max-w-6xl';
+                galleryHtml = `
+                    <div class="grid ${gridCols} gap-4 w-full mx-auto">
+                        ${slideImgs.map((url, i) => {
+                            const cap = slideCaps[i] || `Contoh ${i + 1}`;
+                            return `
+                                <div onclick="window.openClientZoomModal('${esc(url)}', '${esc(cap)}')" title="Ketuk untuk perbesar gambar" class="cursor-zoom-in relative rounded-3xl overflow-hidden border border-white/20 bg-slate-950/60 shadow-2xl p-2.5 flex items-center justify-center group">
+                                    <img src="${esc(url)}" alt="${esc(cap)}" class="w-full max-h-[48vh] md:max-h-[54vh] object-contain rounded-xl transition-transform duration-200 group-hover:scale-[1.01]">
+                                    <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/85 text-cyan-300 border border-cyan-400/40 text-[10px] font-black uppercase">${esc(cap)}</span>
+                                    <span class="absolute top-3 right-3 px-2 py-0.5 rounded-md bg-slate-950/80 text-white/90 text-[9px] font-bold">🔍 Zoom</span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            } else {
+                galleryHtml = `
+                    <div class="${p.cardClass} w-full max-w-3xl mx-auto rounded-3xl border-2 border-dashed p-10 md:p-14 text-center">
+                        <span class="text-4xl block mb-2">🖼️</span>
+                        <p class="text-base md:text-lg font-black uppercase">Contoh Visual Placement (${esc(brandName)})</p>
+                        <p class="text-xs md:text-sm ${p.mutedTextClass} mt-1">Mockup visual untuk titik penempatan ini sedang disiapkan.</p>
+                    </div>
+                `;
+            }
+
+            innerHtml = `
+                <div class="slide flex-col w-full max-w-6xl text-center m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+                    <div class="mb-4 md:mb-6">
+                        ${badgePill}
+                        <h2 class="text-2xl md:text-4xl font-black mb-2 tracking-tight leading-tight">${esc(slide.title)}</h2>
+                        ${slide.subtitle ? `<p class="text-xs md:text-base ${p.subTextClass} max-w-3xl mx-auto leading-relaxed">${esc(slide.subtitle)}</p>` : ''}
+                    </div>
+                    ${galleryHtml}
+                    ${items.length > 0 ? `
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-4xl mx-auto w-full mt-4 text-left">
+                            ${items.map(it => `
+                                <div class="${p.cardClass} p-3.5 rounded-2xl border">
+                                    <p class="text-[10px] font-black uppercase ${p.accentText}">${esc(it.tag)}</p>
+                                    <p class="text-xs md:text-sm font-black mt-0.5">${esc(it.heading)}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                 </div>
             `;
         } else if (layout === 'sponsorship_tiers') {
@@ -486,8 +584,12 @@ function renderAllSlides(rawCpWa) {
                             </div>
                         </div>
                         <div class="lg:col-span-7">
-                            ${slide.imageUrl
-                                ? `<img src="${esc(slide.imageUrl)}" class="w-full max-h-[420px] object-cover rounded-3xl shadow-2xl border border-slate-700">`
+                            ${slideImgs.length > 0
+                                ? `<div class="grid ${slideImgs.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-3">
+                                    ${slideImgs.map((u, i) => `
+                                        <img onclick="window.openClientZoomModal('${esc(u)}', '${esc(slideCaps[i] || '')}')" src="${esc(u)}" class="cursor-zoom-in w-full max-h-[420px] object-contain bg-slate-950/40 rounded-3xl shadow-2xl border border-slate-700">
+                                    `).join('')}
+                                   </div>`
                                 : `<div class="${p.cardClass} rounded-3xl border-2 border-dashed p-12 text-center">
                                         <span class="text-5xl block mb-3">🏊‍♂️</span>
                                         <p class="text-base font-black uppercase">Dokumentasi Venue &amp; Atmosfer Event</p>
@@ -496,8 +598,7 @@ function renderAllSlides(rawCpWa) {
                     </div>
                 </div>
             `;
-        } else {
-            // closing_cta atau default
+        } else if (layout === 'closing_cta' || isLastSlide) {
             innerHtml = `
                 <div class="slide flex-col w-full max-w-5xl text-center m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
                     ${badgePill}
@@ -537,6 +638,25 @@ function renderAllSlides(rawCpWa) {
                             </div>
                         </div>
                     </div>
+                </div>
+            `;
+        } else {
+            innerHtml = `
+                <div class="slide flex-col w-full max-w-5xl text-center m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+                    ${badgePill}
+                    <h2 class="text-2xl md:text-5xl font-black mb-3 tracking-tight leading-tight">${esc(slide.title)}</h2>
+                    <p class="text-sm md:text-xl ${p.subTextClass} mb-8 max-w-3xl mx-auto leading-relaxed">${esc(slide.subtitle)}</p>
+                    ${items.length > 0 ? `
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-left w-full">
+                            ${items.map(it => `
+                                <div class="${p.cardClass} p-5 rounded-3xl border shadow-xl">
+                                    <p class="text-xs font-black uppercase tracking-widest ${p.accentText} mb-1">${esc(it.tag)}</p>
+                                    <h4 class="text-base md:text-lg font-black mb-1.5">${esc(it.heading)}</h4>
+                                    <p class="text-xs md:text-sm ${p.mutedTextClass} leading-relaxed">${esc(it.desc)}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                 </div>
             `;
         }
@@ -634,7 +754,6 @@ function setupNavigation() {
         }
     });
 
-    // Touch swipe support untuk HP & Tablet
     let touchStartX = 0;
     let touchStartY = 0;
     deck.addEventListener('touchstart', (e) => {
