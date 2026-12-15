@@ -38,6 +38,100 @@ function resolveIdentifier() {
     return { slug: '', id: '' };
 }
 
+
+function buildAutoCertificateMockupHtml({ brandName = "Partner Brand", brandLogoUrl = "", eventName = "F1 Swimming Championship", isPrint = false }) {
+    const cleanBrand = esc(brandName || "Partner Brand");
+    const cleanEvent = esc((eventName || "F1 SWIMMING CHAMPIONSHIP").toUpperCase());
+    const padOuter = isPrint ? "18px 22px" : "11px 13px";
+    const titleSize = isPrint ? "20px" : "13px";
+    const subEventSize = isPrint ? "11px" : "7.5px";
+    const athleteSize = isPrint ? "16px" : "10.5px";
+    const juaraSize = isPrint ? "12px" : "8px";
+    const metaSize = isPrint ? "9.5px" : "6.5px";
+    const signLabelSize = isPrint ? "9.5px" : "6.2px";
+    const signNameSize = isPrint ? "10px" : "6.5px";
+    const logoHeight = isPrint ? "30px" : "18px";
+    const svgWidth = isPrint ? "74" : "44";
+    const svgHeight = isPrint ? "26" : "15";
+
+    const sponsorBadge = brandLogoUrl
+        ? `<div style="display:flex;align-items:center;gap:6px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:3px 7px;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+                <span style="font-size:${metaSize};font-weight:800;color:#64748b;letter-spacing:0.06em;text-transform:uppercase;">Supported By</span>
+                <img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:${logoHeight};width:auto;max-width:85px;object-fit:contain;" onerror="this.style.display=\x27none\x27">
+           </div>`
+        : `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:3px 8px;">
+                <span style="font-size:${metaSize};font-weight:900;color:#92400e;text-transform:uppercase;">OFFICIAL PARTNER: ${cleanBrand}</span>
+           </div>`;
+
+    return `
+        <div style="width:100%;aspect-ratio:1.414/1;background:linear-gradient(135deg,#ffffff 0%,#f8fafc 65%,#fefce8 100%);border:3px solid #1e3a8a;border-radius:14px;padding:${padOuter};box-sizing:border-box;position:relative;overflow:hidden;box-shadow:0 14px 32px rgba(0,0,0,0.28);color:#0f172a;display:flex;flex-direction:column;justify-content:space-between;text-align:center;">
+            <div style="position:absolute;inset:5px;border:1.5px solid #d97706;border-radius:10px;pointer-events:none;"></div>
+
+            <!-- HEADER SERTIFIKAT -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:1;">
+                <div style="text-align:left;">
+                    <span style="display:inline-block;background:#0f172a;color:#38bdf8;font-size:${metaSize};font-weight:900;padding:2px 6px;border-radius:5px;letter-spacing:0.08em;">F1SWIMMING • VERIFIED</span>
+                    <p style="font-size:${metaSize};font-family:monospace;color:#64748b;font-weight:700;margin:2px 0 0 0;">No. CERT/2027/0142</p>
+                </div>
+                ${sponsorBadge}
+            </div>
+
+            <!-- KONTEN UTAMA PRESTASI -->
+            <div style="position:relative;z-index:1;margin:auto 0;">
+                <p style="font-size:${metaSize};font-weight:900;letter-spacing:0.18em;color:#b45309;text-transform:uppercase;margin:0;">CERTIFICATE OF ACHIEVEMENT</p>
+                <h3 style="font-size:${titleSize};font-weight:900;letter-spacing:0.04em;color:#0f172a;text-transform:uppercase;margin:1px 0 2px 0;line-height:1.1;">SERTIFIKAT PRESTASI</h3>
+                <p style="font-size:${subEventSize};font-weight:800;color:#1e40af;letter-spacing:0.06em;margin:0 0 5px 0;">${cleanEvent}</p>
+
+                <p style="font-size:${metaSize};color:#475569;margin:0;">Diberikan dengan bangga kepada:</p>
+                <div style="display:inline-block;border-bottom:1.5px solid #cbd5e1;padding:1px 14px;margin:2px 0;">
+                    <p style="font-size:${athleteSize};font-weight:900;color:#0f172a;letter-spacing:0.03em;margin:0;">MUHAMMAD RAYYAN ALFARIZI</p>
+                </div>
+                <p style="font-size:${metaSize};font-weight:700;color:#334155;margin:1px 0 4px 0;">Kontingen: <strong>JR ACADEMY SURABAYA</strong> • F1 ID: <span style="font-family:monospace;">F1S-0824</span></p>
+
+                <div style="display:inline-block;background:linear-gradient(90deg,#eff6ff,#fef3c7,#eff6ff);border:1px solid #bfdbfe;border-radius:999px;padding:2px 12px;">
+                    <span style="font-size:${juaraSize};font-weight:900;color:#1e3a8a;">🏆 JUARA I — 50M GAYA BEBAS PUTRA (KU 2015) • 00:31.84</span>
+                </div>
+            </div>
+
+            <!-- 3 TANDA TANGAN LANDSCAPE -->
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-items:end;position:relative;z-index:1;padding-top:3px;border-top:1px dashed #cbd5e1;">
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                    <span style="font-size:${signLabelSize};font-weight:700;color:#64748b;">Mengetahui,</span>
+                    <svg width="${svgWidth}" height="${svgHeight}" viewBox="0 0 90 32" fill="none" style="margin:1px 0;">
+                        <path d="M12 24 C22 8, 30 28, 42 14 C50 6, 56 26, 76 16" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <div style="width:86%;border-top:1px solid #334155;padding-top:2px;">
+                        <p style="font-size:${signNameSize};font-weight:900;color:#0f172a;margin:0;line-height:1.15;">Ketua Acara</p>
+                        <p style="font-size:${metaSize};color:#64748b;margin:0;">Panitia Pelaksana</p>
+                    </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                    <span style="font-size:${signLabelSize};font-weight:700;color:#64748b;">Disahkan Oleh,</span>
+                    <svg width="${svgWidth}" height="${svgHeight}" viewBox="0 0 90 32" fill="none" style="margin:1px 0;">
+                        <path d="M14 20 C25 27, 34 7, 46 21 C54 28, 63 10, 78 14" stroke="#1e3a8a" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <div style="width:86%;border-top:1px solid #334155;padding-top:2px;">
+                        <p style="font-size:${signNameSize};font-weight:900;color:#0f172a;margin:0;line-height:1.15;">Technical Delegate</p>
+                        <p style="font-size:${metaSize};color:#64748b;margin:0;">Official Perlombaan</p>
+                    </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                    <span style="font-size:${signLabelSize};font-weight:800;color:#b45309;">Official Partner,</span>
+                    <svg width="${svgWidth}" height="${svgHeight}" viewBox="0 0 90 32" fill="none" style="margin:1px 0;">
+                        <path d="M10 22 C24 10, 32 25, 48 12 C58 5, 64 24, 80 15" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <div style="width:92%;border-top:1px solid #334155;padding-top:2px;">
+                        <p style="font-size:${signNameSize};font-weight:900;color:#0f172a;margin:0;line-height:1.15;">Direktur ${cleanBrand}</p>
+                        <p style="font-size:${metaSize};color:#64748b;margin:0;">${cleanBrand}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
 function getThemePalette(themeName) {
     const map = {
         navy: {
@@ -454,6 +548,13 @@ function renderA4DeckPages({ deckSlides, brandName, brandLogoUrl, eventName, con
                                 </div>
                             `;
                         }).join('')}
+                    </div>
+                `;
+            } else if (layout === 'placement_03') {
+                galleryHtml = `
+                    <div class="w-full max-w-[168mm] mx-auto space-y-2">
+                        ${buildAutoCertificateMockupHtml({ brandName, brandLogoUrl, eventName, isPrint: true })}
+                        <p class="text-xs font-bold ${p.mutedTextClass} text-center">Sertifikat Resmi Landscape • Tertandatangani Ketua Acara, Technical Delegate, &amp; Direktur ${esc(brandName)}</p>
                     </div>
                 `;
             } else {
