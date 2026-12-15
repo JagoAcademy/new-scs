@@ -155,12 +155,67 @@ function syncStickySponsorOffset() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
+async function resolveEventIdFromContext() {
     const urlParams = new URLSearchParams(window.location.search);
-    currentEventId = urlParams.get('id');
+    const paramId = urlParams.get('id') || urlParams.get('event_id');
+    if (paramId) return paramId;
+
+    const host = window.location.hostname.toLowerCase();
+    if (host.endsWith('.f1swimming.com')) {
+        const sub = host.replace('.f1swimming.com', '');
+        if (sub && sub !== 'www') {
+            const { data } = await supabaseClient
+                .from('events')
+                .select('id')
+                .eq('subdomain', sub)
+                .maybeSingle();
+            if (data?.id) return data.id;
+        }
+    }
+    return null;
+}
+
+function setupHeaderNavigation(eventId) {
+    const medalLink = document.getElementById('navLinkMedal');
+    const lbLink = document.getElementById('navLinkLeaderboard');
+    const homeLink = document.getElementById('navLinkEventHome');
+    const shareBtn = document.getElementById('btnShareResult');
+
+    if (medalLink) medalLink.href = `/event-medal.html?id=${encodeURIComponent(eventId)}`;
+    if (lbLink) lbLink.href = `/event-leaderboard.html?id=${encodeURIComponent(eventId)}`;
+
+    if (homeLink) {
+        const host = window.location.hostname.toLowerCase();
+        const isEventSubdomain = host.endsWith('.f1swimming.com') && host !== 'www.f1swimming.com';
+        homeLink.href = isEventSubdomain ? '/' : `/event-detail.html?id=${encodeURIComponent(eventId)}`;
+    }
+
+    if (shareBtn) {
+        shareBtn.addEventListener('click', async () => {
+            const shareUrl = window.location.href;
+            const title = `Live Result - ${document.getElementById('headerEventName')?.innerText || 'F1Swimming'}`;
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title,
+                        text: 'Pantau hasil lomba renang secara real-time di sini:',
+                        url: shareUrl
+                    });
+                    return;
+                } catch (_) {}
+            }
+            await navigator.clipboard.writeText(shareUrl);
+            alert('✅ Link Live Result berhasil disalin!');
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    currentEventId = await resolveEventIdFromContext();
 
     if (!currentEventId) return alert("Halaman tidak valid. ID Event tidak ditemukan!");
 
+    setupHeaderNavigation(currentEventId);
     syncStickySponsorOffset();
     window.addEventListener('resize', syncStickySponsorOffset);
 
@@ -184,6 +239,7 @@ async function fetchEventName() {
 
         if (data) {
             document.getElementById('headerEventName').innerText = data.event_name;
+            document.title = `Live Result: ${data.event_name} | F1Swimming`;
             eventSponsorTiers = data?.config?.sponsor_tiers || {};
             syncStickySponsorOffset();
         }
@@ -279,7 +335,7 @@ function renderStickySponsorBar() {
                class="sponsor-item bg-white px-2.5 py-1 rounded-lg border ${sp._tier === 'main' ? 'border-amber-400 ring-1 ring-amber-400' : (sp._tier === 'platinum' ? 'border-cyan-400' : 'border-slate-200/80')} flex items-center gap-1.5 justify-center shrink-0">
                 ${sp._tier === 'main' ? '<span class="text-[8px] font-black bg-amber-400 text-slate-950 px-1 py-0.5 rounded uppercase">MAIN</span>' : (sp._tier === 'platinum' ? '<span class="text-[8px] font-black bg-cyan-100 text-cyan-800 px-1 py-0.5 rounded uppercase">PLATINUM</span>' : '')}
                 <img src="${escapeHtml(logo)}"
-                     alt="${tierPill}${escapeHtml(sp.sponsor_name)}"
+                     alt="${escapeHtml(sp.sponsor_name)}"
                      class="h-8 w-auto max-w-[96px] object-contain pointer-events-none"
                      loading="lazy"
                      onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[10px] font-black text-slate-600 uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
@@ -344,13 +400,6 @@ function buildHeatSponsorHeaderHtml(heat) {
     const evNum = parseInt(heat.event_number) || 1;
     const spIndex = Math.abs(evNum - 1) % weightedPool.length;
     const sp = weightedPool[spIndex];
-    const tierBadgeMap = {
-        main: '<span class="inline-block text-[8px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded mr-1.5 uppercase">👑 MAIN SPONSOR</span>',
-        platinum: '<span class="inline-block text-[8px] font-black bg-cyan-100 text-cyan-900 px-1.5 py-0.5 rounded mr-1.5 uppercase">💎 PLATINUM</span>',
-        gold: '<span class="inline-block text-[8px] font-black bg-yellow-100 text-yellow-900 px-1.5 py-0.5 rounded mr-1.5 uppercase">🥇 GOLD</span>',
-        silver: '<span class="inline-block text-[8px] font-black bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded mr-1.5 uppercase">🥈 SILVER</span>'
-    };
-    const tierPill = tierBadgeMap[sp._tier] || '';
 
     const logo = sp.logo_url || '/images/logo.png';
     const link = sp.link_url || '#';
@@ -378,7 +427,7 @@ function buildHeatSponsorHeaderHtml(heat) {
                      alt="${escapeHtml(sp.sponsor_name)}"
                      class="w-full h-full object-contain pointer-events-none"
                      loading="lazy"
-                     onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\'text-[8px] font-bold text-slate-500 text-center leading-tight uppercase\'>${escapeHtml(sp.sponsor_name)}</span>';">
+                     onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[8px] font-bold text-slate-500 text-center leading-tight uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
             </div>
         </a>
     `;
