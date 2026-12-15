@@ -35,48 +35,55 @@ function getSlideCaptionsClient(slide) {
 }
 
 function injectPortraitAndPrintStyles() {
-    if (document.getElementById('pitchPortraitPrintStyles')) return;
+    const old = document.getElementById('pitchPortraitPrintStyles');
+    if (old) old.remove();
+
     const style = document.createElement('style');
     style.id = 'pitchPortraitPrintStyles';
     style.textContent = `
-        html, body {
-            height: 100dvh !important;
-            overflow: hidden !important;
-        }
-        /* Samakan tampilan desktop & mobile ke frame Portrait terpusat */
-        #deck {
-            width: 100% !important;
-            max-width: 480px !important;
-            margin-left: auto !important;
-            margin-right: auto !important;
-            padding: 0.45rem 0.65rem !important;
-            overflow-y: auto !important;
-            scrollbar-width: none;
-        }
-        #deck::-webkit-scrollbar {
-            display: none;
-        }
-        @media (min-width: 640px) {
+        @media screen {
+            html, body {
+                height: 100dvh !important;
+                overflow: hidden !important;
+            }
             #deck {
-                border-left: 1px solid rgba(255, 255, 255, 0.12);
-                border-right: 1px solid rgba(255, 255, 255, 0.12);
-                box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.65);
+                width: 100% !important;
+                max-width: 480px !important;
+                margin-left: auto !important;
+                margin-right: auto !important;
+                padding: 0.45rem 0.65rem !important;
+                overflow-y: auto !important;
+                scrollbar-width: none;
+            }
+            #deck::-webkit-scrollbar {
+                display: none;
+            }
+            @media (min-width: 640px) {
+                #deck {
+                    border-left: 1px solid rgba(255, 255, 255, 0.12);
+                    border-right: 1px solid rgba(255, 255, 255, 0.12);
+                    box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.65);
+                }
+            }
+            #deck .slide {
+                display: none;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-height: 100% !important;
+                justify-content: center !important;
+                padding: 0.85rem 0.9rem !important;
+                border-radius: 1.25rem;
+                box-sizing: border-box !important;
+            }
+            #deck .slide.active {
+                display: flex !important;
+                flex-direction: column !important;
+            }
+            .print-only-bar {
+                display: none !important;
             }
         }
-        #deck .slide {
-            width: 100% !important;
-            max-width: 100% !important;
-            min-height: 100% !important;
-            justify-content: center !important;
-            padding: 0.85rem 0.9rem !important;
-            border-radius: 1.25rem;
-            box-sizing: border-box !important;
-        }
-        .print-only-bar {
-            display: none;
-        }
 
-        /* Mode Print to PDF: Full-Bleed Colorful A4 Portrait (1 Slide = 1 Halaman) */
         @media print {
             @page {
                 size: A4 portrait;
@@ -88,6 +95,7 @@ function injectPortraitAndPrintStyles() {
                 color-adjust: exact !important;
             }
             html, body {
+                display: block !important;
                 width: 210mm !important;
                 height: auto !important;
                 min-height: 0 !important;
@@ -95,12 +103,6 @@ function injectPortraitAndPrintStyles() {
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #ffffff !important;
-                display: block !important;
-            }
-            body > * {
-                height: auto !important;
-                min-height: 0 !important;
-                overflow: visible !important;
             }
             header, nav, footer,
             #prevBtn, #nextBtn, #slideDotsContainer,
@@ -109,32 +111,29 @@ function injectPortraitAndPrintStyles() {
                 display: none !important;
             }
             #deck {
-                max-width: 210mm !important;
+                display: block !important;
                 width: 210mm !important;
+                max-width: 210mm !important;
                 height: auto !important;
                 min-height: 0 !important;
                 overflow: visible !important;
-                display: block !important;
                 padding: 0 !important;
                 margin: 0 !important;
                 border: none !important;
                 box-shadow: none !important;
             }
             #deck .slide {
-                display: flex !important;
-                flex-direction: column !important;
-                justify-content: space-between !important;
+                display: block !important;
+                position: relative !important;
                 width: 210mm !important;
                 height: 296mm !important;
                 min-height: 296mm !important;
                 max-height: 296mm !important;
-                padding: 13mm 15mm !important;
+                padding: 0 !important;
                 margin: 0 !important;
                 border-radius: 0 !important;
                 box-sizing: border-box !important;
                 overflow: hidden !important;
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
                 page-break-after: always !important;
                 break-after: page !important;
             }
@@ -142,8 +141,42 @@ function injectPortraitAndPrintStyles() {
                 page-break-after: auto !important;
                 break-after: auto !important;
             }
-            .print-only-bar {
+            .print-top-bar {
                 display: flex !important;
+                position: absolute !important;
+                top: 11mm !important;
+                left: 15mm !important;
+                right: 15mm !important;
+            }
+            .slide-body-wrap {
+                position: absolute !important;
+                top: 24mm !important;
+                bottom: 22mm !important;
+                left: 15mm !important;
+                right: 15mm !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: center !important;
+                overflow: hidden !important;
+            }
+            .print-bottom-bar {
+                display: flex !important;
+                position: absolute !important;
+                bottom: 10mm !important;
+                left: 15mm !important;
+                right: 15mm !important;
+            }
+            .print-img-single {
+                max-height: 150mm !important;
+                width: auto !important;
+                max-width: 100% !important;
+                margin: 0 auto !important;
+            }
+            .print-img-multi {
+                max-height: 70mm !important;
+                width: auto !important;
+                max-width: 100% !important;
+                margin: 0 auto !important;
             }
         }
     `;
@@ -458,7 +491,7 @@ function renderAllSlides(rawCpWa) {
         const isExamplePlacement = (layout.startsWith('placement_') && layout !== 'placement_overview_12') || layout === 'brand_placement_view';
 
         const printTopChrome = `
-            <div class="print-only-bar items-center justify-between w-full pb-2 mb-2 border-b border-current/20 shrink-0">
+            <div class="print-only-bar print-top-bar items-center justify-between pb-2 border-b border-current/20">
                 <div class="flex items-center gap-2">
                     <span class="font-black text-xs tracking-widest uppercase">F1<span class="opacity-80">SWIMMING</span></span>
                     <span class="text-[10px] font-bold opacity-75">• ${esc(brandName)}</span>
@@ -471,7 +504,7 @@ function renderAllSlides(rawCpWa) {
         `;
 
         const printBottomChrome = `
-            <div class="print-only-bar items-center justify-between w-full pt-2 mt-2 border-t border-current/20 text-[9px] opacity-80 shrink-0">
+            <div class="print-only-bar print-bottom-bar items-center justify-between pt-2 border-t border-current/20 text-[9px] opacity-80">
                 <span class="font-bold uppercase tracking-widest">PT Teknologi Prestasi Indonesia • f1swimming.com</span>
                 <span class="font-mono font-bold">Halaman ${idx + 1} dari ${deckSlides.length}</span>
             </div>
@@ -495,7 +528,7 @@ function renderAllSlides(rawCpWa) {
                    </div>`;
 
             contentHtml = `
-                <div class="text-center my-auto w-full">
+                <div class="text-center w-full">
                     ${badgePill}
                     <h1 class="text-2xl sm:text-3xl font-black mb-2 tracking-tight uppercase drop-shadow leading-tight">
                         ${esc(slide.title)}
@@ -505,7 +538,7 @@ function renderAllSlides(rawCpWa) {
                     </h2>
 
                     <div class="mb-4 flex flex-col items-center gap-2">
-                        ${slideImgs[0] ? `<img src="${esc(slideImgs[0])}" class="w-full h-40 object-cover rounded-2xl shadow-xl border border-white/20">` : partnerBox}
+                        ${slideImgs[0] ? `<img src="${esc(slideImgs[0])}" class="print-img-single w-full h-40 object-cover rounded-2xl shadow-xl border border-white/20">` : partnerBox}
                         <p class="text-[10px] font-black tracking-widest uppercase ${p.accentText}">PT. Teknologi Prestasi Indonesia • <span class="underline">f1swimming.com</span></p>
                     </div>
 
@@ -524,7 +557,7 @@ function renderAllSlides(rawCpWa) {
             `;
         } else if (layout === 'problem_solution') {
             contentHtml = `
-                <div class="my-auto w-full">
+                <div class="w-full">
                     <div class="text-center mb-3.5">
                         ${badgePill}
                         <h2 class="text-xl sm:text-2xl font-black mb-1.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
@@ -552,7 +585,7 @@ function renderAllSlides(rawCpWa) {
             `;
         } else if (layout === 'audience_stats') {
             contentHtml = `
-                <div class="my-auto w-full">
+                <div class="w-full">
                     <div class="text-center mb-3.5">
                         ${badgePill}
                         <h2 class="text-xl sm:text-2xl font-black mb-1.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
@@ -571,7 +604,7 @@ function renderAllSlides(rawCpWa) {
             `;
         } else if (layout === 'placement_overview_12') {
             contentHtml = `
-                <div class="my-auto w-full">
+                <div class="w-full">
                     <div class="text-center mb-2.5">
                         ${badgePill}
                         <h2 class="text-lg sm:text-xl font-black mb-1 tracking-tight leading-tight">${esc(slide.title)}</h2>
@@ -597,7 +630,7 @@ function renderAllSlides(rawCpWa) {
                 galleryHtml = `
                     <div class="w-full">
                         <div onclick="window.openClientZoomModal('${esc(slideImgs[0])}', '${esc(cap)}')" title="Ketuk untuk perbesar gambar" class="cursor-zoom-in relative rounded-2xl overflow-hidden border border-white/25 bg-black/35 shadow-2xl p-2 flex items-center justify-center group">
-                            <img src="${esc(slideImgs[0])}" alt="${esc(slide.title)}" class="w-full max-h-[46dvh] object-contain rounded-xl transition-transform duration-200 group-hover:scale-[1.01]">
+                            <img src="${esc(slideImgs[0])}" alt="${esc(slide.title)}" class="print-img-single w-full max-h-[46dvh] object-contain rounded-xl transition-transform duration-200 group-hover:scale-[1.01]">
                             ${cap ? `<span class="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-lg bg-slate-950/85 text-cyan-300 border border-cyan-400/40 text-[10px] font-black uppercase">${esc(cap)}</span>` : ''}
                             <span class="no-print absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/80 text-white/90 text-[9px] font-bold">🔍 Zoom</span>
                         </div>
@@ -610,7 +643,7 @@ function renderAllSlides(rawCpWa) {
                             const cap = slideCaps[i] || `Contoh ${i + 1}`;
                             return `
                                 <div onclick="window.openClientZoomModal('${esc(url)}', '${esc(cap)}')" title="Ketuk untuk perbesar gambar" class="cursor-zoom-in relative rounded-2xl overflow-hidden border border-white/25 bg-black/35 shadow-xl p-1.5 flex items-center justify-center group">
-                                    <img src="${esc(url)}" alt="${esc(cap)}" class="w-full max-h-[22dvh] object-contain rounded-lg">
+                                    <img src="${esc(url)}" alt="${esc(cap)}" class="print-img-multi w-full max-h-[22dvh] object-contain rounded-lg">
                                     <span class="absolute bottom-1.5 left-2 px-2 py-0.5 rounded bg-slate-950/85 text-cyan-300 border border-cyan-400/40 text-[9px] font-black uppercase">${esc(cap)}</span>
                                     <span class="no-print absolute top-1.5 right-2 px-1.5 py-0.5 rounded bg-slate-950/80 text-white/90 text-[8px] font-bold">🔍 Zoom</span>
                                 </div>
@@ -629,7 +662,7 @@ function renderAllSlides(rawCpWa) {
             }
 
             contentHtml = `
-                <div class="text-center my-auto w-full">
+                <div class="text-center w-full">
                     <div class="mb-3">
                         ${badgePill}
                         <h2 class="text-lg sm:text-xl font-black mb-1 tracking-tight leading-tight">${esc(slide.title)}</h2>
@@ -650,7 +683,7 @@ function renderAllSlides(rawCpWa) {
             `;
         } else if (layout === 'sponsorship_tiers') {
             contentHtml = `
-                <div class="my-auto w-full">
+                <div class="w-full">
                     <div class="text-center mb-2.5">
                         ${badgePill}
                         <h2 class="text-lg sm:text-xl font-black mb-0.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
@@ -680,7 +713,7 @@ function renderAllSlides(rawCpWa) {
             `;
         } else if (layout === 'ad_placement') {
             contentHtml = `
-                <div class="my-auto w-full">
+                <div class="w-full">
                     <div class="text-center mb-3">
                         ${badgePill}
                         <h2 class="text-lg sm:text-xl font-black mb-1 tracking-tight leading-tight">${esc(slide.title)}</h2>
@@ -702,7 +735,7 @@ function renderAllSlides(rawCpWa) {
             `;
         } else if (layout === 'image_showcase') {
             contentHtml = `
-                <div class="my-auto w-full">
+                <div class="w-full">
                     <div class="text-center mb-3">
                         ${badgePill}
                         <h2 class="text-xl font-black leading-tight">${esc(slide.title)}</h2>
@@ -711,7 +744,7 @@ function renderAllSlides(rawCpWa) {
                     ${slideImgs.length > 0
                         ? `<div class="grid ${slideImgs.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-2 mb-3">
                             ${slideImgs.map((u, i) => `
-                                <img onclick="window.openClientZoomModal('${esc(u)}', '${esc(slideCaps[i] || '')}')" src="${esc(u)}" class="cursor-zoom-in w-full max-h-[34dvh] object-contain bg-black/35 rounded-2xl shadow-xl border border-white/20">
+                                <img onclick="window.openClientZoomModal('${esc(u)}', '${esc(slideCaps[i] || '')}')" src="${esc(u)}" class="${slideImgs.length > 1 ? 'print-img-multi' : 'print-img-single'} cursor-zoom-in w-full max-h-[34dvh] object-contain bg-black/35 rounded-2xl shadow-xl border border-white/20">
                             `).join('')}
                            </div>`
                         : `<div class="${p.cardClass} rounded-2xl border-2 border-dashed p-6 text-center mb-3">
@@ -731,7 +764,7 @@ function renderAllSlides(rawCpWa) {
             `;
         } else if (layout === 'closing_cta' || isLastSlide) {
             contentHtml = `
-                <div class="text-center my-auto w-full">
+                <div class="text-center w-full">
                     ${badgePill}
                     <h2 class="text-xl sm:text-2xl font-black mb-1.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
                     <p class="text-xs ${p.subTextClass} mb-3.5 leading-snug">${esc(slide.subtitle)}</p>
@@ -768,7 +801,7 @@ function renderAllSlides(rawCpWa) {
             `;
         } else {
             contentHtml = `
-                <div class="text-center my-auto w-full">
+                <div class="text-center w-full">
                     ${badgePill}
                     <h2 class="text-xl sm:text-2xl font-black mb-1.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
                     <p class="text-xs ${p.subTextClass} mb-3.5 leading-snug">${esc(slide.subtitle)}</p>
@@ -790,7 +823,9 @@ function renderAllSlides(rawCpWa) {
         return `
             <div style="${p.slideBgStyle}" class="slide flex-col w-full m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
                 ${printTopChrome}
-                ${contentHtml}
+                <div class="slide-body-wrap w-full my-auto">
+                    ${contentHtml}
+                </div>
                 ${printBottomChrome}
             </div>
         `;
