@@ -58,11 +58,14 @@ function getSlideCaptions(slide) {
 
 function resolveEventLiveUrl(ev) {
     if (!ev) return '';
+    const origin = (typeof window !== 'undefined' && window.location && window.location.origin)
+        ? window.location.origin
+        : 'https://f1swimming.com';
+    if (ev.id) {
+        return `${origin}/live-result.html?id=${encodeURIComponent(ev.id)}`;
+    }
     if (ev.subdomain && String(ev.subdomain).trim()) {
         return `https://${String(ev.subdomain).trim()}.f1swimming.com`;
-    }
-    if (ev.id) {
-        return `https://f1swimming.com/live-result.html?id=${encodeURIComponent(ev.id)}`;
     }
     return '';
 }
@@ -341,11 +344,28 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function loadInitialData() {
     try {
-        const [{ data: events }, { data: pitches }, { data: sponsors }] = await Promise.all([
-            supabaseClient.from('events').select('id, event_name, event_date, start_date, kota, provinsi, subdomain, config').order('id', { ascending: false }).limit(50),
+        let evRes = await supabaseClient
+            .from('events')
+            .select('id, event_name, event_date, kota, provinsi, subdomain')
+            .order('id', { ascending: false })
+            .limit(50);
+
+        if (evRes.error) {
+            evRes = await supabaseClient
+                .from('events')
+                .select('id, event_name, event_date, kota, provinsi')
+                .order('id', { ascending: false })
+                .limit(50);
+        }
+
+        const [pitchRes, sponsorRes] = await Promise.all([
             supabaseClient.from('sponsor_pitches').select('*').order('created_at', { ascending: false }).limit(100),
             supabaseClient.from('master_sponsors').select('*').order('sponsor_name', { ascending: true })
         ]);
+
+        const events = evRes.data || [];
+        const pitches = pitchRes.data || [];
+        const sponsors = sponsorRes.data || [];
 
         allEvents = events || [];
         const selEv = document.getElementById('selectRefEvent');
