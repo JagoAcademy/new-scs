@@ -101,7 +101,6 @@ async function fetchActiveRegistrationFilter(eventId) {
     };
 }
 
-// 1️⃣ FUNGSI PELACAK: Menghitung Impression (Tayangan)
 async function trackImpressions(sponsorIdsArray) {
     if (!sponsorIdsArray || sponsorIdsArray.length === 0 || !currentEventId) return;
 
@@ -127,7 +126,6 @@ async function trackImpressions(sponsorIdsArray) {
     }
 }
 
-// 2️⃣ FUNGSI PELACAK: Menghitung Click (Klik Banner)
 window.trackSponsorClick = function(sponsorId, urlDestination) {
     if (!currentEventId || !sponsorId) return;
 
@@ -251,7 +249,6 @@ async function fetchEventName() {
 async function fetchSponsors() {
     const cacheKey = `f1_event_sponsors_${currentEventId}`;
 
-    // 1. Render instan dari cache jika tersedia (0ms delay)
     try {
         const cachedRaw = sessionStorage.getItem(cacheKey);
         if (cachedRaw) {
@@ -266,7 +263,6 @@ async function fetchSponsors() {
         }
     } catch (_) {}
 
-    // 2. Tarik data live terbaru dari Supabase
     try {
         const { data: linkData, error: linkErr } = await supabaseClient
             .from('event_sponsors')
@@ -305,7 +301,6 @@ async function fetchSponsors() {
         trackImpressions(sponsors.map(sp => sp.id));
         renderStickySponsorBar();
 
-        // Wajib render ulang kartu seri jika heats sudah terlanjur dirender duluan
         if (allHeats.length > 0) {
             renderResults(currentSelectedEventNumber || 'ALL');
         }
@@ -319,36 +314,95 @@ function renderStickySponsorBar() {
     const stickyContent = document.getElementById('stickySponsorContent');
     if (!stickyBar || !stickyContent || activeSponsors.length === 0) return;
 
-    let html = `<span class="text-[9px] font-black text-slate-400 uppercase tracking-widest shrink-0 hidden sm:inline">Supported by:</span>`;
+    const mains = activeSponsors.filter(sp => sp._tier === 'main');
+    const others = activeSponsors.filter(sp => sp._tier !== 'main');
 
-    activeSponsors.forEach(sp => {
+    const buildStaticMainItem = (sp) => {
         const logo = sp.logo_url || '/images/logo.png';
         const link = sp.link_url || '#';
         const hasValidLink = link && link !== '#';
-        const title = hasValidLink ? `${sp.sponsor_name} - Kunjungi Website` : sp.sponsor_name;
-
-        html += `
+        const title = hasValidLink ? `${sp.sponsor_name} (Main Sponsor) - Kunjungi Website` : `${sp.sponsor_name} (Main Sponsor)`;
+        return `
             <a href="${escapeHtml(link)}"
                ${hasValidLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
                onclick="event.preventDefault(); trackSponsorClick(${sp.id}, '${escapeHtml(link)}')"
                title="${escapeHtml(title)}"
-               class="sponsor-item bg-white px-2.5 py-1 rounded-lg border ${sp._tier === 'main' ? 'border-amber-400 ring-1 ring-amber-400' : (sp._tier === 'platinum' ? 'border-cyan-400' : 'border-slate-200/80')} flex items-center gap-1.5 justify-center shrink-0">
-                ${sp._tier === 'main' ? '<span class="text-[8px] font-black bg-amber-400 text-slate-950 px-1 py-0.5 rounded uppercase">MAIN</span>' : (sp._tier === 'platinum' ? '<span class="text-[8px] font-black bg-cyan-100 text-cyan-800 px-1 py-0.5 rounded uppercase">PLATINUM</span>' : '')}
+               class="sponsor-item bg-white px-2.5 py-1 rounded-lg border-2 border-amber-400 shadow-2xs flex items-center justify-center shrink-0">
                 <img src="${escapeHtml(logo)}"
                      alt="${escapeHtml(sp.sponsor_name)}"
-                     class="h-8 w-auto max-w-[96px] object-contain pointer-events-none"
+                     class="h-7 sm:h-8 w-auto max-w-[84px] sm:max-w-[104px] object-contain pointer-events-none"
+                     loading="lazy"
+                     onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[10px] font-black text-amber-900 uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
+            </a>
+        `;
+    };
+
+    const buildRunningItem = (sp) => {
+        const logo = sp.logo_url || '/images/logo.png';
+        const link = sp.link_url || '#';
+        const hasValidLink = link && link !== '#';
+        const title = hasValidLink ? `${sp.sponsor_name} - Kunjungi Website` : sp.sponsor_name;
+        const borderCls = sp._tier === 'platinum'
+            ? 'border-cyan-400'
+            : (sp._tier === 'gold' ? 'border-yellow-300' : 'border-slate-200/90');
+        const imgSizeCls = sp._tier === 'platinum'
+            ? 'h-7 w-auto max-w-[92px]'
+            : (sp._tier === 'gold' ? 'h-6 w-auto max-w-[82px]' : 'h-6 w-auto max-w-[74px]');
+
+        return `
+            <a href="${escapeHtml(link)}"
+               ${hasValidLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
+               onclick="event.preventDefault(); trackSponsorClick(${sp.id}, '${escapeHtml(link)}')"
+               title="${escapeHtml(title)}"
+               class="sponsor-item bg-white px-2.5 py-1 rounded-lg border ${borderCls} flex items-center gap-1.5 justify-center shrink-0">
+                ${sp._tier === 'platinum' ? '<span class="text-[7px] font-black bg-cyan-100 text-cyan-800 px-1 py-0.5 rounded uppercase">PLATINUM</span>' : ''}
+                <img src="${escapeHtml(logo)}"
+                     alt="${escapeHtml(sp.sponsor_name)}"
+                     class="${imgSizeCls} object-contain pointer-events-none"
                      loading="lazy"
                      onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[10px] font-black text-slate-600 uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
             </a>
         `;
-    });
+    };
 
-    stickyContent.innerHTML = html;
+    let mainSectionHtml = '';
+    if (mains.length > 0) {
+        const fullWidthCls = others.length === 0 ? 'w-full justify-center px-4' : 'shrink-0 px-2.5 sm:px-3.5 border-r border-amber-300/90 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.08)]';
+        mainSectionHtml = `
+            <div class="bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-50/70 py-1.5 flex items-center gap-1.5 sm:gap-2 z-10 ${fullWidthCls}">
+                <span class="text-[8px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0">👑 MAIN</span>
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    ${mains.map(buildStaticMainItem).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    let runningSectionHtml = '';
+    if (others.length > 0) {
+        const repeatTimes = Math.max(1, Math.ceil(8 / others.length));
+        const expandedUnit = [];
+        for (let r = 0; r < repeatTimes; r++) {
+            expandedUnit.push(...others);
+        }
+        const unitHtml = expandedUnit.map(buildRunningItem).join('');
+        const durationSec = Math.max(14, expandedUnit.length * 3.2);
+
+        runningSectionHtml = `
+            <div class="sponsor-marquee-viewport flex-1 min-w-0 overflow-hidden py-1.5 flex items-center">
+                <div class="sponsor-marquee-track" style="animation-duration: ${durationSec}s;">
+                    <div class="sponsor-marquee-group">${unitHtml}</div>
+                    <div class="sponsor-marquee-group" aria-hidden="true">${unitHtml}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    stickyContent.innerHTML = mainSectionHtml + runningSectionHtml;
     stickyBar.classList.remove('hidden');
     syncStickySponsorOffset();
 }
 
-// Helper memilih 1 sponsor per Seri/Heat (Smart Targeting Gender & Umur + Multi-Heat Exposure)
 function buildHeatSponsorHeaderHtml(heat) {
     if (!activeSponsors || activeSponsors.length === 0) return '';
 
@@ -388,7 +442,6 @@ function buildHeatSponsorHeaderHtml(heat) {
         matchedSponsors = activeSponsors;
     }
 
-    // Bronze hanya tampil di sticky bar; weighted pool: Main 3x, Platinum 2x, Gold 1x, Silver 1x
     const nonBronze = matchedSponsors.filter(s => s._tier !== 'bronze');
     const poolBase = nonBronze.length > 0 ? nonBronze : matchedSponsors;
     const weightedPool = [];
@@ -455,7 +508,6 @@ async function fetchHeatsData(isFirstLoad = false) {
         }
         renderResults(currentSelectedEventNumber || 'ALL');
 
-        // Sinkronkan status lunas & update nama klub di background tanpa menahan render awal
         regFilterPromise.then(regFilter => {
             if (regFilter) {
                 activeRegFilter = regFilter;
@@ -509,7 +561,6 @@ function renderResults(eventNumber) {
         return;
     }
 
-    // Grouping per Kategori Nomor Lomba agar Header Event tetap dominan
     const groupedMap = new Map();
     heatsToShow.forEach(heat => {
         const groupKey = `${heat.event_number}__${heat.nomor_lomba}__${heat.gender}__${heat.kelompok_umur}`;

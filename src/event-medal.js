@@ -13,6 +13,48 @@ let simulateAllParticipants = false;
 let makerAllRegistrations = [];
 let publicLineupRegistrations = [];
 let clubLogoMap = new Map();
+
+function syncStickySponsorOffset() {
+    const header = document.getElementById('mainHeader');
+    const stickyBar = document.getElementById('stickySponsorBar');
+    if (header && stickyBar) {
+        stickyBar.style.top = `${header.offsetHeight}px`;
+    }
+}
+
+async function trackMedalSponsorImpressions(sponsorIdsArray, eventId) {
+    if (!sponsorIdsArray || sponsorIdsArray.length === 0 || !eventId) return;
+    const deviceKey = `f1_visited_event_${eventId}`;
+    const isNewDevice = !localStorage.getItem(deviceKey);
+    if (isNewDevice) localStorage.setItem(deviceKey, 'true');
+
+    try {
+        await Promise.all(
+            sponsorIdsArray.map(spId =>
+                supabaseClient.rpc('increment_impression', {
+                    p_sponsor_id: spId,
+                    p_event_id: parseInt(eventId),
+                    p_is_new_device: isNewDevice
+                })
+            )
+        );
+    } catch (_) {}
+}
+
+window.trackMedalSponsorClick = function(sponsorId, urlDestination) {
+    if (!resolvedEventId || !sponsorId) return;
+    try {
+        supabaseClient.rpc('increment_click', {
+            p_sponsor_id: sponsorId,
+            p_event_id: parseInt(resolvedEventId)
+        }).catch(() => {});
+
+        if (urlDestination && urlDestination !== '#') {
+            window.open(urlDestination, '_blank', 'noopener,noreferrer');
+        }
+    } catch (_) {}
+};
+
 function getClubInitials(label) {
     const words = String(label || '')
         .replace(/[^a-zA-Z0-9\s]/g, ' ')
@@ -123,12 +165,10 @@ function reshuffleRandomWeights() {
 }
 
 function sortStandings(a, b) {
-    // Prioritas utama standar Olympic / Asian Games: Emas -> Perak -> Perunggu
     if (b.emas !== a.emas) return b.emas - a.emas;
     if (b.perak !== a.perak) return b.perak - a.perak;
     if (b.perunggu !== a.perunggu) return b.perunggu - a.perunggu;
 
-    // Tie-breaker saat perolehan medali sama (termasuk 0 - 0 - 0 saat idle)
     if (idleSortMode === 'random') {
         return getRandomWeight(a.key) - getRandomWeight(b.key);
     }
@@ -193,86 +233,130 @@ async function fetchAndRenderSponsors(eventId, configTiers = {}) {
 
         const tiers = { ...(configTiers || {}), ...(linkData?.sponsor_tiers || {}) };
         const rankMap = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+        const orderMap = new Map(linkData.sponsor_ids.map((id, idx) => [String(id), idx]));
+
         const enriched = sponsors.map(sp => ({
             ...sp,
             _tier: String(tiers[String(sp.id)] || 'silver').toLowerCase()
-        })).sort((a, b) => (rankMap[a._tier] ?? 4) - (rankMap[b._tier] ?? 4));
+        })).sort((a, b) => {
+            const ra = rankMap[a._tier] ?? 4;
+            const rb = rankMap[b._tier] ?? 4;
+            if (ra !== rb) return ra - rb;
+            return (orderMap.get(String(a.id)) ?? 999) - (orderMap.get(String(b.id)) ?? 999);
+        });
+
+        trackMedalSponsorImpressions(enriched.map(s => s.id), eventId);
 
         const mains = enriched.filter(s => s._tier === 'main');
         const others = enriched.filter(s => s._tier !== 'main');
 
-        const renderSponsorItem = (sp, imgClass, boxClass) => {
-            const inner = `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${imgClass} object-contain" loading="lazy" onerror="this.style.display='none'">`;
-            const hasUrl = sp.link_url && String(sp.link_url).trim() !== '' && String(sp.link_url).trim() !== '#';
-            if (hasUrl) {
-                return `<a href="${escapeHtml(sp.link_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(sp.sponsor_name)}" class="${boxClass} hover:scale-105 transition-transform">${inner}</a>`;
-            }
-            return `<div title="${escapeHtml(sp.sponsor_name)}" class="${boxClass}">${inner}</div>`;
+        const buildStaticMainItem = (sp) => {
+            const logo = sp.logo_url || '/images/logo.png';
+            const link = sp.link_url || '#';
+            const hasValidLink = link && String(link).trim() !== '' && String(link).trim() !== '#';
+            const title = hasValidLink ? `${sp.sponsor_name} (Main Sponsor) - Kunjungi Website` : `${sp.sponsor_name} (Main Sponsor)`;
+            return `
+                <a href="${escapeHtml(link)}"
+                   ${hasValidLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
+                   onclick="event.preventDefault(); trackMedalSponsorClick(${sp.id}, '${escapeHtml(link)}')"
+                   title="${escapeHtml(title)}"
+                   class="sponsor-item bg-white px-2.5 py-1 rounded-lg border-2 border-amber-400 shadow-2xs flex items-center justify-center shrink-0">
+                    <img src="${escapeHtml(logo)}"
+                         alt="${escapeHtml(sp.sponsor_name)}"
+                         class="h-7 sm:h-8 w-auto max-w-[84px] sm:max-w-[104px] object-contain pointer-events-none"
+                         loading="lazy"
+                         onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[10px] font-black text-amber-900 uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
+                </a>
+            `;
         };
 
-        const wrapper = document.getElementById('partnerWrapper');
-        if (wrapper) {
-            let html = `<div class="space-y-3 mb-5">`;
-            if (mains.length > 0) {
-                html += `
-                    <div class="bg-gradient-to-r from-amber-50 via-white to-amber-50 p-4 rounded-2xl shadow-xs border-2 border-amber-400 text-center">
-                        <span class="text-[10px] font-black text-amber-800 uppercase tracking-widest mb-2.5 block">👑 Presented By • Main Sponsor</span>
-                        <div class="flex items-center justify-center gap-5 flex-wrap">
-                            ${mains.map(sp => renderSponsorItem(
-                                sp,
-                                'h-14 max-w-[180px]',
-                                'bg-white px-4 py-2 rounded-xl border border-amber-200 shadow-2xs flex items-center justify-center'
-                            )).join('')}
-                        </div>
-                    </div>`;
+        const buildRunningItem = (sp) => {
+            const logo = sp.logo_url || '/images/logo.png';
+            const link = sp.link_url || '#';
+            const hasValidLink = link && String(link).trim() !== '' && String(link).trim() !== '#';
+            const title = hasValidLink ? `${sp.sponsor_name} - Kunjungi Website` : sp.sponsor_name;
+            const borderCls = sp._tier === 'platinum'
+                ? 'border-cyan-400'
+                : (sp._tier === 'gold' ? 'border-yellow-300' : 'border-slate-200/90');
+            const imgSizeCls = sp._tier === 'platinum'
+                ? 'h-7 w-auto max-w-[92px]'
+                : (sp._tier === 'gold' ? 'h-6 w-auto max-w-[82px]' : 'h-6 w-auto max-w-[74px]');
+
+            return `
+                <a href="${escapeHtml(link)}"
+                   ${hasValidLink ? 'target="_blank" rel="noopener noreferrer"' : ''}
+                   onclick="event.preventDefault(); trackMedalSponsorClick(${sp.id}, '${escapeHtml(link)}')"
+                   title="${escapeHtml(title)}"
+                   class="sponsor-item bg-white px-2.5 py-1 rounded-lg border ${borderCls} flex items-center gap-1.5 justify-center shrink-0">
+                    ${sp._tier === 'platinum' ? '<span class="text-[7px] font-black bg-cyan-100 text-cyan-800 px-1 py-0.5 rounded uppercase">PLATINUM</span>' : ''}
+                    <img src="${escapeHtml(logo)}"
+                         alt="${escapeHtml(sp.sponsor_name)}"
+                         class="${imgSizeCls} object-contain pointer-events-none"
+                         loading="lazy"
+                         onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[10px] font-black text-slate-600 uppercase\\'>${escapeHtml(sp.sponsor_name)}</span>';">
+                </a>
+            `;
+        };
+
+        let mainSectionHtml = '';
+        if (mains.length > 0) {
+            const fullWidthCls = others.length === 0 ? 'w-full justify-center px-4' : 'shrink-0 px-2.5 sm:px-3.5 border-r border-amber-300/90 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.08)]';
+            mainSectionHtml = `
+                <div class="bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-50/70 py-1.5 flex items-center gap-1.5 sm:gap-2 z-10 ${fullWidthCls}">
+                    <span class="text-[8px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0">👑 MAIN</span>
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        ${mains.map(buildStaticMainItem).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        let runningSectionHtml = '';
+        if (others.length > 0) {
+            const repeatTimes = Math.max(1, Math.ceil(8 / others.length));
+            const expandedUnit = [];
+            for (let r = 0; r < repeatTimes; r++) {
+                expandedUnit.push(...others);
             }
-            if (others.length > 0) {
-                html += `
-                    <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200 text-center">
-                        <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Official Event Partners</span>
-                        <div class="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
-                            ${others.map(sp => {
-                                const hCls =
-                                    sp._tier === 'platinum'
-                                        ? 'h-10 max-w-[130px]'
-                                        : sp._tier === 'gold'
-                                        ? 'h-8 max-w-[110px]'
-                                        : 'h-6 max-w-[90px]';
-                                return renderSponsorItem(
-                                    sp,
-                                    hCls,
-                                    'bg-white px-3 py-2 rounded-xl border border-slate-100 shadow-2xs flex items-center justify-center shrink-0'
-                                );
-                            }).join('')}
-                        </div>
-                    </div>`;
-            }
-            html += `</div>`;
-            wrapper.innerHTML = html;
+            const unitHtml = expandedUnit.map(buildRunningItem).join('');
+            const durationSec = Math.max(14, expandedUnit.length * 3.2);
+
+            runningSectionHtml = `
+                <div class="sponsor-marquee-viewport flex-1 min-w-0 overflow-hidden py-1.5 flex items-center">
+                    <div class="sponsor-marquee-track" style="animation-duration: ${durationSec}s;">
+                        <div class="sponsor-marquee-group">${unitHtml}</div>
+                        <div class="sponsor-marquee-group" aria-hidden="true">${unitHtml}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        const stickyBar = document.getElementById('stickySponsorBar');
+        const stickyContent = document.getElementById('stickySponsorContent');
+        if (stickyBar && stickyContent) {
+            stickyContent.innerHTML = mainSectionHtml + runningSectionHtml;
+            stickyBar.classList.remove('hidden');
+            syncStickySponsorOffset();
         }
     } catch (err) {
         console.error('Gagal memuat sponsor:', err);
     }
 }
 
-/**
- * Ambil lineup klub & atlet terdaftar dengan fallback berantai:
- * 1. RPC Publik `get_public_event_contingents` (bypass RLS dengan aman)
- * 2. Tabel `event_registrations` (jika sesi login / policy mengizinkan)
- * 3. Tabel `event_heats` (Start List resmi yang selalu terbuka untuk publik)
- * 4. Tabel `race_results` (jika hasil seri sudah masuk)
- */
 async function fetchParticipantLineup(eventId) {
-    // 1. Coba RPC publik khusus kontingen
-    try {
-        const { data: rpcRows, error: rpcErr } = await supabaseClient
-            .rpc('get_public_event_contingents', { p_event_id: String(eventId) });
+    // 1. Coba RPC publik khusus kontingen (string maupun numeric ID)
+    for (const candidateId of [String(eventId), Number(eventId)]) {
+        if (typeof candidateId === 'number' && Number.isNaN(candidateId)) continue;
+        try {
+            const { data: rpcRows, error: rpcErr } = await supabaseClient
+                .rpc('get_public_event_contingents', { p_event_id: candidateId });
 
-        if (!rpcErr && Array.isArray(rpcRows) && rpcRows.length > 0) {
-            const paid = rpcRows.filter(r => String(r.status_pembayaran || '').toLowerCase() === 'lunas');
-            return paid.length > 0 ? paid : rpcRows;
-        }
-    } catch (_) {}
+            if (!rpcErr && Array.isArray(rpcRows) && rpcRows.length > 0) {
+                const paid = rpcRows.filter(r => String(r.status_pembayaran || '').toLowerCase() === 'lunas');
+                return paid.length > 0 ? paid : rpcRows;
+            }
+        } catch (_) {}
+    }
 
     // 2. Coba baca langsung dari event_registrations
     try {
@@ -287,7 +371,7 @@ async function fetchParticipantLineup(eventId) {
         }
     } catch (_) {}
 
-    // 3. Fallback ke Start List (event_heats) yang terbuka untuk publik
+    // 3. Fallback ke Start List (event_heats) yang terbuka untuk publik & subdomain
     try {
         const { data: heatRows, error: heatErr } = await supabaseClient
             .from('event_heats')
@@ -379,7 +463,6 @@ function buildAggregations(medals, registrations) {
     const individuMap = new Map();
     const uniqueGlobalAthletes = new Set();
 
-    // 1. Seed dari daftar peserta terdaftar agar saat idle langsung muncul lengkap
     registrations.forEach(reg => {
         const klubInfo = normalizeKontingenLabel(reg.klub_asal);
         const nama = String(reg.nama_peserta || 'Tanpa Nama').trim();
@@ -457,7 +540,6 @@ function buildAggregations(medals, registrations) {
         iEntry.entryCount += entries;
     });
 
-    // 2. Gabungkan perolehan medali resmi dari event_leaderboard
     medals.forEach(m => {
         const klubInfo = normalizeKontingenLabel(m.klub_asal);
         const nama = String(m.nama_peserta || 'Tanpa Nama').trim();
@@ -513,7 +595,6 @@ function buildAggregations(medals, registrations) {
     kontingenList = Array.from(kontingenMap.values());
     individuList = Array.from(individuMap.values());
 
-    // Update Summary Stats & Status Banner
     const totalGold = medals.filter(m => m.peringkat === 1).length;
     const totalSilver = medals.filter(m => m.peringkat === 2).length;
     const totalBronze = medals.filter(m => m.peringkat === 3).length;
@@ -589,9 +670,6 @@ function renderAllViews() {
         btnIdleBanner.innerText = idleSortMode === 'random' ? '👥 Urut Peserta Terbanyak' : '🎲 Acak Posisi';
     }
 
-    // =========================================================================
-    // PANEL 1: KLASEMEN KLUB / SEKOLAH (OLYMPIC / ASIAN GAMES STANDINGS)
-    // =========================================================================
     const tbodyKontingen = document.getElementById('tbodyKontingen');
     const sortedKontingen = computeOlympicRanks([...kontingenList].sort(sortStandings));
     const filteredKontingen = sortedKontingen.filter(k => {
@@ -681,9 +759,6 @@ function renderAllViews() {
         tbodyKontingen.innerHTML = html;
     }
 
-    // =========================================================================
-    // PANEL 2: KLASEMEN INDIVIDU / ATLET
-    // =========================================================================
     const tbodyIndividu = document.getElementById('tbodyIndividu');
     const sortedIndividu = computeOlympicRanks([...individuList].sort(sortStandings));
     const filteredIndividu = sortedIndividu.filter(ind => {
@@ -741,9 +816,6 @@ function renderAllViews() {
         tbodyIndividu.innerHTML = html;
     }
 
-    // =========================================================================
-    // PANEL 3: AUDIT RINCIAN SEMUA NOMOR
-    // =========================================================================
     const panelRincian = document.getElementById('panelRincian');
     const filteredRincian = rawMedals.filter(m => {
         if (!query) return true;
@@ -797,7 +869,6 @@ function renderAllViews() {
         }
         panelRincian.innerHTML = rincianHtml;
     }
-
 }
 
 function switchTab(tabName) {
@@ -823,6 +894,7 @@ function switchTab(tabName) {
 function applyMakerSimulationState() {
     if (!isEventMaker) {
         rawRegistrations = publicLineupRegistrations;
+        buildAggregations(rawMedals, rawRegistrations);
         return;
     }
 
@@ -882,7 +954,11 @@ async function loadMedalData() {
 
         const btnToLeaderboard = document.getElementById('btnToLeaderboard');
         if (btnToLeaderboard) {
-            btnToLeaderboard.href = `/event-leaderboard.html?id=${resolvedEventId}`;
+            btnToLeaderboard.href = `/event-leaderboard.html?id=${encodeURIComponent(resolvedEventId)}`;
+        }
+        const btnToLiveResult = document.getElementById('btnToLiveResult');
+        if (btnToLiveResult) {
+            btnToLiveResult.href = `/result.html?id=${encodeURIComponent(resolvedEventId)}`;
         }
 
         const [evRes, lineupRows, lbRes, sessionRes] = await Promise.all([
@@ -960,6 +1036,7 @@ async function loadMedalData() {
         loadingEl.classList.add('hidden');
         switchTab(activeTab);
         renderAllViews();
+        syncStickySponsorOffset();
     } catch (err) {
         console.error(err);
         loadingEl.innerHTML = `<span class="text-red-600 font-bold">❌ Gagal memuat klasemen medali: ${escapeHtml(err.message)}</span>`;
@@ -967,6 +1044,9 @@ async function loadMedalData() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    syncStickySponsorOffset();
+    window.addEventListener('resize', syncStickySponsorOffset);
+
     document.getElementById('tabKontingen')?.addEventListener('click', () => switchTab('kontingen'));
     document.getElementById('tabIndividu')?.addEventListener('click', () => switchTab('individu'));
     document.getElementById('tabRincian')?.addEventListener('click', () => switchTab('rincian'));
