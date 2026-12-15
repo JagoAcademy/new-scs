@@ -49,7 +49,7 @@ function injectPortraitAndPrintStyles() {
             max-width: 480px !important;
             margin-left: auto !important;
             margin-right: auto !important;
-            padding: 0.5rem 0.85rem !important;
+            padding: 0.45rem 0.65rem !important;
             overflow-y: auto !important;
             scrollbar-width: none;
         }
@@ -68,22 +68,32 @@ function injectPortraitAndPrintStyles() {
             max-width: 100% !important;
             min-height: 100% !important;
             justify-content: center !important;
-            padding-top: 0.25rem !important;
-            padding-bottom: 0.25rem !important;
+            padding: 0.85rem 0.9rem !important;
+            border-radius: 1.25rem;
+            box-sizing: border-box !important;
+        }
+        .print-only-bar {
+            display: none;
         }
 
-        /* Mode Print to PDF: 1 Slide = 1 Halaman A4 Portrait */
+        /* Mode Print to PDF: Full-Bleed Colorful A4 Portrait */
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 6mm;
+                margin: 0;
             }
-            html, body {
-                height: auto !important;
-                overflow: visible !important;
-                background: #0f172a !important;
+            * {
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+            html, body {
+                width: 210mm !important;
+                height: auto !important;
+                overflow: visible !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #0f172a !important;
             }
             header, nav, footer,
             #prevBtn, #nextBtn, #slideDotsContainer,
@@ -98,29 +108,33 @@ function injectPortraitAndPrintStyles() {
                 overflow: visible !important;
                 display: block !important;
                 padding: 0 !important;
+                margin: 0 !important;
                 border: none !important;
                 box-shadow: none !important;
             }
             #deck .slide {
                 display: flex !important;
                 flex-direction: column !important;
-                justify-content: center !important;
-                width: 100% !important;
-                min-height: 276mm !important;
-                max-height: 282mm !important;
-                padding: 12mm 14mm !important;
-                margin: 0 auto !important;
+                justify-content: space-between !important;
+                width: 210mm !important;
+                height: 297mm !important;
+                min-height: 297mm !important;
+                max-height: 297mm !important;
+                padding: 14mm 16mm !important;
+                margin: 0 !important;
+                border-radius: 0 !important;
+                box-sizing: border-box !important;
+                overflow: hidden !important;
                 page-break-after: always !important;
                 break-after: page !important;
                 break-inside: avoid !important;
-                border-radius: 16px !important;
-                box-sizing: border-box !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
             }
             #deck .slide:last-child {
                 page-break-after: auto !important;
                 break-after: auto !important;
+            }
+            .print-only-bar {
+                display: flex !important;
             }
         }
     `;
@@ -330,7 +344,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const autoPrint = new URLSearchParams(window.location.search).get('print') === '1';
         if (autoPrint) {
-            setTimeout(() => window.print(), 700);
+            setTimeout(() => window.print(), 750);
         }
     } catch (err) {
         console.error(err);
@@ -347,69 +361,75 @@ function getThemePalette(themeName) {
     const map = {
         navy: {
             bodyBg: '#0f172a',
-            accentText: 'text-emerald-400',
-            subAccentText: 'text-blue-400',
-            pillClass: 'bg-blue-900/50 text-blue-300 border-blue-700/60',
-            cardClass: 'bg-slate-800/90 border-slate-700 text-slate-100',
-            featuredCardClass: 'bg-gradient-to-br from-blue-900 to-slate-800 border-2 border-blue-500 text-white',
-            emeraldCardClass: 'bg-emerald-900/30 border-emerald-700/60 text-slate-100',
-            subTextClass: 'text-slate-300',
-            mutedTextClass: 'text-slate-400'
+            slideBgStyle: 'background: linear-gradient(145deg, #0f172a 0%, #172554 55%, #0f172a 100%); color: #f8fafc;',
+            accentText: 'text-cyan-300',
+            subAccentText: 'text-blue-300',
+            pillClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50',
+            cardClass: 'bg-white/10 border-white/20 text-white',
+            featuredCardClass: 'bg-gradient-to-br from-blue-800/90 to-cyan-950/90 border-2 border-cyan-400 text-white',
+            emeraldCardClass: 'bg-emerald-900/50 border-emerald-400/50 text-white',
+            subTextClass: 'text-slate-200',
+            mutedTextClass: 'text-slate-300'
         },
         emerald: {
             bodyBg: '#022c22',
+            slideBgStyle: 'background: linear-gradient(145deg, #022c22 0%, #064e3b 55%, #021f18 100%); color: #ffffff;',
             accentText: 'text-emerald-300',
-            subAccentText: 'text-teal-300',
-            pillClass: 'bg-emerald-900/60 text-emerald-300 border-emerald-600/60',
-            cardClass: 'bg-emerald-950/80 border-emerald-800 text-white',
-            featuredCardClass: 'bg-gradient-to-br from-emerald-800 to-teal-950 border-2 border-emerald-400 text-white',
-            emeraldCardClass: 'bg-teal-900/40 border-teal-600/60 text-white',
+            subAccentText: 'text-teal-200',
+            pillClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50',
+            cardClass: 'bg-white/10 border-emerald-300/25 text-white',
+            featuredCardClass: 'bg-gradient-to-br from-emerald-800 to-teal-950 border-2 border-emerald-300 text-white',
+            emeraldCardClass: 'bg-teal-900/60 border-teal-400/60 text-white',
             subTextClass: 'text-emerald-100',
-            mutedTextClass: 'text-emerald-300/80'
+            mutedTextClass: 'text-emerald-200'
         },
         gold: {
             bodyBg: '#18120b',
-            accentText: 'text-amber-400',
-            subAccentText: 'text-yellow-300',
-            pillClass: 'bg-amber-900/50 text-amber-300 border-amber-600/60',
-            cardClass: 'bg-stone-900/90 border-amber-800/60 text-white',
-            featuredCardClass: 'bg-gradient-to-br from-amber-900/80 to-stone-900 border-2 border-amber-400 text-white',
-            emeraldCardClass: 'bg-amber-950/60 border-amber-700/60 text-amber-50',
-            subTextClass: 'text-amber-100/90',
-            mutedTextClass: 'text-amber-200/70'
+            slideBgStyle: 'background: linear-gradient(145deg, #18120b 0%, #5c330a 55%, #1c1308 100%); color: #ffffff;',
+            accentText: 'text-amber-300',
+            subAccentText: 'text-yellow-200',
+            pillClass: 'bg-amber-500/25 text-amber-200 border-amber-400/50',
+            cardClass: 'bg-white/10 border-amber-300/30 text-white',
+            featuredCardClass: 'bg-gradient-to-br from-amber-800/90 to-stone-900 border-2 border-amber-400 text-white',
+            emeraldCardClass: 'bg-amber-950/70 border-amber-500/60 text-amber-50',
+            subTextClass: 'text-amber-100',
+            mutedTextClass: 'text-amber-200'
         },
         burgundy: {
             bodyBg: '#2a0813',
-            accentText: 'text-rose-300',
-            subAccentText: 'text-pink-300',
-            pillClass: 'bg-rose-950/80 text-rose-200 border-rose-600/50',
-            cardClass: 'bg-rose-950/75 border-rose-800/70 text-white',
-            featuredCardClass: 'bg-gradient-to-br from-rose-900 to-slate-900 border-2 border-rose-400 text-white',
-            emeraldCardClass: 'bg-pink-950/60 border-pink-700/60 text-rose-50',
+            slideBgStyle: 'background: linear-gradient(145deg, #2a0813 0%, #6b1530 55%, #230610 100%); color: #ffffff;',
+            accentText: 'text-rose-200',
+            subAccentText: 'text-pink-200',
+            pillClass: 'bg-rose-500/25 text-rose-100 border-rose-300/50',
+            cardClass: 'bg-white/10 border-rose-300/30 text-white',
+            featuredCardClass: 'bg-gradient-to-br from-rose-800 to-slate-900 border-2 border-rose-300 text-white',
+            emeraldCardClass: 'bg-pink-950/70 border-pink-400/60 text-rose-50',
             subTextClass: 'text-rose-100',
-            mutedTextClass: 'text-rose-200/75'
+            mutedTextClass: 'text-rose-200'
         },
         light: {
             bodyBg: '#f8fafc',
-            accentText: 'text-blue-600',
-            subAccentText: 'text-emerald-600',
-            pillClass: 'bg-blue-100 text-blue-700 border-blue-300',
-            cardClass: 'bg-white border-slate-200 text-slate-900 shadow-lg',
-            featuredCardClass: 'bg-gradient-to-br from-blue-600 to-slate-900 border-2 border-blue-500 text-white shadow-xl',
-            emeraldCardClass: 'bg-emerald-50 border-emerald-300 text-slate-900',
-            subTextClass: 'text-slate-600',
-            mutedTextClass: 'text-slate-500'
+            slideBgStyle: 'background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 55%, #dbeafe 100%); color: #0f172a;',
+            accentText: 'text-blue-700',
+            subAccentText: 'text-emerald-700',
+            pillClass: 'bg-blue-100 text-blue-800 border-blue-300',
+            cardClass: 'bg-white border-slate-300 text-slate-900 shadow-md',
+            featuredCardClass: 'bg-gradient-to-br from-blue-700 to-slate-900 border-2 border-blue-500 text-white shadow-xl',
+            emeraldCardClass: 'bg-emerald-50 border-emerald-400 text-slate-900',
+            subTextClass: 'text-slate-700',
+            mutedTextClass: 'text-slate-600'
         },
         livin: {
             bodyBg: '#facc15',
+            slideBgStyle: 'background: linear-gradient(145deg, #ffd400 0%, #ffb700 55%, #f59e0b 100%); color: #002b5b;',
             accentText: 'text-blue-950',
-            subAccentText: 'text-blue-800',
+            subAccentText: 'text-blue-900',
             pillClass: 'bg-blue-950 text-yellow-300 border-blue-900',
-            cardClass: 'bg-white/95 border-blue-950/20 text-slate-900 shadow-xl',
+            cardClass: 'bg-white/95 border-blue-950/25 text-slate-900 shadow-lg',
             featuredCardClass: 'bg-blue-950 border-2 border-blue-900 text-white shadow-2xl',
             emeraldCardClass: 'bg-blue-900 text-white border-blue-800',
-            subTextClass: 'text-slate-800',
-            mutedTextClass: 'text-slate-700'
+            subTextClass: 'text-slate-900',
+            mutedTextClass: 'text-slate-800'
         }
     };
     return map[themeName] || map.navy;
@@ -428,35 +448,55 @@ function renderAllSlides(rawCpWa) {
         const isLastSlide = idx === deckSlides.length - 1;
         const isExamplePlacement = (layout.startsWith('placement_') && layout !== 'placement_overview_12') || layout === 'brand_placement_view';
 
+        const printTopChrome = `
+            <div class="print-only-bar items-center justify-between w-full pb-2 mb-2 border-b border-current/20 shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-xs tracking-widest uppercase">F1<span class="opacity-80">SWIMMING</span></span>
+                    <span class="text-[10px] font-bold opacity-75">• ${esc(brandName)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    ${brandLogoUrl ? `<img src="${esc(brandLogoUrl)}" class="h-7 w-auto object-contain bg-white rounded-md px-1.5 py-0.5">` : ''}
+                    <span class="text-[10px] font-mono font-bold opacity-80">Slide ${idx + 1} / ${deckSlides.length}</span>
+                </div>
+            </div>
+        `;
+
+        const printBottomChrome = `
+            <div class="print-only-bar items-center justify-between w-full pt-2 mt-2 border-t border-current/20 text-[9px] opacity-80 shrink-0">
+                <span class="font-bold uppercase tracking-widest">PT Teknologi Prestasi Indonesia • f1swimming.com</span>
+                <span class="font-mono font-bold">Halaman ${idx + 1} dari ${deckSlides.length}</span>
+            </div>
+        `;
+
         const badgePill = slide.badge
             ? `<div class="mb-2"><span class="${p.pillClass} font-black px-3 py-1 rounded-full text-[10px] tracking-widest uppercase border inline-block">${esc(slide.badge)}</span></div>`
             : '';
 
-        let innerHtml = '';
+        let contentHtml = '';
 
         if (layout === 'cover') {
             const partnerBox = brandLogoUrl
                 ? `<div class="bg-white rounded-2xl px-4 py-3 shadow-xl inline-flex flex-col items-center justify-center border border-slate-200">
-                        <img src="${esc(brandLogoUrl)}" alt="${esc(brandName)}" class="max-h-14 w-auto object-contain">
-                        <span class="text-[9px] font-black uppercase tracking-widest text-slate-500 mt-1.5">OFFICIAL PARTNER CANDIDATE</span>
+                        <img src="${esc(brandLogoUrl)}" alt="${esc(brandName)}" class="max-h-16 w-auto object-contain">
+                        <span class="text-[9px] font-black uppercase tracking-widest text-slate-600 mt-1.5">OFFICIAL PARTNER CANDIDATE</span>
                    </div>`
                 : `<div class="${p.cardClass} rounded-2xl px-5 py-3 border inline-block shadow-lg">
                         <p class="text-[9px] font-black uppercase tracking-widest ${p.mutedTextClass}">PREPARED EXCLUSIVELY FOR</p>
                         <p class="text-xl font-black ${p.accentText} mt-0.5">${esc(brandName)}</p>
                    </div>`;
 
-            innerHtml = `
-                <div class="slide flex-col text-center w-full m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="text-center my-auto w-full">
                     ${badgePill}
                     <h1 class="text-2xl sm:text-3xl font-black mb-2 tracking-tight uppercase drop-shadow leading-tight">
                         ${esc(slide.title)}
                     </h1>
-                    <h2 class="text-xs sm:text-sm font-semibold ${p.subTextClass} mb-4 leading-snug line-clamp-3">
+                    <h2 class="text-xs sm:text-sm font-semibold ${p.subTextClass} mb-4 leading-snug">
                         ${esc(slide.subtitle)}
                     </h2>
 
                     <div class="mb-4 flex flex-col items-center gap-2">
-                        ${slideImgs[0] ? `<img src="${esc(slideImgs[0])}" class="w-full h-36 object-cover rounded-2xl shadow-xl border border-slate-700">` : partnerBox}
+                        ${slideImgs[0] ? `<img src="${esc(slideImgs[0])}" class="w-full h-40 object-cover rounded-2xl shadow-xl border border-white/20">` : partnerBox}
                         <p class="text-[10px] font-black tracking-widest uppercase ${p.accentText}">PT. Teknologi Prestasi Indonesia • <span class="underline">f1swimming.com</span></p>
                     </div>
 
@@ -465,8 +505,8 @@ function renderAllSlides(rawCpWa) {
                             ${items.slice(0, 3).map((it, i) => `
                                 <div class="${p.cardClass} p-2.5 rounded-2xl border shadow">
                                     <p class="text-[8px] font-black uppercase tracking-wider ${i === 1 ? p.accentText : p.subAccentText} truncate">${esc(it.tag)}</p>
-                                    <h3 class="text-[11px] font-black mt-0.5 leading-tight line-clamp-2">${esc(it.heading)}</h3>
-                                    <p class="${p.mutedTextClass} text-[9px] mt-0.5 leading-tight line-clamp-2">${esc(it.desc)}</p>
+                                    <h3 class="text-[11px] font-black mt-0.5 leading-tight">${esc(it.heading)}</h3>
+                                    <p class="${p.mutedTextClass} text-[9px] mt-0.5 leading-tight">${esc(it.desc)}</p>
                                 </div>
                             `).join('')}
                         </div>
@@ -474,8 +514,8 @@ function renderAllSlides(rawCpWa) {
                 </div>
             `;
         } else if (layout === 'problem_solution') {
-            innerHtml = `
-                <div class="slide flex-col w-full m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="my-auto w-full">
                     <div class="text-center mb-3.5">
                         ${badgePill}
                         <h2 class="text-xl sm:text-2xl font-black mb-1.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
@@ -485,7 +525,7 @@ function renderAllSlides(rawCpWa) {
                         ${items.map((it, i) => {
                             const isSol = i === 1;
                             const boxCls = isSol ? p.emeraldCardClass : p.cardClass;
-                            const titleCls = isSol ? 'text-emerald-400' : 'text-red-400';
+                            const titleCls = isSol ? 'text-emerald-300' : 'text-rose-300';
                             const icon = isSol ? '🏊‍♂️' : '📊';
                             return `
                                 <div class="${boxCls} p-4 rounded-2xl border shadow-lg">
@@ -502,8 +542,8 @@ function renderAllSlides(rawCpWa) {
                 </div>
             `;
         } else if (layout === 'audience_stats') {
-            innerHtml = `
-                <div class="slide flex-col w-full m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="my-auto w-full">
                     <div class="text-center mb-3.5">
                         ${badgePill}
                         <h2 class="text-xl sm:text-2xl font-black mb-1.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
@@ -521,21 +561,21 @@ function renderAllSlides(rawCpWa) {
                 </div>
             `;
         } else if (layout === 'placement_overview_12') {
-            innerHtml = `
-                <div class="slide flex-col w-full m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="my-auto w-full">
                     <div class="text-center mb-2.5">
                         ${badgePill}
                         <h2 class="text-lg sm:text-xl font-black mb-1 tracking-tight leading-tight">${esc(slide.title)}</h2>
-                        <p class="text-[11px] ${p.subTextClass} leading-snug line-clamp-2">${esc(slide.subtitle)}</p>
+                        <p class="text-[11px] ${p.subTextClass} leading-snug">${esc(slide.subtitle)}</p>
                     </div>
                     <div class="grid grid-cols-2 gap-1.5 w-full text-left">
                         ${items.map(it => `
                             <div class="${p.cardClass} p-2 rounded-xl border shadow flex flex-col justify-between">
                                 <div>
                                     <p class="text-[8px] font-black uppercase tracking-wider ${p.accentText} truncate">${esc(it.tag)}</p>
-                                    <h4 class="text-[11px] font-black mt-0.5 leading-tight line-clamp-1">${esc(it.heading)}</h4>
+                                    <h4 class="text-[11px] font-black mt-0.5 leading-tight">${esc(it.heading)}</h4>
                                 </div>
-                                <p class="text-[9px] ${p.mutedTextClass} mt-0.5 leading-tight line-clamp-2">${esc(it.desc)}</p>
+                                <p class="text-[9px] ${p.mutedTextClass} mt-0.5 leading-tight">${esc(it.desc)}</p>
                             </div>
                         `).join('')}
                     </div>
@@ -547,10 +587,10 @@ function renderAllSlides(rawCpWa) {
                 const cap = slideCaps[0] || '';
                 galleryHtml = `
                     <div class="w-full">
-                        <div onclick="window.openClientZoomModal('${esc(slideImgs[0])}', '${esc(cap)}')" title="Ketuk untuk perbesar gambar" class="cursor-zoom-in relative rounded-2xl overflow-hidden border border-white/20 bg-slate-950/60 shadow-2xl p-2 flex items-center justify-center group">
-                            <img src="${esc(slideImgs[0])}" alt="${esc(slide.title)}" class="w-full max-h-[44dvh] object-contain rounded-xl transition-transform duration-200 group-hover:scale-[1.01]">
+                        <div onclick="window.openClientZoomModal('${esc(slideImgs[0])}', '${esc(cap)}')" title="Ketuk untuk perbesar gambar" class="cursor-zoom-in relative rounded-2xl overflow-hidden border border-white/25 bg-black/35 shadow-2xl p-2 flex items-center justify-center group">
+                            <img src="${esc(slideImgs[0])}" alt="${esc(slide.title)}" class="w-full max-h-[46dvh] object-contain rounded-xl transition-transform duration-200 group-hover:scale-[1.01]">
                             ${cap ? `<span class="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-lg bg-slate-950/85 text-cyan-300 border border-cyan-400/40 text-[10px] font-black uppercase">${esc(cap)}</span>` : ''}
-                            <span class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/80 text-white/90 text-[9px] font-bold">🔍 Zoom</span>
+                            <span class="no-print absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/80 text-white/90 text-[9px] font-bold">🔍 Zoom</span>
                         </div>
                     </div>
                 `;
@@ -560,10 +600,10 @@ function renderAllSlides(rawCpWa) {
                         ${slideImgs.map((url, i) => {
                             const cap = slideCaps[i] || `Contoh ${i + 1}`;
                             return `
-                                <div onclick="window.openClientZoomModal('${esc(url)}', '${esc(cap)}')" title="Ketuk untuk perbesar gambar" class="cursor-zoom-in relative rounded-2xl overflow-hidden border border-white/20 bg-slate-950/60 shadow-xl p-1.5 flex items-center justify-center group">
-                                    <img src="${esc(url)}" alt="${esc(cap)}" class="w-full max-h-[21dvh] object-contain rounded-lg">
+                                <div onclick="window.openClientZoomModal('${esc(url)}', '${esc(cap)}')" title="Ketuk untuk perbesar gambar" class="cursor-zoom-in relative rounded-2xl overflow-hidden border border-white/25 bg-black/35 shadow-xl p-1.5 flex items-center justify-center group">
+                                    <img src="${esc(url)}" alt="${esc(cap)}" class="w-full max-h-[22dvh] object-contain rounded-lg">
                                     <span class="absolute bottom-1.5 left-2 px-2 py-0.5 rounded bg-slate-950/85 text-cyan-300 border border-cyan-400/40 text-[9px] font-black uppercase">${esc(cap)}</span>
-                                    <span class="absolute top-1.5 right-2 px-1.5 py-0.5 rounded bg-slate-950/80 text-white/90 text-[8px] font-bold">🔍 Zoom</span>
+                                    <span class="no-print absolute top-1.5 right-2 px-1.5 py-0.5 rounded bg-slate-950/80 text-white/90 text-[8px] font-bold">🔍 Zoom</span>
                                 </div>
                             `;
                         }).join('')}
@@ -579,12 +619,12 @@ function renderAllSlides(rawCpWa) {
                 `;
             }
 
-            innerHtml = `
-                <div class="slide flex-col w-full text-center m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="text-center my-auto w-full">
                     <div class="mb-3">
                         ${badgePill}
                         <h2 class="text-lg sm:text-xl font-black mb-1 tracking-tight leading-tight">${esc(slide.title)}</h2>
-                        ${slide.subtitle ? `<p class="text-xs ${p.subTextClass} leading-snug line-clamp-2">${esc(slide.subtitle)}</p>` : ''}
+                        ${slide.subtitle ? `<p class="text-xs ${p.subTextClass} leading-snug">${esc(slide.subtitle)}</p>` : ''}
                     </div>
                     ${galleryHtml}
                     ${items.length > 0 ? `
@@ -600,12 +640,12 @@ function renderAllSlides(rawCpWa) {
                 </div>
             `;
         } else if (layout === 'sponsorship_tiers') {
-            innerHtml = `
-                <div class="slide flex-col w-full m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="my-auto w-full">
                     <div class="text-center mb-2.5">
                         ${badgePill}
                         <h2 class="text-lg sm:text-xl font-black mb-0.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
-                        <p class="text-[11px] ${p.subTextClass} leading-snug line-clamp-1">${esc(slide.subtitle)}</p>
+                        <p class="text-[11px] ${p.subTextClass} leading-snug">${esc(slide.subtitle)}</p>
                     </div>
                     <div class="grid grid-cols-1 gap-2 w-full text-left">
                         ${items.map((it, i) => {
@@ -617,8 +657,8 @@ function renderAllSlides(rawCpWa) {
                                             <span class="text-[9px] font-black uppercase tracking-wider ${i === 0 ? 'text-amber-300' : p.accentText}">${esc(it.tag)}</span>
                                             ${i === 0 ? `<span class="bg-amber-400 text-slate-950 font-black px-1.5 py-0.2 text-[8px] rounded uppercase">50% OFF</span>` : ''}
                                         </div>
-                                        <h3 class="text-xs font-black leading-tight mt-0.5 truncate">${esc(it.heading)}</h3>
-                                        <p class="text-[10px] ${i === 0 ? 'text-blue-50' : p.subTextClass} leading-tight mt-0.5 line-clamp-2">${esc(it.desc)}</p>
+                                        <h3 class="text-xs font-black leading-tight mt-0.5">${esc(it.heading)}</h3>
+                                        <p class="text-[10px] ${i === 0 ? 'text-blue-50' : p.subTextClass} leading-tight mt-0.5">${esc(it.desc)}</p>
                                     </div>
                                     <a href="${tierWaLink}" target="_blank" rel="noopener noreferrer" class="no-print shrink-0 px-2.5 py-2 rounded-xl ${i === 0 ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950' : 'bg-slate-700/90 hover:bg-emerald-600 text-white'} font-black text-[10px] uppercase tracking-wide transition">
                                         💬 Pilih
@@ -630,8 +670,8 @@ function renderAllSlides(rawCpWa) {
                 </div>
             `;
         } else if (layout === 'ad_placement') {
-            innerHtml = `
-                <div class="slide flex-col w-full m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="my-auto w-full">
                     <div class="text-center mb-3">
                         ${badgePill}
                         <h2 class="text-lg sm:text-xl font-black mb-1 tracking-tight leading-tight">${esc(slide.title)}</h2>
@@ -652,8 +692,8 @@ function renderAllSlides(rawCpWa) {
                 </div>
             `;
         } else if (layout === 'image_showcase') {
-            innerHtml = `
-                <div class="slide flex-col w-full m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="my-auto w-full">
                     <div class="text-center mb-3">
                         ${badgePill}
                         <h2 class="text-xl font-black leading-tight">${esc(slide.title)}</h2>
@@ -662,7 +702,7 @@ function renderAllSlides(rawCpWa) {
                     ${slideImgs.length > 0
                         ? `<div class="grid ${slideImgs.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-2 mb-3">
                             ${slideImgs.map((u, i) => `
-                                <img onclick="window.openClientZoomModal('${esc(u)}', '${esc(slideCaps[i] || '')}')" src="${esc(u)}" class="cursor-zoom-in w-full max-h-[34dvh] object-contain bg-slate-950/40 rounded-2xl shadow-xl border border-slate-700">
+                                <img onclick="window.openClientZoomModal('${esc(u)}', '${esc(slideCaps[i] || '')}')" src="${esc(u)}" class="cursor-zoom-in w-full max-h-[34dvh] object-contain bg-black/35 rounded-2xl shadow-xl border border-white/20">
                             `).join('')}
                            </div>`
                         : `<div class="${p.cardClass} rounded-2xl border-2 border-dashed p-6 text-center mb-3">
@@ -681,28 +721,28 @@ function renderAllSlides(rawCpWa) {
                 </div>
             `;
         } else if (layout === 'closing_cta' || isLastSlide) {
-            innerHtml = `
-                <div class="slide flex-col w-full text-center m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="text-center my-auto w-full">
                     ${badgePill}
                     <h2 class="text-xl sm:text-2xl font-black mb-1.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
                     <p class="text-xs ${p.subTextClass} mb-3.5 leading-snug">${esc(slide.subtitle)}</p>
 
-                    <div class="bg-slate-800/85 p-4 rounded-3xl border border-slate-700 shadow-2xl relative overflow-hidden backdrop-blur-md text-left space-y-3">
+                    <div class="bg-slate-900/75 p-4 rounded-3xl border border-white/20 shadow-2xl text-left space-y-3">
                         ${items.length > 0 ? `
                             <div class="grid grid-cols-1 gap-2">
                                 ${items.map(it => `
-                                    <div class="bg-slate-900/75 px-3 py-2.5 rounded-xl border border-slate-700/80">
-                                        <p class="text-[9px] font-black uppercase tracking-widest text-emerald-400">${esc(it.tag)}</p>
+                                    <div class="bg-white/10 px-3 py-2.5 rounded-xl border border-white/15">
+                                        <p class="text-[9px] font-black uppercase tracking-widest text-emerald-300">${esc(it.tag)}</p>
                                         <h4 class="text-xs font-black text-white mt-0.5">${esc(it.heading)}</h4>
-                                        <p class="text-[10px] text-slate-300 leading-snug mt-0.5">${esc(it.desc)}</p>
+                                        <p class="text-[10px] text-slate-200 leading-snug mt-0.5">${esc(it.desc)}</p>
                                     </div>
                                 `).join('')}
                             </div>
                         ` : ''}
 
-                        <div class="pt-2.5 border-t border-slate-700/60 space-y-2.5">
+                        <div class="pt-2.5 border-t border-white/20 space-y-2.5">
                             <div>
-                                <p class="text-[10px] font-black uppercase tracking-widest text-emerald-400">DIRECT PARTNERSHIP DESK</p>
+                                <p class="text-[10px] font-black uppercase tracking-widest text-emerald-300">DIRECT PARTNERSHIP DESK</p>
                                 <p class="text-xs font-black text-white">Eksklusif untuk ${esc(brandName)} • ${esc(eventName)}</p>
                             </div>
                             <div class="grid grid-cols-1 gap-2">
@@ -718,8 +758,8 @@ function renderAllSlides(rawCpWa) {
                 </div>
             `;
         } else {
-            innerHtml = `
-                <div class="slide flex-col w-full text-center m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+            contentHtml = `
+                <div class="text-center my-auto w-full">
                     ${badgePill}
                     <h2 class="text-xl sm:text-2xl font-black mb-1.5 tracking-tight leading-tight">${esc(slide.title)}</h2>
                     <p class="text-xs ${p.subTextClass} mb-3.5 leading-snug">${esc(slide.subtitle)}</p>
@@ -738,7 +778,13 @@ function renderAllSlides(rawCpWa) {
             `;
         }
 
-        return innerHtml;
+        return `
+            <div style="${p.slideBgStyle}" class="slide flex-col w-full m-auto" data-theme="${esc(slide.theme || 'navy')}" id="slide-${idx + 1}">
+                ${printTopChrome}
+                ${contentHtml}
+                ${printBottomChrome}
+            </div>
+        `;
     }).join('');
 
     renderDots();
