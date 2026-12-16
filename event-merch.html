@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Merch & Jersey Mockup Generator | F1Swimming Internal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #0b1120;
+            color: #f8fafc;
+            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .checker-bg {
+            background-image:
+                linear-gradient(45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1e293b 75%),
+                linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- TOP NAVBAR -->
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-black text-xs tracking-widest uppercase">
+                    F1SWIMMING INTERNAL
+                </span>
+                <div>
+                    <h1 class="text-sm sm:text-base font-black text-white tracking-tight">
+                        👕 Event Merch &amp; Jersey Mockup Studio
+                    </h1>
+                    <p class="text-[11px] text-slate-400">
+                        Auto-Swap Logo Sponsor • Export HD PNG/JPG • Simpan Link Storage Pitch Deck
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <span id="storageStatusBadge" class="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300">
+                    ⏳ Mengecek Storage...
+                </span>
+                <a href="/event-pitch-client.html" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">
+                    ↗ Pitch Deck
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1 space-y-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- PANEL KIRI: FORM KONFIGURASI -->
+            <section class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-2xl space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h2 class="text-sm font-black uppercase tracking-wider text-cyan-300">
+                        1. Konfigurasi Jersey &amp; Brand
+                    </h2>
+                    <button type="button" id="btnResetPreset" class="text-[11px] font-bold text-slate-400 hover:text-white underline cursor-pointer">
+                        Reset Default
+                    </button>
+                </div>
+
+                <!-- Tipe Merch / Role -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">Tipe Seragam / Merch</label>
+                    <select id="merchTypeSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-cyan-400">
+                        <option value="committee">Jersey Resmi Panitia (OFFICIAL COMMITTEE)</option>
+                        <option value="crew">Kaos Crew Lapangan (OFFICIAL CREW)</option>
+                        <option value="athlete">Jersey Atlet / Finisher (OFFICIAL ATHLETE)</option>
+                    </select>
+                </div>
+
+                <!-- Nama Brand & Event -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">Nama Brand Sponsor</label>
+                        <input type="text" id="inputBrandName" value="Azarine" placeholder="Contoh: Azarine / Bank Jatim"
+                               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-cyan-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">Nama Event</label>
+                        <input type="text" id="inputEventName" value="Narita 3 Lanes Swimming Cup 2027" placeholder="Nama Kejuaraan"
+                               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-cyan-400">
+                    </div>
+                </div>
+
+                <!-- Upload Logo Brand -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-black text-amber-300 uppercase tracking-wide">
+                            2. Logo Brand Sponsor (PNG / SVG / JPG)
+                        </label>
+                        <button type="button" id="btnClearLogo" class="text-[11px] font-bold text-rose-400 hover:text-rose-300 hidden cursor-pointer">
+                            ✕ Hapus Logo
+                        </button>
+                    </div>
+
+                    <input type="file" id="inputLogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                           class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-cyan-500 file:text-slate-950 hover:file:bg-cyan-400 cursor-pointer">
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Atau Paste URL Logo (Opsional)</label>
+                        <div class="flex gap-2">
+                            <input type="url" id="inputLogoUrl" placeholder="https://.../logo-brand.png"
+                                   class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400">
+                            <button type="button" id="btnLoadLogoUrl" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-cyan-300 cursor-pointer">
+                                Muat
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Kontrol Guideline Logo -->
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Background Box Logo</label>
+                            <select id="logoBoxBgSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-white">
+                                <option value="white">Putih Solid (Aman Logo Warna)</option>
+                                <option value="dark">Navy Gelap (Untuk Logo Putih)</option>
+                                <option value="transparent">Transparan (Menyatu Kain)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">
+                                Clear Space Logo: <span id="paddingValLabel" class="text-cyan-300">18%</span>
+                            </label>
+                            <input type="range" id="inputLogoPadding" min="8" max="34" value="18" class="w-full accent-cyan-400 mt-2 cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Warna Jersey -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+                    <label class="block text-xs font-black text-emerald-300 uppercase tracking-wide">
+                        3. Tema Warna Jersey
+                    </label>
+
+                    <div class="flex flex-wrap gap-2" id="colorPresetContainer">
+                        <button type="button" data-primary="#0f172a" data-secondary="#1e3a8a" data-accent="#38bdf8" data-trim="#fbbf24"
+                                class="preset-swatch px-2.5 py-1.5 rounded-xl border border-cyan-400 bg-slate-900 text-[11px] font-black text-white cursor-pointer">
+                            🔵 Navy Pro
+                        </button>
+                        <button type="button" data-primary="#022c22" data-secondary="#065f46" data-accent="#34d399" data-trim="#fde047"
+                                class="preset-swatch px-2.5 py-1.5 rounded-xl border border-slate-700 bg-slate-900 text-[11px] font-bold text-slate-200 cursor-pointer">
+                            🟢 Emerald
+                        </button>
+                        <button type="button" data-primary="#450a0a" data-secondary="#991b1b" data-accent="#fca5a5" data-trim="#fbbf24"
+                                class="preset-swatch px-2.5 py-1.5 rounded-xl border border-slate-700 bg-slate-900 text-[11px] font-bold text-slate-200 cursor-pointer">
+                            🔴 Crimson
+                        </button>
+                        <button type="button" data-primary="#f8fafc" data-secondary="#cbd5e1" data-accent="#1e3a8a" data-trim="#0284c7"
+                                class="preset-swatch px-2.5 py-1.5 rounded-xl border border-slate-700 bg-slate-900 text-[11px] font-bold text-slate-200 cursor-pointer">
+                            ⚪ Arctic White
+                        </button>
+                        <button type="button" data-primary="#1c1917" data-secondary="#78350f" data-accent="#fbbf24" data-trim="#38bdf8"
+                                class="preset-swatch px-2.5 py-1.5 rounded-xl border border-slate-700 bg-slate-900 text-[11px] font-bold text-slate-200 cursor-pointer">
+                            🟡 Black Gold
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-2 pt-1">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 mb-1">Dasar</label>
+                            <input type="color" id="colorPrimary" value="#0f172a" class="w-full h-9 rounded-lg bg-transparent border border-slate-700 cursor-pointer">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 mb-1">Gradasi</label>
+                            <input type="color" id="colorSecondary" value="#1e3a8a" class="w-full h-9 rounded-lg bg-transparent border border-slate-700 cursor-pointer">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 mb-1">Aksen 1</label>
+                            <input type="color" id="colorAccent" value="#38bdf8" class="w-full h-9 rounded-lg bg-transparent border border-slate-700 cursor-pointer">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 mb-1">Aksen 2</label>
+                            <input type="color" id="colorTrim" value="#fbbf24" class="w-full h-9 rounded-lg bg-transparent border border-slate-700 cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Badge & Footer Spec -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 mb-1">Badge Dada Kiri / Kanan</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="inputBadgeLeft" value="F1S" maxlength="8"
+                                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-black text-center text-white">
+                            <input type="text" id="inputBadgeRight" value="CREW" maxlength="8"
+                                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-black text-center text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 mb-1">Tagline Footer Kanan</label>
+                        <input type="text" id="inputFooterSpec" value="100% TIM PANITIA & WASIT"
+                               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL KANAN: LIVE HD PREVIEW & EXPORT -->
+            <section class="lg:col-span-7 space-y-4">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-black uppercase tracking-wider text-white">
+                                Live Preview Mockup (HD 1600×960 px)
+                            </h2>
+                            <p class="text-[11px] text-slate-400">
+                                Rasio presisi siap tempel di Slide 07 Pitch Deck &amp; cetak PDF A4
+                            </p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black">
+                            ✓ SIAP EXPORT
+                        </span>
+                    </div>
+
+                    <!-- CANVAS CONTAINER -->
+                    <div class="checker-bg rounded-2xl p-2 sm:p-3 border border-slate-800 flex items-center justify-center">
+                        <canvas id="jerseyPreviewCanvas" width="1600" height="960"
+                                class="w-full h-auto rounded-xl shadow-2xl block"></canvas>
+                    </div>
+
+                    <!-- TOMBOL AKSI: SIMPAN STORAGE & DOWNLOAD -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                        <button type="button" id="btnSaveStorage"
+                                class="sm:col-span-1 px-4 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xs uppercase tracking-wide shadow-lg transition cursor-pointer flex items-center justify-center gap-2">
+                            <span>☁️ Simpan &amp; Buat Link</span>
+                        </button>
+
+                        <button type="button" id="btnDownloadPng"
+                                class="px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wide shadow-lg transition cursor-pointer flex items-center justify-center gap-2">
+                            <span>⬇️ Download PNG</span>
+                        </button>
+
+                        <button type="button" id="btnDownloadJpg"
+                                class="px-4 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wide shadow-lg transition cursor-pointer flex items-center justify-center gap-2">
+                            <span>🖼️ Download JPG</span>
+                        </button>
+                    </div>
+
+                    <!-- HASIL LINK STORAGE TERBARU -->
+                    <div id="latestOutputBox" class="hidden bg-slate-950 border border-cyan-500/40 rounded-2xl p-3.5 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="latestOutputStatus" class="text-xs font-black text-cyan-300">
+                                ✅ Design Tersimpan!
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="btnCopyLatestUrl"
+                                        class="px-3 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[11px] cursor-pointer">
+                                    📋 Copy Link Gambar
+                                </button>
+                                <a id="linkOpenLatestUrl" href="#" target="_blank" rel="noopener noreferrer"
+                                   class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-[11px]">
+                                    ↗ Buka
+                                </a>
+                            </div>
+                        </div>
+                        <input type="text" id="inputLatestUrl" readonly
+                               class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-[11px] font-mono text-emerald-300 select-all">
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- GALERI DESAIN TERSIMPAN -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-2xl space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                <div>
+                    <h2 class="text-base font-black text-white">
+                        🗂️ Galeri Design Jersey Tersimpan
+                    </h2>
+                    <p class="text-xs text-slate-400">
+                        Klik <strong>Copy Link</strong> untuk ditempel ke Slide 07 Pitch Deck, atau langsung <strong>Download PNG / JPG</strong>.
+                    </p>
+                </div>
+                <button type="button" id="btnRefreshGallery"
+                        class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-cyan-300 cursor-pointer">
+                    🔄 Refresh Galeri
+                </button>
+            </div>
+
+            <div id="savedGalleryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Diisi dinamis oleh src/event-merch.js -->
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="./src/event-merch.js"></script>
+</body>
+</html>

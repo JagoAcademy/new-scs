@@ -12,6 +12,7 @@ export default defineConfig({
     cssMinify: true,
     rollupOptions: {
       input: {
+        "event-merch": "event-merch.html",
         "event-pitch-print": "event-pitch-print.html",
         'event-handbook': 'event-handbook.html',
         'event-store': 'event-store.html',
