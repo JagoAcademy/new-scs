@@ -62,10 +62,10 @@
             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
     </style>
-  <script type="module" crossorigin src="/assets/event-handbook-9713a7ca.js"></script>
+  <script type="module" crossorigin src="/assets/event-handbook-ccc82242.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
-  <link rel="modulepreload" crossorigin href="/assets/supabase-e9059105.js">
-  <link rel="stylesheet" href="/assets/style-f962c334.css">
+  <link rel="modulepreload" crossorigin href="/assets/supabase-d7f51e06.js">
+  <link rel="stylesheet" href="/assets/style-4941af77.css">
 </head>
 <body class="bg-slate-200 font-sans text-slate-800 pb-20">
 
@@ -146,6 +146,19 @@
                     <select id="selectHandbookClub" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-black text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
                         <option value="">Memuat daftar klub peserta...</option>
                     </select>
+                </div>
+
+                <div class="md:col-span-6">
+                    <label for="toggleHideSponsor" class="flex items-center justify-between gap-3 px-4 py-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl cursor-pointer select-none transition-colors">
+                        <div>
+                            <span class="block text-xs font-black text-slate-800 uppercase tracking-wider">Sembunyikan Logo Sponsor</span>
+                            <span class="block text-[11px] text-slate-500 font-medium">Hilangkan logo sponsor dari cover PDF</span>
+                        </div>
+                        <div class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" id="toggleHideSponsor" class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-slate-900 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:border-slate-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+                        </div>
+                    </label>
                 </div>
 
                 

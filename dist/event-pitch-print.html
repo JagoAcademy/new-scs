@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1280">
+    <title>Cetak Sponsorship Deck (PDF) | F1Swimming</title>
+    
+    <style>
+        /* BASE KERTAS A4 (Untuk Layar & Print) */
+        .a4-page {
+            width: 210mm;
+            min-height: 297mm;
+            height: 297mm;
+            margin: 0 auto 18mm auto;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+            flex-shrink: 0;
+            position: relative;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .pitch-top-bar {
+            position: absolute;
+            top: 12mm;
+            left: 16mm;
+            right: 16mm;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 3mm;
+            border-bottom: 1px solid currentColor;
+            opacity: 0.85;
+        }
+
+        .pitch-body-area {
+            position: absolute;
+            top: 26mm;
+            bottom: 22mm;
+            left: 16mm;
+            right: 16mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .pitch-bottom-bar {
+            position: absolute;
+            bottom: 10mm;
+            left: 16mm;
+            right: 16mm;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 2.5mm;
+            border-top: 1px solid currentColor;
+            opacity: 0.8;
+        }
+
+        /* PRESISI MUTLAK SAAT PRINT */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+            html, body {
+                height: auto !important;
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .print-hidden {
+                display: none !important;
+            }
+            #printWrapper,
+            #pitchPagesContainer {
+                display: block !important;
+                width: 210mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .a4-page {
+                box-shadow: none !important;
+                margin: 0 !important;
+                width: 210mm !important;
+                min-width: 210mm !important;
+                height: 296.5mm !important;
+                min-height: 296.5mm !important;
+                max-height: 296.5mm !important;
+                overflow: hidden !important;
+                page-break-after: always !important;
+                -moz-column-break-after: page !important;
+                     break-after: page !important;
+            }
+            .a4-page:last-child {
+                page-break-after: auto !important;
+                -moz-column-break-after: auto !important;
+                     break-after: auto !important;
+            }
+        }
+    </style>
+  <script type="module" crossorigin src="/assets/event-pitch-print-77859b47.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
+  <link rel="modulepreload" crossorigin href="/assets/supabase-d7f51e06.js">
+  <link rel="stylesheet" href="/assets/style-4941af77.css">
+</head>
+<body class="bg-slate-200 font-sans text-slate-800 flex flex-col items-center py-10 print:py-0">
+
+    <!-- TOMBOL BACK & STATUS (Hilang saat diprint) -->
+    <div class="fixed top-6 left-6 z-50 print-hidden flex items-center gap-3">
+        <button id="btnBackPitchPrint" type="button" class="bg-slate-900 hover:bg-slate-800 text-white shadow-xl px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 transition-transform transform hover:-translate-x-1 cursor-pointer">
+            &laquo; Kembali ke Slide
+        </button>
+        <span id="pitchPrintStatusBadge" class="px-3.5 py-2 rounded-xl text-xs font-black shadow-lg border bg-white text-slate-700 border-slate-300">
+            ⏳ Memuat Deck...
+        </span>
+    </div>
+
+    <!-- TOMBOL CETAK RAKSASA (Hilang saat diprint) -->
+    <div class="fixed bottom-10 right-10 z-50 print-hidden flex flex-col items-center">
+        <button id="btnPrintPitchDeck" type="button" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-2xl px-8 py-5 rounded-full font-black text-lg flex items-center gap-3 transition-transform transform hover:scale-105 border-4 border-white cursor-pointer ring-4 ring-emerald-200">
+            🖨️ CETAK (PDF)
+        </button>
+        <p class="text-xs text-center font-bold text-slate-600 bg-white/90 px-3 py-1 rounded-full shadow mt-2">
+            Semua slide otomatis tersusun<br>1 slide = 1 lembar A4 penuh warna.
+        </p>
+    </div>
+
+    <!-- MAIN WORKSPACE: TUMPUKAN LEMBAR A4 -->
+    <div id="printWrapper" class="w-full flex flex-col items-center print:block">
+        <div id="pitchPagesContainer" class="w-full flex flex-col items-center print:block">
+            <div class="a4-page bg-slate-900 text-white flex items-center justify-center">
+                <div class="text-center p-10">
+                    <p class="text-lg font-black animate-pulse text-emerald-400">Menyusun Halaman A4 Sponsorship Deck... ⏳</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+</body>
+</html>

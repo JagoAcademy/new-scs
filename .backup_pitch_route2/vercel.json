@@ -1,0 +1,88 @@
+{
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/event-pitch/:brand",
+      "destination": "/event-pitch-client.html"
+    },
+    {
+      "source": "/sponsor",
+      "destination": "/sponsor/dashboard.html"
+    },
+    {
+      "source": "/tiket",
+      "destination": "/tiket.html"
+    },
+    {
+      "source": "/pitch/:brand",
+      "destination": "/pitch-client?brand=:brand"
+    },
+    {
+      "source": "/((?!api/|assets/|sponsor/|src/|images/|pitch|pitch-client|.*\\..*).*)",
+      "destination": "/event-public"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/sponsor.html",
+      "destination": "/sponsor/dashboard",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor/sponsor",
+      "destination": "/sponsor/dashboard",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor/sponsor.html",
+      "destination": "/sponsor/dashboard",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor-auth.html",
+      "destination": "/sponsor/auth",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor/sponsor-auth",
+      "destination": "/sponsor/auth",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor/sponsor-auth.html",
+      "destination": "/sponsor/auth",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor-rate.html",
+      "destination": "/sponsor/rate",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor/sponsor-rate",
+      "destination": "/sponsor/rate",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor/sponsor-rate.html",
+      "destination": "/sponsor/rate",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor-preview.html",
+      "destination": "/sponsor/preview",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor/sponsor-preview",
+      "destination": "/sponsor/preview",
+      "permanent": true
+    },
+    {
+      "source": "/sponsor/sponsor-preview.html",
+      "destination": "/sponsor/preview",
+      "permanent": true
+    }
+  ]
+}

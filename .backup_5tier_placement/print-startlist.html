@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1280">
+    <title>Cetak Buku Acara | SCS</title>
+    <link rel="stylesheet" href="/src/style.css">
+    <style>
+        /* BASE KERTAS A4 (Untuk Layar & Print) */
+        .a4-page {
+            width: 210mm; 
+            min-height: 297mm; 
+            margin: 0 auto 20mm auto; 
+            background: white;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            flex-shrink: 0; 
+            position: relative;
+            box-sizing: border-box;
+        }
+
+        /* KHUSUS HALAMAN COVER PDF (The Grand Entrance) */
+        .cover-page {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            text-align: center;
+            padding: 20mm;
+            background: linear-gradient(to bottom, #ffffff 80%, #f8fafc 100%);
+        }
+        .cover-title {
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: #0f172a;
+            margin-bottom: 0.5rem;
+            letter-spacing: -2px;
+            line-height: 1.1;
+            text-transform: uppercase;
+        }
+        .cover-subtitle {
+            font-size: 1.25rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 700;
+            margin-bottom: 3rem;
+        }
+        .sponsor-spotlight {
+            margin-top: auto;
+            margin-bottom: 2rem;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        .sponsor-spotlight-logos {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 2.5rem;
+            flex-wrap: wrap;
+        }
+        .sponsor-spotlight-logos img {
+            max-height: 70px;
+            object-fit: contain;
+            filter: grayscale(0%);
+        }
+
+        /* KHUSUS HALAMAN KONTEN (Tabel Heat) */
+        .content-page {
+            padding: 15mm;
+        }
+
+        /* PRESISI MUTLAK SAAT PRINT (Fix Halaman Blank) */
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body, html { height: auto !important; background: white !important; margin: 0 !important; padding: 0 !important; }
+            .print-hidden { display: none !important; }
+            
+            #printWrapper { display: block !important; }
+            
+            .a4-page { 
+                box-shadow: none !important; 
+                margin: 0 !important; 
+                width: 100% !important; 
+                min-width: 100% !important;
+            }
+
+            .cover-page {
+                height: 296mm !important;
+                max-height: 296mm !important;
+                min-height: 296mm !important;
+                overflow: hidden !important;
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+
+            .content-page {
+                min-height: auto !important;
+                height: auto !important;
+                page-break-after: auto !important;
+                break-after: auto !important;
+                padding: 10mm 15mm !important;
+            }
+
+            .avoid-break { page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 6mm; }
+            * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
+
+            thead.print-repeat-header {
+                display: table-header-group;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-200 font-sans text-slate-800 flex flex-col items-center py-10 print:py-0">
+
+    <!-- TOMBOL BACK & STATUS OFFLINE (Hilang pas diprint) -->
+    <div class="fixed top-6 left-6 z-50 print-hidden flex items-center gap-3">
+        <button id="btnBackStartlist" type="button" class="bg-slate-800 hover:bg-slate-900 text-white shadow-xl px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 transition-transform transform hover:-translate-x-1 cursor-pointer">
+            &laquo; Kembali
+        </button>
+        <span id="offlineStatusBadge" class="hidden px-3.5 py-2 rounded-xl text-xs font-black shadow-lg border"></span>
+    </div>
+
+    <!-- TOMBOL CETAK RAKSASA (Hilang pas diprint) -->
+    <div class="fixed bottom-10 right-10 z-50 print-hidden flex flex-col items-center">
+        <button id="btnPrintStartlist" type="button" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-2xl px-8 py-5 rounded-full font-black text-lg flex items-center gap-3 transition-transform transform hover:scale-105 border-4 border-white cursor-pointer ring-4 ring-indigo-200">
+            🖨️ CETAK (PDF)
+        </button>
+        <p class="text-xs text-center font-bold text-slate-500 mt-2">Centang "Headers and footers"<br>saat print untuk nomor halaman.</p>
+    </div>
+
+    <!-- MAIN WORKSPACE -->
+    <div id="printWrapper" class="w-full flex flex-col items-center print:block">
+        
+        <!-- HALAMAN 1: THE GRAND ENTRANCE (COVER) -->
+        <div class="a4-page cover-page" id="coverPage">
+            <!-- TOP GROUP -->
+            <div class="w-full flex flex-col items-center pt-8">
+                <div class="w-full flex justify-between items-center opacity-70 mb-16">
+                    <span class="text-xs font-mono font-black tracking-wider text-slate-800">f1swimming.com</span>
+                    <span class="text-[10px] font-mono font-bold tracking-widest uppercase text-slate-500">Generated by SCS v1.0</span>
+                </div>
+
+                <h1 class="cover-title" id="coverTitle">MEMUAT EVENT...</h1>
+                <h2 class="cover-subtitle">Buku Acara Resmi (Official Start List)</h2>
+                
+                <div class="bg-white border border-slate-200 rounded-3xl p-8 w-full max-w-lg shadow-xl shadow-slate-200/50 relative overflow-hidden mt-6">
+                    <div class="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
+                    <p class="text-base font-black text-slate-700 mb-3 flex items-center justify-center gap-3">
+                        <span class="text-xl">📅</span> <span id="coverDate">Tanggal Belum Diset</span>
+                    </p>
+                    <p class="text-base font-black text-slate-700 mb-4 flex items-center justify-center gap-3 text-center leading-snug">
+                        <span class="text-xl">📍</span> <span id="coverLocation">Lokasi Belum Diset</span>
+                    </p>
+                    <div class="h-px w-20 bg-slate-200 mx-auto my-4"></div>
+                    <p class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Dokumen Resmi Turnamen</p>
+                </div>
+            </div>
+
+            <!-- MIDDLE GROUP: Auto Spacer -->
+            <div class="flex-1 w-full"></div>
+
+            <!-- BOTTOM GROUP: Sponsor & Footer -->
+            <div class="w-full pb-8">
+                <div class="sponsor-spotlight mb-12">
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Officially Supported By:</p>
+                    <div id="coverSponsors" class="sponsor-spotlight-logos">
+                        <span class="text-xs text-slate-300 font-bold italic">Memuat Sponsor...</span>
+                    </div>
+                </div>
+
+                <div class="w-full pt-6 border-t border-slate-200 flex flex-col items-center">
+                    <p class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Hak Cipta &copy; Swimming Competition System</p>
+                    <p class="text-[8px] text-slate-400 mt-1 font-mono">f1swimming.com</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- HALAMAN 2 DST: KONTEN TABEL (HEAT SHEET) -->
+        <div class="a4-page content-page" id="contentPage">
+            <table class="w-full table-fixed">
+                <thead class="print-repeat-header hidden print:table-header-group">
+                    <tr>
+                        <td class="pb-4 pt-2">
+                            <!-- HEADER REPEATER (Hanya muncul saat nge-print) -->
+                            <div class="flex justify-between items-center border-b-[3px] border-slate-900 pb-2">
+                                <div class="text-left flex-1 min-w-0 pr-4">
+                                    <h1 id="repeatTitle" class="text-sm font-black uppercase text-black tracking-tight truncate">MEMUAT EVENT...</h1>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <p class="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Official Start List</p>
+                                    <p class="text-[9px] font-mono font-bold text-slate-500">f1swimming.com</p>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            <!-- Header Layar (Hanya tampil di layar browser) -->
+                            <div class="flex justify-between items-center border-b-2 border-black pb-3 mb-6 print-hidden">
+                                <div class="text-left flex-1 min-w-0 pr-4">
+                                    <h1 id="contentTitle" class="text-lg font-black uppercase text-black tracking-tight truncate">MEMUAT EVENT...</h1>
+                                    <p class="text-[9px] font-bold text-slate-500 mt-0.5 uppercase">Buku Acara Resmi</p>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <p class="text-xs font-mono font-black text-slate-700 tracking-wide">f1swimming.com</p>
+                                    <p class="text-[8px] font-mono text-slate-400">SCS System</p>
+                                </div>
+                            </div>
+
+                            <!-- CONTAINER HEAT SHEET -->
+                            <div id="heatContainer" class="space-y-6">
+                                <div class="text-center p-10 text-slate-400 font-bold animate-pulse">Menarik Kasta Tertinggi dari Database... ⏳</div>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script type="module" src="/book/print-startlist.js"></script>
+</body>
+</html>

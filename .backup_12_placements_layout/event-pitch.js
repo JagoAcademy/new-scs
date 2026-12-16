@@ -1,0 +1,1442 @@
+import { supabaseClient } from './supabase.js';
+
+const DEFAULT_ADMIN_ADS_WA = '6285185223186';
+const DEFAULT_EVENT_IG = 'https://instagram.com/f1swimming';
+
+let currentUser = null;
+let allEvents = [];
+let savedDecks = [];
+let allMasterSponsors = [];
+let selectedMasterSponsorId = '';
+let currentBrandLabel = 'Partner Brand';
+let brandLogoUrl = '';
+let activeSlideIndex = 0;
+
+const TWELVE_PLACEMENTS = [
+    {
+        layout: 'placement_01',
+        num: '01',
+        name: 'Buku Acara Resmi',
+        category: 'DIGITAL & CETAK',
+        titleTemplate: 'Buku Acara Resmi — {brand}',
+        subtitleTemplate: 'Dicetak dan diakses di ribuan smartphone atlet, pelatih, serta orang tua selama seluruh rangkaian perlombaan.',
+        defaultCaption: 'Mockup Buku Acara Resmi',
+        items: [
+            { tag: 'FORMAT', heading: 'Cetak & Digital PDF', desc: 'Dibagikan ke seluruh kontingen & panitia resmi' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Semua Tier (Main – Bronze)', desc: 'Ukuran & posisi halaman disesuaikan tier sponsor' }
+        ]
+    },
+    {
+        layout: 'placement_02',
+        num: '02',
+        name: 'Team Handbook Klub',
+        category: 'DIGITAL & CETAK',
+        titleTemplate: 'Team Handbook Klub — {brand}',
+        subtitleTemplate: 'Dokumen panduan wajib setiap kontingen klub yang dicetak dan dibuka berulang kali di ribuan perangkat.',
+        defaultCaption: 'Mockup Team Handbook Klub',
+        items: [
+            { tag: 'FORMAT', heading: 'Dokumen Resmi Kontingen', desc: 'Pegangan utama manajer & pelatih tiap klub peserta' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Tier Silver ke Atas', desc: 'Silver (S), Gold (M), Platinum (L), Main (XL)' }
+        ]
+    },
+    {
+        layout: 'placement_03',
+        num: '03',
+        name: 'Sertifikat & E-Sertifikat',
+        category: 'DOKUMEN PRESTASI',
+        titleTemplate: 'Sertifikat & E-Sertifikat — {brand}',
+        subtitleTemplate: 'Dicetak ribuan lembar dan diunduh secara digital sebagai dokumen prestasi resmi yang disimpan jangka panjang oleh atlet & orang tua.',
+        defaultCaption: 'Mockup Sertifikat & E-Sertifikat',
+        items: [
+            { tag: 'DAYA SIMPAN', heading: 'Arsip Prestasi Permanen', desc: 'Disimpan & dipajang keluarga atlet sebagai bukti kejuaraan' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Platinum & Main Sponsor', desc: 'Logo resmi berdampingan dengan penyelenggara' }
+        ]
+    },
+    {
+        layout: 'placement_04',
+        num: '04',
+        name: 'Live Result Real-Time',
+        category: 'HIGH TRAFFIC DIGITAL',
+        titleTemplate: 'Live Result Real-Time — {brand}',
+        subtitleTemplate: 'Halaman hasil lomba real-time di f1swimming.com yang di-refresh puluhan ribu kali sepanjang acara oleh orang tua & pelatih.',
+        defaultCaption: 'Mockup Banner Live Result',
+        items: [
+            { tag: 'TRAFIK', heading: 'Puluhan Ribu Refresh', desc: 'Momen puncak perhatian orang tua menunggu catatan waktu anak' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Semua Tier (Main – Bronze)', desc: 'Banner & logo interaktif langsung di layar HP' }
+        ]
+    },
+    {
+        layout: 'placement_05',
+        num: '05',
+        name: 'Live Medal Standing',
+        category: 'HIGH TRAFFIC DIGITAL',
+        titleTemplate: 'Live Medal Standing — {brand}',
+        subtitleTemplate: 'Klasemen perolehan medali antar klub yang dipantau dan di-refresh puluhan ribu kali hingga upacara penutupan.',
+        defaultCaption: 'Mockup Live Medal Standing',
+        items: [
+            { tag: 'ENGAGEMENT', heading: 'Pantauan Klasemen Klub', desc: 'Diakses intensif oleh pelatih, official, dan pendukung klub' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Tier Gold ke Atas', desc: 'Gold (M), Platinum (L), & Main Sponsor (XL)' }
+        ]
+    },
+    {
+        layout: 'placement_06',
+        num: '06',
+        name: 'Jembatan Start / Starting Block',
+        category: 'VENUE KOLAM UTAMA',
+        titleTemplate: 'Jembatan Start / Starting Block — {brand}',
+        subtitleTemplate: 'Titik fokus utama kamera dokumentasi dan pandangan seluruh penonton setiap kali aba-aba start perlombaan dimulai.',
+        defaultCaption: 'Mockup Jembatan Start / Starting Block',
+        items: [
+            { tag: 'VISIBILITAS', heading: 'Center of Attention Kolam', desc: 'Masuk dalam ribuan foto & video start seluruh nomor lomba' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Platinum & Main Sponsor', desc: 'Branding eksklusif di area start lintasan' }
+        ]
+    },
+    {
+        layout: 'placement_07',
+        num: '07',
+        name: 'Jersey Resmi Panitia',
+        category: 'VENUE KOLAM',
+        titleTemplate: 'Jersey Resmi Panitia — {brand}',
+        subtitleTemplate: 'Eksposur brand bergerak sepanjang hari di seluruh area kolam, lintasan, meja juri, dan ruang koordinasi.',
+        defaultCaption: 'Mockup Jersey Resmi Panitia',
+        items: [
+            { tag: 'MOBILITAS', heading: 'Eksposur Penuh Sepanjang Hari', desc: 'Dikenakan seluruh panitia & petugas lapangan' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Tier Gold ke Atas', desc: 'Penempatan logo di lengan / punggung / dada jersey' }
+        ]
+    },
+    {
+        layout: 'placement_08',
+        num: '08',
+        name: 'Official Event Merchandise',
+        category: 'MERCHANDISE EKSKLUSIF',
+        titleTemplate: 'Official Event Merchandise — {brand}',
+        subtitleTemplate: 'Co-branding pada Payung, Topi Kering, Swim Cap, Sticker, dan Tumbler Anak yang digunakan peserta setelah event usai.',
+        defaultCaption: 'Mockup Official Merchandise',
+        items: [
+            { tag: 'ITEM MERCH', heading: 'Payung, Topi, Swim Cap, Tumbler', desc: 'Digunakan berulang kali saat latihan harian di kolam' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Main Sponsor Exclusive', desc: 'Co-branding eksklusif pada merchandise resmi event' }
+        ]
+    },
+    {
+        layout: 'placement_09',
+        num: '09',
+        name: 'Entrance 3D & Lomba Foto',
+        category: 'VIRAL UGC & INSTAGRAM',
+        titleTemplate: 'Entrance 3D & Lomba Foto — {brand}',
+        subtitleTemplate: 'Area pengecekan gelang peserta sekaligus spot swafoto berhadiah dengan ribuan tagging akun Instagram brand.',
+        defaultCaption: 'Mockup Entrance 3D & Wall of Fame',
+        items: [
+            { tag: 'AKTIVASI', heading: 'Wajib Lewat & Lomba Swafoto', desc: 'Mendorong ribuan unggahan & mention brand di media sosial' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Semua Tier (Main – Bronze)', desc: 'Wall of Fame & Gate Entrance 3D' }
+        ]
+    },
+    {
+        layout: 'placement_10',
+        num: '10',
+        name: 'UPP Booth (Podium)',
+        category: 'PODIUM JUARA',
+        titleTemplate: 'UPP Booth (Podium Juara) — {brand}',
+        subtitleTemplate: 'Latar belakang wajib dokumentasi resmi penyerahan medali bagi seluruh peraih juara dari semua kelompok umur.',
+        defaultCaption: 'Mockup UPP Booth Podium',
+        items: [
+            { tag: 'DOKUMENTASI', heading: '100% Foto Juara & Medali', desc: 'Dibagikan orang tua & klub ke WhatsApp serta Instagram' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Semua Tier (Main – Bronze)', desc: 'Backdrop resmi Upacara Penghormatan Pemenang' }
+        ]
+    },
+    {
+        layout: 'placement_11',
+        num: '11',
+        name: 'Umbul-Umbul (Parking–Entrance)',
+        category: 'JALUR KEDATANGAN',
+        titleTemplate: 'Umbul-Umbul (Parking–Entrance) — {brand}',
+        subtitleTemplate: 'Penyambutan visual beruntun sepanjang jalur dari area parkir hingga pintu masuk utama venue perlombaan.',
+        defaultCaption: 'Mockup Umbul-Umbul Area Masuk',
+        items: [
+            { tag: 'TITIK PASANG', heading: 'Area Parkir hingga Pintu Masuk', desc: 'Kesan pertama yang dilihat seluruh pengunjung saat tiba' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Tier Silver ke Atas', desc: 'Silver, Gold, Platinum, & Main Sponsor' }
+        ]
+    },
+    {
+        layout: 'placement_12',
+        num: '12',
+        name: 'Free Booth 3×3m (Gold ke Atas)',
+        category: 'AKTIVASI LANGSUNG',
+        titleTemplate: 'Free Booth 3×3m — {brand}',
+        subtitleTemplate: 'Ruang pameran, sampling produk, dan penjualan langsung di area strategis venue khusus mitra Gold, Platinum, & Main Sponsor.',
+        defaultCaption: 'Mockup Booth 3×3m Venue',
+        items: [
+            { tag: 'FASILITAS', heading: 'Tenda / Space Booth 3×3 Meter', desc: 'Interaksi tatap muka & transaksi langsung dengan keluarga atlet' },
+            { tag: 'PAKET KEMITRAAN', heading: 'Gratis Khusus Gold ke Atas', desc: 'Gold, Platinum, & Main Sponsor VIP' }
+        ]
+    }
+];
+
+const PLACEMENT_MAP = Object.fromEntries(TWELVE_PLACEMENTS.map(p => [p.layout, p]));
+
+const LAYOUT_LABELS = {
+    cover: 'Cover Proposal (Hero)',
+    problem_solution: 'Problem & Solusi Ad-Tech',
+    audience_stats: 'Statistik & Target Audiens',
+    sponsorship_tiers: 'Paket Sponsorship (5 Tier + Diskon 50%)',
+    image_showcase: 'Visual / Foto Event',
+    closing_cta: 'Closing & CTA WhatsApp',
+    brand_placement_view: 'Brand Logo Placement View',
+    ad_placement: 'Brand Placement View',
+    ...Object.fromEntries(TWELVE_PLACEMENTS.map(p => [p.layout, `${p.num}. ${p.name}`]))
+};
+
+function esc(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function getSlideImages(slide) {
+    if (!slide) return ['', '', ''];
+    if (Array.isArray(slide.images)) {
+        return [
+            slide.images[0] || '',
+            slide.images[1] || '',
+            slide.images[2] || ''
+        ];
+    }
+    return [slide.imageUrl || '', '', ''];
+}
+
+function getSlideCaptions(slide) {
+    if (!slide) return ['', '', ''];
+    if (Array.isArray(slide.imageCaptions)) {
+        return [
+            slide.imageCaptions[0] || '',
+            slide.imageCaptions[1] || '',
+            slide.imageCaptions[2] || ''
+        ];
+    }
+    return ['', '', ''];
+}
+
+function createPlacementSlide(placementDef, brandName = 'Partner Brand', theme = 'navy') {
+    return {
+        id: `pl_${placementDef.num}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        layout: placementDef.layout,
+        theme,
+        badge: `PLACEMENT ${placementDef.num} / 12 • ${placementDef.category}`,
+        title: placementDef.titleTemplate.replace('{brand}', brandName),
+        subtitle: placementDef.subtitleTemplate.replace('{brand}', brandName),
+        imageUrl: '',
+        images: ['', '', ''],
+        imageCaptions: [placementDef.defaultCaption, '', ''],
+        items: JSON.parse(JSON.stringify(placementDef.items))
+    };
+}
+
+function createDefaultSlide(index = 0, brandName = 'Partner Brand', eventName = 'F1 Swimming Championship') {
+    if (index === 0) {
+        return {
+            id: 'slide_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            layout: 'cover',
+            theme: 'navy',
+            badge: 'EXCLUSIVE SPONSORSHIP PROPOSAL',
+            title: `${eventName} x ${brandName}`,
+            subtitle: 'Kolaborasi strategis menjangkau ribuan atlet muda, orang tua, dan komunitas renang aktif secara terukur.',
+            imageUrl: '',
+            images: ['', '', ''],
+            imageCaptions: ['', '', ''],
+            items: [
+                { tag: 'LOKASI', heading: 'Surabaya & Jawa Timur', desc: 'Kompetisi Aquatik Berstandar Digital' },
+                { tag: 'AUDIENS', heading: '1.500+ Atlet & Keluarga', desc: 'Engagement Tinggi Sepanjang Event' },
+                { tag: 'TEKNOLOGI', heading: 'Live Result & Ad-Tech', desc: 'Eksposur Real-Time di Smartphone' }
+            ]
+        };
+    }
+    return {
+        id: 'slide_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        layout: 'audience_stats',
+        theme: 'navy',
+        badge: `SLIDE ${index + 1}`,
+        title: 'Mengapa Bermitra di Event Ini?',
+        subtitle: 'Paparan brand langsung di momen paling emosional dan krusial bagi orang tua & atlet.',
+        imageUrl: '',
+        images: ['', '', ''],
+        imageCaptions: ['', '', ''],
+        items: [
+            { tag: '500+', heading: 'Atlet Kompetisi', desc: 'Kelompok Umur 6–18 Tahun' },
+            { tag: '2.000+', heading: 'Pengunjung & Orang Tua', desc: 'Decision Maker Pembelian Keluarga' },
+            { tag: '35.000+', heading: 'Pageview Live Result', desc: 'Di-refresh berkali-kali saat lomba' }
+        ]
+    };
+}
+
+function createFullPlacementTemplateSlides(brandName = 'Partner Brand', eventName = 'F1 Swimming Championship') {
+    const activeTheme = (slides[activeSlideIndex] && slides[activeSlideIndex].theme) || 'navy';
+    const placementSlides = TWELVE_PLACEMENTS.map(p => createPlacementSlide(p, brandName, activeTheme));
+
+    return [
+        { ...createDefaultSlide(0, brandName, eventName), theme: activeTheme },
+        {
+            id: 's_aud_' + Date.now(),
+            layout: 'audience_stats',
+            theme: activeTheme,
+            badge: 'AUDIENCE & VIRAL REACH',
+            title: 'Eksposur Terukur di Setiap Momen Perlombaan',
+            subtitle: 'Kombinasi trafik digital berulang dan aktivasi foto keluarga di area kolam.',
+            imageUrl: '',
+            images: ['', '', ''],
+            imageCaptions: ['', '', ''],
+            items: [
+                { tag: '50.000+', heading: 'Refresh Live Result & Medal Standing', desc: 'Dipantau terus-menerus oleh orang tua & pelatih dari HP masing-masing' },
+                { tag: 'Ribuan', heading: 'Buku Acara, Handbook & Sertifikat', desc: 'Dokumen resmi yang dicetak, disimpan, dan dibagikan kontingen' },
+                { tag: '100% Tag', heading: 'Lomba Foto Entrance 3D & UPP Booth', desc: 'Pengecekan gelang & spot swafoto mendorong tag brand di Instagram' }
+            ]
+        },
+        ...placementSlides,
+        {
+            id: 's_tier_' + Date.now(),
+            layout: 'sponsorship_tiers',
+            theme: activeTheme,
+            badge: 'EARLY BIRD PROMO • DISKON 50%',
+            title: `Kuota Slot & Paket Kemitraan ${brandName}`,
+            subtitle: 'Penawaran terbatas per kategori dengan potongan investasi 50% untuk mitra awal.',
+            imageUrl: '',
+            images: ['', '', ''],
+            imageCaptions: ['', '', ''],
+            items: [
+                { tag: 'MAIN SPONSOR • 2 SLOT', heading: 'Rp 50 Jt (Normal 100 Jt • Diskon 50%)', desc: 'Naming rights, semua 12 titik placement XL (Jembatan Start, Jersey Panitia, Merch, Entrance 3D, UPP Booth, Umbul-umbul), Free Booth 3×3m VIP.' },
+                { tag: 'PLATINUM • 4 SLOT', heading: 'Rp 25 Jt (Normal 50 Jt • Diskon 50%)', desc: '11 titik placement L: Buku Acara, Handbook, Sertifikat, Live Result & Medal Standing, Jembatan Start, Jersey, Entrance 3D, UPP Booth, Free Booth 3×3m.' },
+                { tag: 'GOLD • 8 SLOT', heading: 'Rp 10 Jt (Normal 20 Jt • Diskon 50%)', desc: '9 titik placement M: Buku Acara, Handbook, Live Result & Medal Standing, Jersey Panitia, Entrance 3D, UPP Booth, Umbul-umbul, + Free Booth 3×3m.' },
+                { tag: 'SILVER • 16 SLOT', heading: 'Rp 5 Jt (Normal 10 Jt • Diskon 50%)', desc: '6 titik placement S: Buku Acara, Handbook Klub, Live Result, Wall of Fame Entrance 3D, UPP Booth, Umbul-umbul Venue, & Adlibs MC 4x.' },
+                { tag: 'BRONZE IN-KIND • 32 SLOT', heading: 'Bebas (Produk / Konsumsi / Voucher)', desc: 'Makan siang/snack panitia, voucher diskon, atau produk atlet. Dapat logo Buku Acara, Live Result, Entrance 3D, UPP Booth, & Adlibs MC 2x.' }
+            ]
+        },
+        {
+            id: 's_cta_' + Date.now(),
+            layout: 'closing_cta',
+            theme: activeTheme,
+            badge: 'LIMITED SLOTS • SECURE NOW',
+            title: `Amankan Slot Promo 50% untuk ${brandName}`,
+            subtitle: 'Kuota dibatasi ketat (2 Main • 4 Platinum • 8 Gold • 16 Silver • 32 Bronze) demi menjaga eksklusivitas tiap mitra.',
+            imageUrl: '',
+            images: ['', '', ''],
+            imageCaptions: ['', '', ''],
+            items: [
+                { tag: 'STEP 1', heading: 'Kunci Slot & Promo Diskon 50%', desc: 'Pilih paket tunai (Main–Silver) atau kontribusi produk (Bronze)' },
+                { tag: 'STEP 2', heading: 'Kirim Logo & Materi Aktivasi', desc: 'Tim kami siapkan layout digital, produksi venue, & setup Booth 3×3m' },
+                { tag: 'STEP 3', heading: 'Laporan Performa Pasca-Event', desc: 'Rekap impresi Live Result, dokumentasi UPP Booth, & rekap foto Instagram' }
+            ]
+        }
+    ];
+}
+
+let slides = [createDefaultSlide(0)];
+
+function setLogoSourceInfo(text = '') {
+    const infoEl = document.getElementById('brandLogoSourceInfo');
+    if (!infoEl) return;
+    if (text) {
+        infoEl.innerText = text;
+        infoEl.classList.remove('hidden');
+    } else {
+        infoEl.innerText = '';
+        infoEl.classList.add('hidden');
+    }
+}
+
+function syncBrandNameIntoSlides(newBrandName) {
+    const cleanNew = String(newBrandName || '').trim() || 'Partner Brand';
+    const prevCandidates = Array.from(new Set([currentBrandLabel, 'Partner Brand'].filter(Boolean)));
+
+    slides.forEach((s) => {
+        if (!s) return;
+        for (const prev of prevCandidates) {
+            if (prev !== cleanNew) {
+                if (typeof s.title === 'string' && s.title.includes(prev)) {
+                    s.title = s.title.split(prev).join(cleanNew);
+                }
+                if (typeof s.subtitle === 'string' && s.subtitle.includes(prev)) {
+                    s.subtitle = s.subtitle.split(prev).join(cleanNew);
+                }
+            }
+        }
+    });
+
+    currentBrandLabel = cleanNew;
+}
+
+async function compressImage(file, maxWidth = 1280, quality = 0.82) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        const reader = new FileReader();
+        reader.onload = (e) => { img.src = e.target.result; };
+        img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', quality);
+        };
+        img.onerror = () => resolve(file);
+        reader.readAsDataURL(file);
+    });
+}
+
+async function uploadToSponsorBucket(file, prefix = 'pitch_asset') {
+    const compressed = await compressImage(file);
+    const fileName = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.jpg`;
+    const filePath = `event_pitches/${fileName}`;
+    const { error } = await supabaseClient.storage.from('sponsor-ads').upload(filePath, compressed, {
+        contentType: 'image/jpeg',
+        upsert: true
+    });
+    if (error) throw error;
+    const { data } = supabaseClient.storage.from('sponsor-ads').getPublicUrl(filePath);
+    return data.publicUrl;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const savedWfhUser = localStorage.getItem('wfh_user') || sessionStorage.getItem('wfh_user');
+    const { data: { session } } = await supabaseClient.auth.getSession();
+
+    if (savedWfhUser) {
+        currentUser = JSON.parse(savedWfhUser);
+        currentUser.id = currentUser.admin_id;
+    } else if (session) {
+        currentUser = session.user;
+    } else {
+        alert('Akses ditolak. Wajib Login terlebih dahulu!');
+        window.location.href = '/auth.html';
+        return;
+    }
+
+    await loadInitialData();
+    bindEvents();
+    renderAll();
+});
+
+async function loadInitialData() {
+    try {
+        let evRes = await supabaseClient
+            .from('events')
+            .select('id, event_name, event_date, kota, provinsi, subdomain')
+            .order('id', { ascending: false })
+            .limit(50);
+
+        if (evRes.error) {
+            evRes = await supabaseClient
+                .from('events')
+                .select('id, event_name, event_date, kota, provinsi')
+                .order('id', { ascending: false })
+                .limit(50);
+        }
+
+        const [pitchRes, sponsorRes] = await Promise.all([
+            supabaseClient.from('sponsor_pitches').select('*').order('created_at', { ascending: false }).limit(100),
+            supabaseClient.from('master_sponsors').select('*').order('sponsor_name', { ascending: true })
+        ]);
+
+        allEvents = evRes.data || [];
+        const selEv = document.getElementById('selectRefEvent');
+        allEvents.forEach(ev => {
+            selEv.innerHTML += `<option value="${ev.id}">${esc(ev.event_name)} (${esc(ev.kota || 'Indonesia')})</option>`;
+        });
+
+        allMasterSponsors = sponsorRes.data || [];
+        const selSponsor = document.getElementById('selectMasterSponsor');
+        if (selSponsor) {
+            allMasterSponsors.forEach(sp => {
+                const cat = sp.kategori ? ` (${esc(sp.kategori)})` : '';
+                selSponsor.innerHTML += `<option value="${esc(sp.id)}">${esc(sp.sponsor_name)}${cat}</option>`;
+            });
+        }
+
+        const pitches = pitchRes.data || [];
+        savedDecks = pitches.filter(p => {
+            if (p.target_type === 'event_deck') return true;
+            if (Array.isArray(p.slides_data) && p.slides_data.length > 0) return true;
+            if (typeof p.approach_message === 'string' && p.approach_message.includes('"__is_event_deck":true')) return true;
+            return false;
+        });
+
+        const selHist = document.getElementById('selectPitchHistory');
+        savedDecks.forEach(d => {
+            selHist.innerHTML += `<option value="${d.id}">${esc(d.company_name)} (/event-pitch/${esc(d.pitch_slug)})</option>`;
+        });
+    } catch (err) {
+        console.error('Gagal memuat data awal:', err);
+    }
+}
+
+function bindEvents() {
+    const inputBrandName = document.getElementById('inputBrandName');
+    const inputPitchSlug = document.getElementById('inputPitchSlug');
+    const selectMasterSponsor = document.getElementById('selectMasterSponsor');
+
+    document.getElementById('btnToggleMeta').addEventListener('click', () => {
+        document.getElementById('metaDrawer').classList.toggle('hidden');
+    });
+
+    if (selectMasterSponsor) {
+        selectMasterSponsor.addEventListener('change', (e) => {
+            const spId = e.target.value;
+            if (!spId) {
+                selectedMasterSponsorId = '';
+                setLogoSourceInfo('');
+                return;
+            }
+            const sp = allMasterSponsors.find(item => String(item.id) === String(spId));
+            if (!sp) return;
+
+            selectedMasterSponsorId = String(sp.id);
+            const brandName = sp.sponsor_name || '';
+            inputBrandName.value = brandName;
+
+            const slug = brandName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+            inputPitchSlug.value = slug;
+            updateSlugHeader();
+
+            brandLogoUrl = sp.logo_url || '';
+            document.getElementById('inputBrandLogo').value = '';
+            if (brandLogoUrl) {
+                setLogoSourceInfo(`✓ Logo aktif dari Bank Sponsor: ${brandName}`);
+            } else {
+                setLogoSourceInfo('');
+            }
+
+            syncBrandNameIntoSlides(brandName || 'Partner Brand');
+            renderAll();
+        });
+    }
+
+    inputBrandName.addEventListener('input', () => {
+        const rawName = inputBrandName.value.trim();
+        const slug = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+        inputPitchSlug.value = slug;
+        updateSlugHeader();
+        syncBrandNameIntoSlides(rawName || 'Partner Brand');
+        renderAll();
+    });
+
+    inputPitchSlug.addEventListener('input', updateSlugHeader);
+
+    document.getElementById('selectRefEvent').addEventListener('change', (e) => {
+        const ev = allEvents.find(item => String(item.id) === String(e.target.value));
+        if (!ev) return;
+        const brandName = inputBrandName.value.trim() || 'Partner Brand';
+        slides[0].title = `${ev.event_name} x ${brandName}`;
+        if (slides[0].items && slides[0].items[0]) {
+            slides[0].items[0].heading = [ev.kota, ev.provinsi].filter(Boolean).join(', ') || 'Indonesia';
+            if (ev.event_date) {
+                slides[0].items[0].desc = `Tanggal Pelaksanaan: ${ev.event_date}`;
+            }
+        }
+        renderAll();
+    });
+
+    document.getElementById('selectPitchHistory').addEventListener('change', (e) => {
+        const deck = savedDecks.find(d => String(d.id) === String(e.target.value));
+        if (!deck) return;
+        inputBrandName.value = deck.company_name || '';
+        currentBrandLabel = deck.company_name || 'Partner Brand';
+        inputPitchSlug.value = deck.pitch_slug || '';
+        document.getElementById('inputPicName').value = deck.cp_name || '';
+        document.getElementById('inputPicWa').value = deck.cp_wa || '';
+
+        const matchedSponsor = allMasterSponsors.find(sp =>
+            (Array.isArray(deck.brand_ids) && deck.brand_ids.some(bid => String(bid) === String(sp.id))) ||
+            String(sp.sponsor_name || '').trim().toLowerCase() === String(deck.company_name || '').trim().toLowerCase()
+        );
+
+        if (selectMasterSponsor) {
+            selectMasterSponsor.value = matchedSponsor ? String(matchedSponsor.id) : '';
+        }
+        selectedMasterSponsorId = matchedSponsor ? String(matchedSponsor.id) : '';
+        brandLogoUrl = deck.corporate_logo || (matchedSponsor ? matchedSponsor.logo_url || '' : '');
+
+        if (brandLogoUrl && matchedSponsor && !deck.corporate_logo) {
+            setLogoSourceInfo(`✓ Logo aktif dari Bank Sponsor: ${matchedSponsor.sponsor_name}`);
+        } else if (brandLogoUrl) {
+            setLogoSourceInfo('✓ Logo brand tersimpan aktif');
+        } else {
+            setLogoSourceInfo('');
+        }
+
+        let parsedSlides = null;
+        let savedEventIg = '';
+        let savedEventCpWa = DEFAULT_ADMIN_ADS_WA;
+
+        if (typeof deck.approach_message === 'string') {
+            try {
+                const parsed = JSON.parse(deck.approach_message);
+                if (parsed) {
+                    if (Array.isArray(parsed.slides)) parsedSlides = parsed.slides;
+                    if (!brandLogoUrl && parsed.brandLogoUrl) brandLogoUrl = parsed.brandLogoUrl;
+                    if (parsed.eventIg) savedEventIg = parsed.eventIg;
+                    if (parsed.eventCpWa) savedEventCpWa = parsed.eventCpWa;
+                }
+            } catch (_) {}
+        }
+
+        if (Array.isArray(deck.slides_data) && deck.slides_data.length > 0) {
+            parsedSlides = deck.slides_data;
+        }
+
+        document.getElementById('inputEventIg').value = savedEventIg;
+        document.getElementById('inputEventCpWa').value = savedEventCpWa || DEFAULT_ADMIN_ADS_WA;
+
+        if (parsedSlides && parsedSlides.length > 0) {
+            slides = parsedSlides.map(s => {
+                const imgs = getSlideImages(s);
+                const caps = getSlideCaptions(s);
+                return {
+                    ...s,
+                    images: imgs,
+                    imageCaptions: caps,
+                    imageUrl: imgs.find(Boolean) || s.imageUrl || ''
+                };
+            });
+            activeSlideIndex = 0;
+        }
+        updateSlugHeader();
+        showClientLinks(deck.pitch_slug);
+        renderAll();
+    });
+
+    document.getElementById('inputBrandLogo').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            brandLogoUrl = await uploadToSponsorBucket(file, 'brand_logo');
+            setLogoSourceInfo('✓ Menggunakan logo custom yang diupload');
+            renderStage();
+        } catch (err) {
+            alert('Gagal upload logo: ' + err.message);
+        }
+    });
+
+    document.getElementById('btnAddCanvas').addEventListener('click', () => {
+        const brandName = inputBrandName.value.trim() || 'Partner Brand';
+        slides.push(createDefaultSlide(slides.length, brandName));
+        activeSlideIndex = slides.length - 1;
+        renderAll();
+    });
+
+    document.getElementById('btnAutoTemplate5').addEventListener('click', () => {
+        if (!confirm('Isi workspace dengan Template Proposal lengkap berisi 12 Slide Placement (upload satu per satu) sebelum Kuota Slot?')) return;
+        const brandName = inputBrandName.value.trim() || 'Partner Brand';
+        currentBrandLabel = brandName;
+        const evId = document.getElementById('selectRefEvent').value;
+        const ev = allEvents.find(item => String(item.id) === String(evId));
+        slides = createFullPlacementTemplateSlides(brandName, ev ? ev.event_name : 'F1 Swimming Championship');
+        activeSlideIndex = 0;
+        renderAll();
+    });
+
+    document.getElementById('btnDuplicateSlide').addEventListener('click', () => {
+        const copy = JSON.parse(JSON.stringify(slides[activeSlideIndex]));
+        copy.id = 'slide_' + Date.now();
+        slides.splice(activeSlideIndex + 1, 0, copy);
+        activeSlideIndex++;
+        renderAll();
+    });
+
+    document.getElementById('btnDeleteSlide').addEventListener('click', () => {
+        if (slides.length <= 1) return alert('Minimal harus ada 1 Slide!');
+        slides.splice(activeSlideIndex, 1);
+        activeSlideIndex = Math.max(0, activeSlideIndex - 1);
+        renderAll();
+    });
+
+    document.getElementById('btnMoveSlidePrev').addEventListener('click', () => {
+        if (activeSlideIndex <= 0) return;
+        [slides[activeSlideIndex - 1], slides[activeSlideIndex]] = [slides[activeSlideIndex], slides[activeSlideIndex - 1]];
+        activeSlideIndex--;
+        renderAll();
+    });
+
+    document.getElementById('btnMoveSlideNext').addEventListener('click', () => {
+        if (activeSlideIndex >= slides.length - 1) return;
+        [slides[activeSlideIndex + 1], slides[activeSlideIndex]] = [slides[activeSlideIndex], slides[activeSlideIndex + 1]];
+        activeSlideIndex++;
+        renderAll();
+    });
+
+    document.getElementById('propLayout').addEventListener('change', (e) => {
+        const chosenLayout = e.target.value;
+        const s = slides[activeSlideIndex];
+        s.layout = chosenLayout;
+
+        // Jika memilih salah satu dari 12 Placement di dropdown Layout Slide, otomatis isi teks & kartu placement tersebut
+        if (PLACEMENT_MAP[chosenLayout]) {
+            const p = PLACEMENT_MAP[chosenLayout];
+            const brandName = inputBrandName.value.trim() || 'Partner Brand';
+            s.badge = `PLACEMENT ${p.num} / 12 • ${p.category}`;
+            s.title = p.titleTemplate.replace('{brand}', brandName);
+            s.subtitle = p.subtitleTemplate.replace('{brand}', brandName);
+            s.items = JSON.parse(JSON.stringify(p.items));
+            const caps = getSlideCaptions(s);
+            if (!caps[0]) caps[0] = p.defaultCaption;
+            s.imageCaptions = caps;
+        }
+
+        renderFilmstrip();
+        renderInspector();
+        renderStage();
+    });
+
+    const themeGrid = document.getElementById('themeSelectorGrid');
+    if (themeGrid) {
+        themeGrid.addEventListener('click', (e) => {
+            const btn = e.target.closest('.theme-btn');
+            if (!btn) return;
+            const chosenTheme = btn.dataset.theme;
+            slides[activeSlideIndex].theme = chosenTheme;
+            updateThemeButtonsUI(chosenTheme);
+            renderFilmstrip();
+            renderStage();
+        });
+    }
+
+    const btnApplyAll = document.getElementById('btnApplyThemeAll');
+    if (btnApplyAll) {
+        btnApplyAll.addEventListener('click', () => {
+            const chosenTheme = slides[activeSlideIndex].theme || 'navy';
+            slides.forEach(s => { s.theme = chosenTheme; });
+            renderFilmstrip();
+            renderStage();
+        });
+    }
+
+    document.getElementById('propBadge').addEventListener('input', (e) => {
+        slides[activeSlideIndex].badge = e.target.value;
+        renderStage();
+    });
+
+    document.getElementById('propTitle').addEventListener('input', (e) => {
+        slides[activeSlideIndex].title = e.target.value;
+        renderFilmstrip();
+        renderStage();
+    });
+
+    document.getElementById('propSubtitle').addEventListener('input', (e) => {
+        slides[activeSlideIndex].subtitle = e.target.value;
+        renderStage();
+    });
+
+    document.getElementById('btnAddSlideItem').addEventListener('click', () => {
+        const s = slides[activeSlideIndex];
+        if (!Array.isArray(s.items)) s.items = [];
+        s.items.push({ tag: 'HIGHLIGHT', heading: 'Poin Keunggulan Baru', desc: 'Deskripsi singkat benefit untuk brand.' });
+        renderInspectorItems();
+        renderStage();
+    });
+
+    document.getElementById('btnSaveDeck').addEventListener('click', saveDeckToSupabase);
+
+    document.getElementById('btnCopyLink').addEventListener('click', () => {
+        const slug = document.getElementById('inputPitchSlug').value.trim();
+        const url = `https://f1swimming.com/event-pitch/${slug}`;
+        navigator.clipboard.writeText(url);
+        alert(`Link Proposal Slide disalin:\n${url}`);
+    });
+
+    document.getElementById('btnSendWaDeck').addEventListener('click', () => {
+        const brand = document.getElementById('inputBrandName').value.trim() || 'Partner Brand';
+        const pic = document.getElementById('inputPicName').value.trim() || 'Bpk/Ibu';
+        const wa = document.getElementById('inputPicWa').value.trim();
+        const slug = document.getElementById('inputPitchSlug').value.trim();
+        if (!slug) return alert('Isi Custom URL slug terlebih dahulu!');
+        const link = `https://f1swimming.com/event-pitch/${slug}`;
+        const text = `Halo ${pic},\n\nBerikut kami kirimkan Deck Proposal Sponsorship eksklusif untuk *${brand}* dari F1 Swimming.\n\nSilakan buka slide presentasinya di sini:\n👉 ${link}\n\nTerima kasih!`;
+        if (wa) {
+            window.open(`https://wa.me/${wa.replace(/^0/, '62')}?text=${encodeURIComponent(text)}`, '_blank');
+        } else {
+            navigator.clipboard.writeText(text);
+            alert('Nomor WA PIC kosong, pesan outreach + link slide sudah disalin ke clipboard!');
+        }
+    });
+}
+
+function updateSlugHeader() {
+    const slug = document.getElementById('inputPitchSlug').value.trim() || 'brand';
+    document.getElementById('headerSlugPreview').innerText = `f1swimming.com/event-pitch/${slug}`;
+}
+
+function showClientLinks(slug) {
+    const btnPrev = document.getElementById('btnPreviewClient');
+    const btnCopy = document.getElementById('btnCopyLink');
+    btnPrev.href = `/event-pitch-client.html?brand=${encodeURIComponent(slug)}`;
+    btnPrev.classList.remove('hidden');
+    btnCopy.classList.remove('hidden');
+}
+
+async function saveDeckToSupabase() {
+    const brandName = document.getElementById('inputBrandName').value.trim();
+    const slug = document.getElementById('inputPitchSlug').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const picName = document.getElementById('inputPicName').value.trim() || 'Tim Brand';
+    const picWa = document.getElementById('inputPicWa').value.trim();
+    const eventIg = document.getElementById('inputEventIg').value.trim();
+    const eventCpWa = document.getElementById('inputEventCpWa').value.trim() || DEFAULT_ADMIN_ADS_WA;
+
+    const evId = document.getElementById('selectRefEvent').value;
+    const evObj = allEvents.find(item => String(item.id) === String(evId));
+    const eventName = evObj ? evObj.event_name : (slides[0]?.title?.split(' x ')[0] || 'F1 Swimming Event');
+
+    if (!brandName || !slug) {
+        alert('Nama Brand dan Custom URL Slug wajib diisi!');
+        return;
+    }
+
+    const btn = document.getElementById('btnSaveDeck');
+    btn.disabled = true;
+    btn.innerText = '⏳ Menyimpan...';
+
+    const deckJSON = {
+        __is_event_deck: true,
+        brandName,
+        brandLogoUrl,
+        eventName,
+        eventIg: eventIg || DEFAULT_EVENT_IG,
+        eventCpWa,
+        slides
+    };
+
+    const basePayload = {
+        target_type: 'event_deck',
+        company_name: brandName,
+        brand_ids: selectedMasterSponsorId ? [selectedMasterSponsorId] : [],
+        cp_name: picName,
+        cp_wa: picWa,
+        cp_email: '',
+        pitch_slug: slug,
+        corporate_logo: brandLogoUrl || null,
+        approach_message: JSON.stringify(deckJSON),
+        created_by: currentUser?.id || null
+    };
+
+    try {
+        let { error } = await supabaseClient
+            .from('sponsor_pitches')
+            .upsert({ ...basePayload, slides_data: slides }, { onConflict: 'pitch_slug' });
+
+        if (error && String(error.message || '').includes('slides_data')) {
+            const retry = await supabaseClient
+                .from('sponsor_pitches')
+                .upsert(basePayload, { onConflict: 'pitch_slug' });
+            error = retry.error;
+        }
+
+        if (error) throw error;
+
+        showClientLinks(slug);
+        const banner = document.getElementById('saveBanner');
+        banner.className = 'max-w-7xl mx-auto mt-3 p-3 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex flex-wrap items-center justify-between gap-2';
+        banner.innerHTML = `<span>✅ Proposal Slide berhasil dipublikasikan! URL Brand: <strong class="font-mono text-white">https://f1swimming.com/event-pitch/${esc(slug)}</strong></span>
+            <a href="/event-pitch-client.html?brand=${encodeURIComponent(slug)}" target="_blank" class="px-3 py-1 bg-emerald-600 text-white rounded-lg font-black">Buka Deck Fullscreen &raquo;</a>`;
+    } catch (err) {
+        alert('Gagal menyimpan deck: ' + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerText = '💾 Simpan Deck';
+    }
+}
+
+function renderAll() {
+    renderFilmstrip();
+    renderInspector();
+    renderStage();
+}
+
+function renderFilmstrip() {
+    const container = document.getElementById('canvasListContainer');
+    container.innerHTML = slides.map((s, idx) => {
+        const active = idx === activeSlideIndex;
+        const imgs = getSlideImages(s).filter(Boolean);
+        const isPlacement = Boolean(PLACEMENT_MAP[s.layout]) || s.layout === 'brand_placement_view';
+        const statusTag = isPlacement
+            ? (imgs.length > 0 ? `✅ ${imgs.length} Foto` : '📤 Upload')
+            : esc(s.theme);
+        return `
+            <button type="button" data-idx="${idx}" class="canvas-thumb min-w-[130px] md:min-w-0 md:w-full text-left p-2 rounded-xl border transition shrink-0 ${active ? 'bg-slate-800 border-cyan-400 ring-2 ring-cyan-400/30' : 'bg-slate-950 border-slate-800 hover:border-slate-600'}">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10px] font-black uppercase ${active ? 'text-cyan-300' : 'text-slate-400'}">Slide ${idx + 1}</span>
+                    <span class="text-[9px] font-mono ${imgs.length > 0 && isPlacement ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${statusTag}</span>
+                </div>
+                <div class="aspect-video rounded-lg bg-slate-900 border border-slate-800 p-2 flex flex-col justify-between overflow-hidden">
+                    <p class="text-[9px] font-black text-white line-clamp-2 leading-tight">${esc(s.title || 'Untitled Slide')}</p>
+                    <span class="text-[8px] text-slate-400 truncate">${esc(LAYOUT_LABELS[s.layout] || s.layout)}</span>
+                </div>
+            </button>
+        `;
+    }).join('');
+
+    container.querySelectorAll('.canvas-thumb').forEach(btn => {
+        btn.addEventListener('click', () => {
+            activeSlideIndex = Number(btn.dataset.idx);
+            renderAll();
+        });
+    });
+}
+
+function renderUploadSlots() {
+    const s = slides[activeSlideIndex];
+    const imgs = getSlideImages(s);
+    const caps = getSlideCaptions(s);
+    const container = document.getElementById('uploadSlotsContainer');
+
+    // Tampilkan Upload 1 utama + slot tambahan jika sudah diisi atau dibuka
+    const hasExtra = Boolean(imgs[1] || imgs[2] || s._showExtraUploads);
+
+    const renderSingleSlot = (idx, isPrimary) => {
+        const url = imgs[idx];
+        const cap = caps[idx];
+        return `
+            <div class="p-2.5 bg-slate-950 border ${isPrimary ? 'border-cyan-500/40' : 'border-slate-800'} rounded-xl space-y-1.5">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-black uppercase tracking-wider ${isPrimary ? 'text-cyan-300' : 'text-slate-300'}">
+                        ${isPrimary ? '🖼️ Upload 1 (Utama)' : `🖼️ Upload ${idx + 1} (Tambahan)`}
+                    </span>
+                    ${url ? `<button type="button" data-slot-clear="${idx}" class="btn-slot-clear text-[10px] font-bold text-red-400 hover:underline">🗑️ Hapus</button>` : ''}
+                </div>
+                <input type="text" data-slot-caption="${idx}" value="${esc(cap)}" placeholder="Keterangan Gambar ${idx + 1}" class="inp-slot-caption w-full px-2 py-1 bg-slate-900 border border-slate-700 rounded text-[10px] font-bold text-slate-200">
+                <input type="file" data-slot-file="${idx}" accept="image/*" class="inp-slot-file w-full px-2 py-1 bg-slate-900 border border-slate-700 rounded-lg text-[10px] text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:bg-cyan-500/20 file:text-cyan-300 file:font-bold">
+                ${url ? `
+                    <div class="relative rounded-lg overflow-hidden border border-slate-700 bg-slate-900 h-20">
+                        <img src="${esc(url)}" class="w-full h-full object-contain">
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    };
+
+    let html = renderSingleSlot(0, true);
+    if (hasExtra) {
+        html += renderSingleSlot(1, false) + renderSingleSlot(2, false);
+    } else {
+        html += `
+            <button type="button" id="btnShowMoreUploads" class="w-full py-1.5 px-2 bg-slate-950 hover:bg-slate-800 border border-dashed border-slate-700 rounded-lg text-[10px] font-bold text-slate-400 hover:text-cyan-300 transition">
+                + Tambah Upload 2 &amp; 3 (Opsional)
+            </button>
+        `;
+    }
+
+    container.innerHTML = html;
+
+    const btnMore = document.getElementById('btnShowMoreUploads');
+    if (btnMore) {
+        btnMore.addEventListener('click', () => {
+            slides[activeSlideIndex]._showExtraUploads = true;
+            renderUploadSlots();
+        });
+    }
+
+    container.querySelectorAll('.inp-slot-caption').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.slotCaption);
+            if (!Array.isArray(slides[activeSlideIndex].imageCaptions)) {
+                slides[activeSlideIndex].imageCaptions = ['', '', ''];
+            }
+            slides[activeSlideIndex].imageCaptions[idx] = e.target.value;
+            renderStage();
+        });
+    });
+
+    container.querySelectorAll('.inp-slot-file').forEach(inp => {
+        inp.addEventListener('change', async (e) => {
+            const idx = Number(e.target.dataset.slotFile);
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                const url = await uploadToSponsorBucket(file, `placement_${idx + 1}`);
+                const currentImgs = getSlideImages(slides[activeSlideIndex]);
+                currentImgs[idx] = url;
+                slides[activeSlideIndex].images = currentImgs;
+                slides[activeSlideIndex].imageUrl = currentImgs.find(Boolean) || '';
+                renderUploadSlots();
+                renderFilmstrip();
+                renderStage();
+            } catch (err) {
+                alert(`Gagal upload gambar ${idx + 1}: ` + err.message);
+            }
+        });
+    });
+
+    container.querySelectorAll('.btn-slot-clear').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.slotClear);
+            const currentImgs = getSlideImages(slides[activeSlideIndex]);
+            currentImgs[idx] = '';
+            slides[activeSlideIndex].images = currentImgs;
+            slides[activeSlideIndex].imageUrl = currentImgs.find(Boolean) || '';
+            renderUploadSlots();
+            renderFilmstrip();
+            renderStage();
+        });
+    });
+}
+
+function renderInspector() {
+    const s = slides[activeSlideIndex];
+    document.getElementById('activeCanvasLabel').innerText = `Slide ${activeSlideIndex + 1} / ${slides.length}`;
+    document.getElementById('activeLayoutTag').innerText = LAYOUT_LABELS[s.layout] || s.layout;
+
+    const propLayoutEl = document.getElementById('propLayout');
+    if ([...propLayoutEl.options].some(o => o.value === s.layout)) {
+        propLayoutEl.value = s.layout;
+    } else {
+        propLayoutEl.value = 'placement_01';
+    }
+
+    document.getElementById('propBadge').value = s.badge || '';
+    document.getElementById('propTitle').value = s.title || '';
+    document.getElementById('propSubtitle').value = s.subtitle || '';
+    updateThemeButtonsUI(s.theme || 'navy');
+
+    renderUploadSlots();
+    renderInspectorItems();
+}
+
+function renderInspectorItems() {
+    const s = slides[activeSlideIndex];
+    const box = document.getElementById('propItemsContainer');
+    const items = Array.isArray(s.items) ? s.items : [];
+
+    box.innerHTML = items.map((item, i) => `
+        <div class="p-2.5 bg-slate-950 border border-slate-800 rounded-xl space-y-1.5">
+            <div class="flex items-center justify-between gap-1">
+                <input type="text" data-i="${i}" data-field="tag" value="${esc(item.tag)}" placeholder="Label / Harga" class="item-input w-full px-2 py-1 bg-slate-900 border border-slate-700 rounded text-[10px] font-black text-cyan-300">
+                <button type="button" data-i="${i}" class="btn-del-item px-2 py-1 text-red-400 hover:text-red-300 text-xs font-black">&times;</button>
+            </div>
+            <input type="text" data-i="${i}" data-field="heading" value="${esc(item.heading)}" placeholder="Judul Kartu" class="item-input w-full px-2 py-1 bg-slate-900 border border-slate-700 rounded text-[11px] font-bold text-white">
+            <textarea rows="2" data-i="${i}" data-field="desc" placeholder="Keterangan" class="item-input w-full px-2 py-1 bg-slate-900 border border-slate-700 rounded text-[10px] text-slate-300">${esc(item.desc)}</textarea>
+        </div>
+    `).join('');
+
+    box.querySelectorAll('.item-input').forEach(el => {
+        el.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.i);
+            const field = e.target.dataset.field;
+            slides[activeSlideIndex].items[idx][field] = e.target.value;
+            renderStage();
+        });
+    });
+
+    box.querySelectorAll('.btn-del-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.i);
+            slides[activeSlideIndex].items.splice(idx, 1);
+            renderInspectorItems();
+            renderStage();
+        });
+    });
+}
+
+export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = '', slideNumber = 1, totalSlides = 1) {
+    const themes = {
+        navy: {
+            bgStyle: 'background: linear-gradient(135deg, #0f172a 0%, #172554 55%, #0f172a 100%); color: #ffffff;',
+            accentStyle: 'color: #22d3ee;',
+            pillStyle: 'background: rgba(6, 182, 212, 0.18); border-color: rgba(34, 211, 238, 0.45); color: #67e8f9;',
+            cardStyle: 'background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.16); color: #ffffff;',
+            featuredCardStyle: 'background: rgba(6, 182, 212, 0.18); border-color: rgba(34, 211, 238, 0.65); color: #ffffff;',
+            featuredAccentStyle: 'color: #67e8f9;',
+            subStyle: 'color: #cbd5e1;',
+            featuredSubStyle: 'color: #e2e8f0;'
+        },
+        emerald: {
+            bgStyle: 'background: linear-gradient(135deg, #022c22 0%, #064e3b 55%, #021f18 100%); color: #ffffff;',
+            accentStyle: 'color: #34d399;',
+            pillStyle: 'background: rgba(16, 185, 129, 0.2); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7;',
+            cardStyle: 'background: rgba(255, 255, 255, 0.06); border-color: rgba(52, 211, 153, 0.25); color: #ffffff;',
+            featuredCardStyle: 'background: rgba(16, 185, 129, 0.2); border-color: rgba(52, 211, 153, 0.65); color: #ffffff;',
+            featuredAccentStyle: 'color: #6ee7b7;',
+            subStyle: 'color: #d1fae5;',
+            featuredSubStyle: 'color: #ecfdf5;'
+        },
+        gold: {
+            bgStyle: 'background: linear-gradient(135deg, #18120b 0%, #5c330a 55%, #1c1308 100%); color: #ffffff;',
+            accentStyle: 'color: #fbbf24;',
+            pillStyle: 'background: rgba(245, 158, 11, 0.22); border-color: rgba(251, 191, 36, 0.5); color: #fde68a;',
+            cardStyle: 'background: rgba(255, 255, 255, 0.06); border-color: rgba(251, 191, 36, 0.28); color: #ffffff;',
+            featuredCardStyle: 'background: rgba(245, 158, 11, 0.22); border-color: rgba(251, 191, 36, 0.7); color: #ffffff;',
+            featuredAccentStyle: 'color: #fde68a;',
+            subStyle: 'color: #fef3c7;',
+            featuredSubStyle: 'color: #fffbeb;'
+        },
+        light: {
+            bgStyle: 'background: linear-gradient(135deg, #ffffff 0%, #f8fafc 55%, #dbeafe 100%); color: #0f172a;',
+            accentStyle: 'color: #1d4ed8;',
+            pillStyle: 'background: rgba(37, 99, 235, 0.1); border-color: rgba(37, 99, 235, 0.35); color: #1d4ed8;',
+            cardStyle: 'background: #ffffff; border-color: #cbd5e1; color: #0f172a; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);',
+            featuredCardStyle: 'background: #eff6ff; border-color: #2563eb; color: #0f172a; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.14);',
+            featuredAccentStyle: 'color: #1d4ed8;',
+            subStyle: 'color: #475569;',
+            featuredSubStyle: 'color: #334155;'
+        },
+        burgundy: {
+            bgStyle: 'background: linear-gradient(135deg, #2a0813 0%, #6b1530 55%, #230610 100%); color: #ffffff;',
+            accentStyle: 'color: #fda4af;',
+            pillStyle: 'background: rgba(251, 113, 133, 0.2); border-color: rgba(253, 164, 175, 0.45); color: #fecdd3;',
+            cardStyle: 'background: rgba(255, 255, 255, 0.08); border-color: rgba(253, 164, 175, 0.28); color: #ffffff;',
+            featuredCardStyle: 'background: rgba(251, 113, 133, 0.22); border-color: rgba(253, 164, 175, 0.7); color: #ffffff;',
+            featuredAccentStyle: 'color: #fecdd3;',
+            subStyle: 'color: #ffe4e6;',
+            featuredSubStyle: 'color: #fff1f2;'
+        },
+        livin: {
+            bgStyle: 'background: linear-gradient(135deg, #ffd400 0%, #ffb700 55%, #f59e0b 100%); color: #002b5b;',
+            accentStyle: 'color: #003d79;',
+            pillStyle: 'background: #002b5b; border-color: #001f42; color: #ffd400;',
+            cardStyle: 'background: rgba(255, 255, 255, 0.92); border-color: rgba(0, 43, 91, 0.22); color: #002b5b; box-shadow: 0 6px 18px rgba(0, 43, 91, 0.1);',
+            featuredCardStyle: 'background: #002b5b; border-color: #001f42; color: #ffffff; box-shadow: 0 10px 24px rgba(0, 43, 91, 0.25);',
+            featuredAccentStyle: 'color: #ffd400;',
+            subStyle: 'color: rgba(0, 43, 91, 0.85);',
+            featuredSubStyle: 'color: #e2e8f0;'
+        }
+    };
+
+    const t = themes[slide.theme] || themes.navy;
+    const items = Array.isArray(slide.items) ? slide.items : [];
+    const layout = slide.layout || 'cover';
+    const rawImgs = getSlideImages(slide);
+    const rawCaps = getSlideCaptions(slide);
+    const uploadedSlots = [0, 1, 2]
+        .map(i => ({ idx: i, url: rawImgs[i], caption: rawCaps[i] || '' }))
+        .filter(x => Boolean(x.url));
+    const primaryImg = uploadedSlots[0]?.url || slide.imageUrl || '';
+
+    const logoHtml = logoUrl
+        ? `<img src="${esc(logoUrl)}" class="h-7 sm:h-9 w-auto object-contain bg-white rounded-lg px-2 py-1 shadow">`
+        : `<span style="${t.pillStyle}" class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border">${esc(brandName)}</span>`;
+
+    const headerBar = `
+        <div class="flex items-center justify-between gap-2 mb-2 sm:mb-3 shrink-0">
+            <span style="${t.pillStyle}" class="px-2.5 py-0.5 rounded-full border text-[9px] sm:text-[10px] font-black uppercase tracking-widest">${esc(slide.badge || 'F1 SWIMMING')}</span>
+            <div class="flex items-center gap-2">
+                ${logoHtml}
+                <span class="text-[9px] font-mono opacity-70 hidden sm:inline">F1SWIMMING.COM</span>
+            </div>
+        </div>
+    `;
+
+    const footerBar = `
+        <div class="flex items-center justify-between text-[9px] opacity-70 pt-2 border-t border-current/15 mt-2 shrink-0">
+            <span class="font-bold uppercase tracking-widest">PT Teknologi Prestasi Indonesia • Event Partnership Deck</span>
+            <span class="font-mono font-bold">${slideNumber} / ${totalSlides}</span>
+        </div>
+    `;
+
+    const gridColsClass = items.length === 1 ? 'grid-cols-1' : items.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3';
+    let bodyHtml = '';
+
+    const isPlacementLayout = Boolean(PLACEMENT_MAP[layout]) || layout === 'brand_placement_view' || layout === 'ad_placement';
+
+    if (layout === 'cover') {
+        const heroLogoBox = logoUrl
+            ? `<img src="${esc(logoUrl)}" class="max-h-14 md:max-h-20 xl:max-h-24 w-auto object-contain bg-white rounded-xl p-2.5 shadow-lg mx-auto">`
+            : `<div class="px-4 py-3 rounded-2xl border-2 border-dashed border-current/25 text-center">
+                <p class="text-[9px] font-black uppercase tracking-widest opacity-65">OFFICIAL PARTNER</p>
+                <p style="${t.accentStyle}" class="text-base md:text-xl xl:text-2xl font-black mt-0.5">${esc(brandName)}</p>
+               </div>`;
+
+        bodyHtml = `
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 xl:gap-6 items-center my-auto min-h-0">
+                <div class="md:col-span-7 space-y-2 md:space-y-2.5 xl:space-y-3.5">
+                    <h2 class="text-lg md:text-2xl xl:text-4xl font-black leading-tight tracking-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-[11px] md:text-xs xl:text-sm leading-relaxed line-clamp-3">${esc(slide.subtitle)}</p>
+                    ${items.length > 0 ? `
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 md:gap-2 pt-0.5">
+                            ${items.slice(0, 3).map(it => `
+                                <div style="${t.cardStyle}" class="rounded-xl border px-2.5 py-1.5 md:py-2">
+                                    <p style="${t.accentStyle}" class="text-[7px] md:text-[8px] font-black uppercase tracking-wider truncate">${esc(it.tag)}</p>
+                                    <p class="text-[10px] md:text-[11px] xl:text-xs font-black mt-0.5 leading-tight line-clamp-2">${esc(it.heading)}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+                <div class="md:col-span-5">
+                    <div style="${t.cardStyle}" class="rounded-2xl border p-3 md:p-4 xl:p-5 flex flex-col items-center justify-center text-center gap-2">
+                        ${primaryImg
+                            ? `<img src="${esc(primaryImg)}" class="w-full h-24 md:h-28 xl:h-36 object-cover rounded-xl shadow">`
+                            : heroLogoBox}
+                        <div>
+                            <p class="text-[8px] font-black uppercase tracking-widest opacity-70">PREPARED EXCLUSIVELY FOR</p>
+                            <p class="text-[11px] md:text-xs xl:text-sm font-black uppercase mt-0.5">${esc(brandName)}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    } else if (isPlacementLayout) {
+        let visualShowcaseHtml = '';
+
+        if (uploadedSlots.length === 1) {
+            const single = uploadedSlots[0];
+            visualShowcaseHtml = `
+                <div style="${t.cardStyle}" class="w-full h-48 sm:h-64 xl:h-72 rounded-2xl border overflow-hidden relative flex items-center justify-center bg-slate-950/40">
+                    <img src="${esc(single.url)}" class="w-full h-full object-contain">
+                    ${single.caption ? `
+                        <span style="${t.pillStyle}" class="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-lg border text-[9px] font-black uppercase">
+                            ${esc(single.caption)}
+                        </span>
+                    ` : ''}
+                </div>
+            `;
+        } else if (uploadedSlots.length > 1) {
+            const cols = uploadedSlots.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3';
+            visualShowcaseHtml = `
+                <div class="grid ${cols} gap-2.5">
+                    ${uploadedSlots.map((slot, i) => `
+                        <div style="${t.cardStyle}" class="h-44 sm:h-60 rounded-2xl border overflow-hidden relative flex items-center justify-center bg-slate-950/40">
+                            <img src="${esc(slot.url)}" class="w-full h-full object-contain">
+                            <span style="${t.pillStyle}" class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md border text-[8px] font-black uppercase">
+                                ${esc(slot.caption || `Foto ${i + 1}`)}
+                            </span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        } else {
+            const pInfo = PLACEMENT_MAP[layout];
+            const placeholderTitle = pInfo ? pInfo.name : (slide.title || 'Mockup Placement');
+            visualShowcaseHtml = `
+                <div style="${t.cardStyle}" class="w-full h-48 sm:h-64 xl:h-72 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center text-center p-5 gap-2">
+                    ${logoUrl
+                        ? `<img src="${esc(logoUrl)}" class="h-10 sm:h-12 w-auto object-contain bg-white rounded-xl px-3 py-1.5 shadow">`
+                        : `<span style="${t.pillStyle}" class="px-3 py-1 rounded-lg border text-xs font-black uppercase">${esc(brandName)}</span>`}
+                    <p class="text-sm sm:text-base font-black mt-1">${esc(placeholderTitle)}</p>
+                    <p style="${t.subStyle}" class="text-[10px] sm:text-xs max-w-sm">
+                        Upload foto mockup penempatan logo <strong>${esc(brandName)}</strong> melalui panel editor kanan (<strong>Upload 1</strong>).
+                    </p>
+                </div>
+            `;
+        }
+
+        bodyHtml = `
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 xl:gap-6 items-center my-auto min-h-0">
+                <div class="md:col-span-5 space-y-2 xl:space-y-2.5">
+                    <h2 class="text-base sm:text-xl xl:text-2xl font-black leading-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-[11px] sm:text-xs leading-relaxed">${esc(slide.subtitle)}</p>
+                    ${items.length > 0 ? `
+                        <div class="space-y-1.5 pt-1">
+                            ${items.slice(0, 3).map(it => `
+                                <div style="${t.cardStyle}" class="rounded-xl border px-3 py-2">
+                                    <p style="${t.accentStyle}" class="text-[8px] font-black uppercase tracking-wider">${esc(it.tag)}</p>
+                                    <p class="text-[11px] sm:text-xs font-black mt-0.5">${esc(it.heading)}</p>
+                                    ${it.desc ? `<p style="${t.subStyle}" class="text-[9.5px] mt-0.5 leading-snug">${esc(it.desc)}</p>` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+                <div class="md:col-span-7">
+                    ${visualShowcaseHtml}
+                </div>
+            </div>
+        `;
+    } else if (layout === 'problem_solution') {
+        bodyHtml = `
+            <div class="space-y-3 sm:space-y-4 my-auto">
+                <div>
+                    <h2 class="text-lg sm:text-2xl lg:text-3xl font-black leading-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-xs sm:text-sm mt-1 max-w-3xl">${esc(slide.subtitle)}</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5">
+                    ${items.map((it, idx) => {
+                        const isSol = idx === 1;
+                        const boxStyle = isSol ? t.featuredCardStyle : t.cardStyle;
+                        const tagStyle = isSol ? t.featuredAccentStyle : t.accentStyle;
+                        const descStyle = isSol ? t.featuredSubStyle : t.subStyle;
+                        const icon = isSol ? '✅' : '⚠️';
+                        return `
+                            <div style="${boxStyle}" class="rounded-2xl border p-4 sm:p-5 flex flex-col justify-between">
+                                <div>
+                                    <span style="${tagStyle}" class="text-[9px] font-black uppercase tracking-widest">${icon} ${esc(it.tag)}</span>
+                                    <h4 class="text-sm sm:text-lg font-black leading-snug mt-1.5">${esc(it.heading)}</h4>
+                                </div>
+                                <p style="${descStyle}" class="text-[11px] sm:text-xs mt-2 leading-relaxed">${esc(it.desc)}</p>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    } else if (layout === 'audience_stats') {
+        bodyHtml = `
+            <div class="space-y-3 sm:space-y-5 my-auto">
+                <div>
+                    <h2 class="text-lg sm:text-2xl lg:text-3xl font-black leading-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-xs sm:text-sm mt-1 max-w-3xl">${esc(slide.subtitle)}</p>
+                </div>
+                <div class="grid ${gridColsClass} gap-3 sm:gap-4">
+                    ${items.map(it => `
+                        <div style="${t.cardStyle}" class="rounded-2xl border p-4 sm:p-5 flex flex-col justify-between">
+                            <div>
+                                <p style="${t.accentStyle}" class="text-2xl sm:text-4xl font-black tracking-tight">${esc(it.tag)}</p>
+                                <h4 class="text-xs sm:text-base font-black mt-1.5">${esc(it.heading)}</h4>
+                            </div>
+                            <p style="${t.subStyle}" class="text-[10px] sm:text-xs mt-1.5 leading-relaxed">${esc(it.desc)}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    } else if (layout === 'sponsorship_tiers') {
+        const renderTierCard = (it, isHighlight, badgeText = 'LIMITED', compact = false) => {
+            const cardStyle = isHighlight ? t.featuredCardStyle : t.cardStyle;
+            const tagStyle = isHighlight ? t.featuredAccentStyle : t.accentStyle;
+            const descStyle = isHighlight ? t.featuredSubStyle : t.subStyle;
+            const padCls = compact ? 'p-2 sm:p-2.5 xl:p-3 rounded-xl' : 'p-3.5 sm:p-5 rounded-2xl';
+            const headCls = compact ? 'text-[11px] sm:text-xs xl:text-sm mt-0.5 pb-1' : 'text-base sm:text-xl mt-1 pb-2';
+            const descCls = compact ? 'text-[9px] sm:text-[10px] xl:text-[11px] mt-1 leading-snug' : 'text-[10px] sm:text-xs mt-2.5 leading-relaxed';
+            return `
+                <div style="${cardStyle}" class="${padCls} border flex flex-col justify-between relative">
+                    <div>
+                        <div class="flex items-center justify-between gap-1">
+                            <span style="${tagStyle}" class="text-[8px] sm:text-[9px] font-black uppercase tracking-wider truncate">${esc(it.tag)}</span>
+                            ${isHighlight ? `<span style="background:#fbbf24;color:#0f172a;" class="px-1.5 py-0.5 rounded-full text-[7px] font-black uppercase shrink-0">${badgeText}</span>` : ''}
+                        </div>
+                        <h4 class="${headCls} font-black border-b border-current/15">${esc(it.heading)}</h4>
+                        <p style="${descStyle}" class="${descCls}">${esc(it.desc)}</p>
+                    </div>
+                </div>
+            `;
+        };
+
+        const tiersGridHtml = items.length >= 4
+            ? `<div class="space-y-1.5 xl:space-y-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 xl:gap-2 items-stretch">
+                    ${items.slice(0, 2).map((it, idx) => renderTierCard(it, idx === 0, 'DISKON 50%', true)).join('')}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 xl:gap-2 items-stretch">
+                    ${items.slice(2).map((it, idx) => renderTierCard(it, idx === 0, 'FREE BOOTH 3×3', true)).join('')}
+                </div>
+               </div>`
+            : `<div class="grid ${gridColsClass} gap-3 sm:gap-4 items-stretch">
+                ${items.map((it, idx) => renderTierCard(it, items.length >= 2 && idx === 1, 'RECOMMENDED', false)).join('')}
+               </div>`;
+
+        bodyHtml = `
+            <div class="space-y-1.5 sm:space-y-2.5 my-auto">
+                <div>
+                    <h2 class="text-base sm:text-xl lg:text-2xl font-black leading-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-[10px] sm:text-xs mt-0.5">${esc(slide.subtitle)}</p>
+                </div>
+                ${tiersGridHtml}
+            </div>
+        `;
+    } else if (layout === 'image_showcase') {
+        let visualBox = '';
+        if (uploadedSlots.length > 1) {
+            const cols = uploadedSlots.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
+            visualBox = `
+                <div class="grid ${cols} gap-2">
+                    ${uploadedSlots.map((sl, i) => `
+                        <div class="relative h-44 sm:h-56 rounded-2xl overflow-hidden shadow-lg border border-current/15 bg-slate-950/30">
+                            <img src="${esc(sl.url)}" class="w-full h-full object-contain">
+                            <span style="${t.pillStyle}" class="absolute bottom-2 left-2 px-2 py-0.5 rounded border text-[9px] font-black">${esc(sl.caption || `Foto ${i + 1}`)}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        } else if (primaryImg) {
+            visualBox = `<img src="${esc(primaryImg)}" class="w-full h-44 sm:h-60 object-contain bg-slate-950/30 rounded-2xl shadow-lg border border-current/15">`;
+        } else {
+            visualBox = `<div class="w-full h-44 sm:h-60 rounded-2xl border-2 border-dashed border-current/25 flex flex-col items-center justify-center text-center p-4">
+                <span class="text-3xl mb-1">🏊‍♂️</span>
+                <p class="text-xs font-black uppercase">Area Foto / Dokumentasi Venue</p>
+                <p class="text-[10px] opacity-75 mt-0.5">Upload gambar di panel editor kanan untuk menampilkan visual event.</p>
+               </div>`;
+        }
+
+        bodyHtml = `
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 xl:gap-6 items-center my-auto">
+                <div class="md:col-span-5 space-y-2">
+                    <h2 class="text-lg sm:text-2xl font-black leading-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-xs sm:text-sm leading-relaxed">${esc(slide.subtitle)}</p>
+                    <div class="space-y-1.5 pt-1">
+                        ${items.map(it => `
+                            <div style="${t.cardStyle}" class="rounded-xl border px-3 py-2">
+                                <p style="${t.accentStyle}" class="text-[9px] font-black uppercase">${esc(it.tag)}</p>
+                                <p class="text-xs font-bold">${esc(it.heading)}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                <div class="md:col-span-7">
+                    ${visualBox}
+                </div>
+            </div>
+        `;
+    } else if (layout === 'closing_cta') {
+        bodyHtml = `
+            <div class="space-y-3 sm:space-y-5 my-auto text-center">
+                <div class="max-w-3xl mx-auto">
+                    <h2 class="text-xl sm:text-3xl font-black leading-tight">${esc(slide.title)}</h2>
+                    <p style="${t.subStyle}" class="text-xs sm:text-sm mt-1.5 leading-relaxed">${esc(slide.subtitle)}</p>
+                </div>
+                <div class="grid ${gridColsClass} gap-3 sm:gap-4 text-left">
+                    ${items.map(it => `
+                        <div style="${t.cardStyle}" class="rounded-2xl border p-3.5 sm:p-4">
+                            <span style="${t.accentStyle}" class="text-[9px] font-black uppercase tracking-widest">${esc(it.tag)}</span>
+                            <h4 class="text-xs sm:text-sm font-black mt-1">${esc(it.heading)}</h4>
+                            <p style="${t.subStyle}" class="text-[10px] sm:text-xs mt-1 leading-relaxed">${esc(it.desc)}</p>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="pt-1">
+                    <span style="${t.pillStyle}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full border text-[10px] sm:text-xs font-black uppercase tracking-wider">
+                        🤝 Eksklusif untuk ${esc(brandName)} • Klik Tombol Diskusi Partnership
+                    </span>
+                </div>
+            </div>
+        `;
+    } else {
+        bodyHtml = `
+            <div class="my-auto space-y-2 sm:space-y-3">
+                <h2 class="text-lg sm:text-2xl lg:text-3xl font-black leading-tight tracking-tight">${esc(slide.title)}</h2>
+                <p style="${t.subStyle}" class="text-xs sm:text-sm max-w-3xl leading-relaxed">${esc(slide.subtitle)}</p>
+            </div>
+            ${items.length > 0 ? `
+                <div class="grid ${gridColsClass} gap-2.5 sm:gap-4 my-auto">
+                    ${items.map(it => `
+                        <div style="${t.cardStyle}" class="rounded-xl sm:rounded-2xl border p-3 sm:p-4 flex flex-col justify-between">
+                            <div>
+                                <span style="${t.accentStyle}" class="text-[9px] font-black uppercase tracking-widest">${esc(it.tag)}</span>
+                                <h4 class="text-xs sm:text-base font-black mt-1 leading-snug">${esc(it.heading)}</h4>
+                            </div>
+                            <p style="${t.subStyle}" class="text-[10px] sm:text-xs mt-1.5 leading-relaxed">${esc(it.desc)}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            ` : ''}
+        `;
+    }
+
+    return `
+        <div style="${t.bgStyle}" class="w-full h-full p-4 md:p-5 xl:p-9 flex flex-col justify-between relative overflow-hidden">
+            ${headerBar}
+            ${bodyHtml}
+            ${footerBar}
+        </div>
+    `;
+}
+
+function updateThemeButtonsUI(activeTheme) {
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+        const isActive = btn.dataset.theme === activeTheme;
+        btn.style.outline = isActive ? '2px solid #ffffff' : 'none';
+        btn.style.outlineOffset = isActive ? '1px' : '0px';
+        btn.style.transform = isActive ? 'scale(1.04)' : 'scale(1)';
+    });
+}
+
+function renderStage() {
+    const stage = document.getElementById('canvasStage');
+    const brandName = document.getElementById('inputBrandName').value.trim() || 'Partner Brand';
+    stage.innerHTML = renderSlideMarkup(slides[activeSlideIndex], brandName, brandLogoUrl, activeSlideIndex + 1, slides.length);
+}

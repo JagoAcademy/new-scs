@@ -861,7 +861,7 @@ function renderFilmstrip() {
         const active = idx === activeSlideIndex;
         const imgs = getSlideImages(s).filter(Boolean);
         const isExampleSlide = Boolean(PLACEMENT_MAP[s.layout]) || s.layout === 'brand_placement_view';
-        const isAutoTemplate = ['placement_03', 'placement_06', 'placement_07'].includes(s.layout) && imgs.length === 0;
+        const isAutoTemplate = ['placement_03', 'placement_06', 'placement_07', 'placement_10'].includes(s.layout) && imgs.length === 0;
         const statusTag = isExampleSlide
             ? (imgs.length > 0 ? `✅ ${imgs.length} Foto` : (isAutoTemplate ? '✨ Auto' : '📤 Contoh'))
             : esc(s.theme);
@@ -1214,6 +1214,92 @@ function buildAutoStartingBlockMockupHtml({ brandName = "Partner Brand", brandLo
     `;
 }
 
+function buildAutoUppPodiumMockupHtml({ brandName = "Partner Brand", brandLogoUrl = "", eventName = "F1 Swimming Championship" }) {
+    const cleanBrand = esc(brandName || "Partner Brand");
+    const cleanEvent = esc((eventName || "F1 SWIMMING CHAMPIONSHIP").toUpperCase());
+
+    const mainHeroLogo = brandLogoUrl
+        ? `<img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:28px;width:auto;max-width:118px;object-fit:contain;" onerror="this.style.display='none'">`
+        : `<span style="font-size:12px;font-weight:900;color:#0f172a;letter-spacing:0.04em;text-transform:uppercase;">${cleanBrand}</span>`;
+
+    const wingLogo = brandLogoUrl
+        ? `<img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:16px;width:auto;max-width:68px;object-fit:contain;" onerror="this.style.display='none'">`
+        : `<span style="font-size:7.5px;font-weight:900;color:#0f172a;text-transform:uppercase;line-height:1.1;">${cleanBrand}</span>`;
+
+    return `
+        <div style="width:100%;aspect-ratio:16/10;background:linear-gradient(180deg,#090d16 0%,#1e293b 64%,#1e3a8a 65%,#0f172a 100%);border:2.5px solid #38bdf8;border-radius:14px;box-sizing:border-box;position:relative;overflow:hidden;box-shadow:0 14px 32px rgba(0,0,0,0.34);display:flex;flex-direction:column;justify-content:space-between;color:#ffffff;">
+            <div style="position:relative;z-index:2;padding:5px 12px 0 12px;">
+                <div style="height:4px;background:repeating-linear-gradient(90deg,#64748b,#64748b 6px,#1e293b 6px,#1e293b 12px);border-radius:999px;opacity:0.85;"></div>
+                <div style="display:flex;justify-content:space-around;margin-top:-1px;">
+                    <span style="width:12px;height:5px;background:#fef08a;border-radius:0 0 6px 6px;box-shadow:0 4px 12px rgba(254,240,138,0.85);"></span>
+                    <span style="width:14px;height:5px;background:#ffffff;border-radius:0 0 6px 6px;box-shadow:0 4px 14px rgba(255,255,255,0.95);"></span>
+                    <span style="width:12px;height:5px;background:#fef08a;border-radius:0 0 6px 6px;box-shadow:0 4px 12px rgba(254,240,138,0.85);"></span>
+                </div>
+            </div>
+
+            <div style="margin:3px 12px 0 12px;background:linear-gradient(135deg,#0f172a 0%,#172554 50%,#0f172a 100%);border:2px solid #fbbf24;border-radius:10px;padding:6px 8px 14px 8px;box-shadow:0 8px 20px rgba(0,0,0,0.45);position:relative;z-index:2;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid rgba(251,191,36,0.35);padding-bottom:4px;margin-bottom:5px;">
+                    <span style="background:#0284c7;color:#ffffff;font-size:6px;font-weight:900;padding:1.5px 5px;border-radius:4px;letter-spacing:0.08em;">F1SWIMMING</span>
+                    <div style="text-align:center;min-width:0;flex:1;">
+                        <p style="font-size:8px;font-weight:900;color:#fbbf24;letter-spacing:0.08em;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cleanEvent}</p>
+                        <p style="font-size:5.8px;font-weight:800;color:#bae6fd;letter-spacing:0.12em;margin:0;">UPACARA PENGHORMATAN PEMENANG (UPP)</p>
+                    </div>
+                    <span style="background:rgba(251,191,36,0.2);border:1px solid rgba(251,191,36,0.55);color:#fde68a;font-size:6px;font-weight:900;padding:1.5px 5px;border-radius:4px;">WALL OF FAME</span>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:6px;align-items:center;">
+                    <div style="background:rgba(255,255,255,0.94);border-radius:7px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 2px 6px rgba(0,0,0,0.25);">
+                        <span style="font-size:4.5px;font-weight:900;color:#64748b;letter-spacing:0.06em;">OFFICIAL PARTNER</span>
+                        ${wingLogo}
+                    </div>
+                    <div style="background:#ffffff;border:2px solid #fbbf24;border-radius:9px;padding:5px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 4px 12px rgba(0,0,0,0.35);">
+                        <span style="font-size:5px;font-weight:900;color:#1e40af;letter-spacing:0.1em;text-transform:uppercase;">PRESENTED BY</span>
+                        ${mainHeroLogo}
+                    </div>
+                    <div style="background:rgba(255,255,255,0.94);border-radius:7px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 2px 6px rgba(0,0,0,0.25);">
+                        <span style="font-size:4.5px;font-weight:900;color:#64748b;letter-spacing:0.06em;">OFFICIAL PARTNER</span>
+                        ${wingLogo}
+                    </div>
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:space-around;margin-top:5px;opacity:0.75;">
+                    <span style="font-size:5.5px;font-weight:900;color:#e0f2fe;letter-spacing:0.08em;">${cleanBrand} × F1SWIMMING</span>
+                    <span style="font-size:5.5px;font-weight:900;color:#fde68a;letter-spacing:0.08em;">• PODIUM JUARA •</span>
+                    <span style="font-size:5.5px;font-weight:900;color:#e0f2fe;letter-spacing:0.08em;">${cleanBrand} × F1SWIMMING</span>
+                </div>
+            </div>
+
+            <div style="position:relative;z-index:3;margin-top:-12px;padding:0 16px 7px 16px;background:linear-gradient(180deg,transparent 0%,rgba(29,78,216,0.35) 45%,#1e3a8a 46%,#172554 100%);display:flex;align-items:flex-end;justify-content:center;">
+                <div style="width:100%;max-width:295px;display:grid;grid-template-columns:1fr 1.12fr 1fr;align-items:end;filter:drop-shadow(0 8px 14px rgba(0,0,0,0.45));">
+                    <div style="display:flex;flex-direction:column;">
+                        <div style="height:8px;background:#3b82f6;clip-path:polygon(12% 0%,100% 0%,100% 100%,0% 100%);"></div>
+                        <div style="height:50px;background:linear-gradient(180deg,#1d70b8 0%,#14528f 100%);border-right:1px solid rgba(15,23,42,0.25);border-radius:0 0 0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;">
+                            <div style="width:24px;height:24px;border-radius:999px;background:#ffffff;color:#1d70b8;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.25);">2</div>
+                            <span style="font-size:5.2px;font-weight:900;color:#dbeafe;letter-spacing:0.08em;">JUARA II</span>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;position:relative;z-index:2;">
+                        <div style="height:9px;background:#38bdf8;clip-path:polygon(7% 0%,93% 0%,100% 100%,0% 100%);"></div>
+                        <div style="height:68px;background:linear-gradient(180deg,#2596de 0%,#1872b8 100%);box-shadow:0 0 14px rgba(0,0,0,0.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 4px;">
+                            <div style="width:28px;height:28px;border-radius:999px;background:#ffffff;color:#2596de;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 7px rgba(0,0,0,0.28);">1</div>
+                            <span style="background:rgba(255,255,255,0.92);color:#0f172a;font-size:5.2px;font-weight:900;padding:1px 6px;border-radius:999px;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;">${cleanBrand}</span>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;">
+                        <div style="height:7px;background:#2563eb;clip-path:polygon(0% 0%,88% 0%,100% 100%,0% 100%);"></div>
+                        <div style="height:39px;background:linear-gradient(180deg,#165aa6 0%,#0f3f78 100%);border-left:1px solid rgba(15,23,42,0.25);border-radius:0 0 4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+                            <div style="width:22px;height:22px;border-radius:999px;background:#ffffff;color:#165aa6;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.25);">3</div>
+                            <span style="font-size:5px;font-weight:900;color:#dbeafe;letter-spacing:0.08em;">JUARA III</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
 function buildAutoJerseyMockupHtml({ brandName = "Partner Brand", brandLogoUrl = "", eventName = "F1 Swimming Championship" }) {
     const cleanBrand = esc(brandName || "Partner Brand");
     const cleanEvent = esc((eventName || "F1 SWIMMING CHAMPIONSHIP").toUpperCase());
@@ -1521,6 +1607,13 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
             visualShowcaseHtml = `
                 <div class="w-full max-w-lg mx-auto">
                     ${buildAutoJerseyMockupHtml({ brandName, brandLogoUrl: logoUrl, eventName: evNameForMock })}
+                </div>
+            `;
+        } else if (layout === 'placement_10') {
+            const evNameForMock = (slides[0]?.title?.split(' x ')[0]) || 'F1 SWIMMING CHAMPIONSHIP';
+            visualShowcaseHtml = `
+                <div class="w-full max-w-lg mx-auto">
+                    ${buildAutoUppPodiumMockupHtml({ brandName, brandLogoUrl: logoUrl, eventName: evNameForMock })}
                 </div>
             `;
         } else {

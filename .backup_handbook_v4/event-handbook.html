@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Handbook Kontingen | F1Swimming</title>
+    <link rel="stylesheet" href="/src/style.css">
+    <style>
+        .a4-sheet {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto 16mm auto;
+            background: #ffffff;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+            position: relative;
+            box-sizing: border-box;
+        }
+        .hb-cover {
+            padding: 20mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-align: center;
+            background: linear-gradient(180deg, #ffffff 72%, #f8fafc 100%);
+        }
+        .hb-page {
+            padding: 15mm;
+        }
+        .avoid-break {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body, html {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print { display: none !important; }
+            .print-container {
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+            }
+            .a4-sheet {
+                box-shadow: none !important;
+                margin: 0 !important;
+                width: 210mm !important;
+                min-height: 297mm !important;
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+            .a4-sheet:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-200 font-sans text-slate-800 pb-20">
+
+    <!-- TOP BAR -->
+    <header class="no-print bg-slate-900 text-white sticky top-0 z-50 shadow-md">
+        
+        
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
+                <p id="hbStatusInfo">Pilih nama klub untuk menampilkan Cover Kontingen, Hasil TM, dan Indeks Halaman Buku Acara.</p>
+                <span id="hbBadgeTotalClubs" class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 font-black text-[11px]">0 Klub Terdaftar</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- AREA PREVIEW & CETAK A4 -->
+    <main class="print-container overflow-x-auto px-4 mt-6" id="handbookPrintArea">
+        <div class="max-w-3xl mx-auto bg-white rounded-2xl border-2 border-dashed border-slate-300 p-12 text-center text-slate-400 font-bold text-sm">
+            👆 Pilih nama klub pada dropdown di atas untuk membuat Event Handbook PDF.
+        </div>
+    </main>
+
+    <script type="module" src="/src/event-handbook.js"></script>
+</body>
+</html>
