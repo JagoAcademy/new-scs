@@ -34,7 +34,21 @@ function getSlideCaptionsClient(slide) {
     return slide.imageCaptions;
 }
 
+function isMobilePhoneDevice() {
+    const ua = navigator.userAgent || '';
+    const isPhoneUa = /Android.*Mobile|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+    const minScreen = Math.min(window.screen?.width || 9999, window.screen?.height || 9999);
+    const isSmallScreenTouch = (navigator.maxTouchPoints > 0) && minScreen < 600;
+    return isPhoneUa || isSmallScreenTouch;
+}
+
 function injectPortraitAndPrintStyles() {
+    if (isMobilePhoneDevice()) {
+        document.documentElement.classList.add('is-mobile-device');
+    } else {
+        document.documentElement.classList.remove('is-mobile-device');
+    }
+
     const old = document.getElementById('pitchPortraitPrintStyles');
     if (old) old.remove();
 
@@ -79,6 +93,69 @@ function injectPortraitAndPrintStyles() {
                 display: flex !important;
                 flex-direction: column !important;
             }
+
+            /* FULL SCREEN KHUSUS MOBILE PHONE (TANPA UBAH TABLET) */
+            html.is-mobile-device #deck {
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border-left: none !important;
+                border-right: none !important;
+                box-shadow: none !important;
+            }
+            html.is-mobile-device #deck .slide {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-height: 100dvh !important;
+                border-radius: 0 !important;
+                padding: 4.25rem 1.05rem 6.25rem 1.05rem !important;
+            }
+            @media (max-width: 599px) {
+                #deck {
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    padding: 0 !important;
+                    margin: 0 !important;
+                    border-left: none !important;
+                    border-right: none !important;
+                    box-shadow: none !important;
+                }
+                #deck .slide {
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    min-height: 100dvh !important;
+                    border-radius: 0 !important;
+                    padding: 4.25rem 1.05rem 6.25rem 1.05rem !important;
+                }
+            }
+            @media (min-width: 700px) {
+                html.is-mobile-device #deck .slide {
+                    padding: 6.5rem 2.5rem 8.5rem 2.5rem !important;
+                }
+                html.is-mobile-device #deck .slide h1 {
+                    font-size: 3rem !important;
+                    line-height: 1.15 !important;
+                }
+                html.is-mobile-device #deck .slide h2 {
+                    font-size: 1.5rem !important;
+                    line-height: 1.35 !important;
+                }
+                html.is-mobile-device #deck .slide h3,
+                html.is-mobile-device #deck .slide h4 {
+                    font-size: 1.2rem !important;
+                    line-height: 1.35 !important;
+                }
+                html.is-mobile-device #deck .slide p,
+                html.is-mobile-device #deck .slide a {
+                    font-size: 1.05rem !important;
+                    line-height: 1.4 !important;
+                }
+                html.is-mobile-device #deck .slide span {
+                    font-size: 0.95rem !important;
+                }
+            }
+
             .print-only-bar {
                 display: none !important;
             }
