@@ -211,82 +211,110 @@ function buildAutoUppPodiumMockupHtml({ brandName = "Partner Brand", brandLogoUr
     const cleanBrand = esc(brandName || "Partner Brand");
     const cleanEvent = esc((eventName || "F1 SWIMMING CHAMPIONSHIP").toUpperCase());
 
-    const mainHeroLogo = brandLogoUrl
-        ? `<img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:28px;width:auto;max-width:118px;object-fit:contain;" onerror="this.style.display='none'">`
-        : `<span style="font-size:12px;font-weight:900;color:#0f172a;letter-spacing:0.04em;text-transform:uppercase;">${cleanBrand}</span>`;
+    const heroLogo = brandLogoUrl
+        ? `<img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:22px;width:auto;max-width:88px;object-fit:contain;" onerror="this.style.display='none'">`
+        : `<span style="font-size:9.5px;font-weight:900;color:#0f172a;letter-spacing:0.04em;text-transform:uppercase;white-space:nowrap;">${cleanBrand}</span>`;
 
-    const wingLogo = brandLogoUrl
-        ? `<img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:16px;width:auto;max-width:68px;object-fit:contain;" onerror="this.style.display='none'">`
-        : `<span style="font-size:7.5px;font-weight:900;color:#0f172a;text-transform:uppercase;line-height:1.1;">${cleanBrand}</span>`;
+    const gridSponsorCell = brandLogoUrl
+        ? `<div style="display:flex;align-items:center;justify-content:center;padding:1.5px 3px;"><img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:12px;width:auto;max-width:52px;object-fit:contain;" onerror="this.style.display='none'"></div>`
+        : `<div style="display:flex;align-items:center;justify-content:center;padding:1.5px 3px;"><span style="font-size:6px;font-weight:900;color:#1e3a8a;text-transform:uppercase;letter-spacing:0.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56px;">${cleanBrand}</span></div>`;
+
+    const gridEventCell = `<div style="display:flex;align-items:center;justify-content:center;padding:1.5px 3px;"><span style="font-size:5.2px;font-weight:900;color:#0284c7;letter-spacing:0.06em;border:1px solid #bae6fd;background:#f0f9ff;padding:1px 4px;border-radius:3px;white-space:nowrap;">F1SWIMMING</span></div>`;
+
+    const rowA = gridSponsorCell + gridEventCell + gridSponsorCell + gridEventCell;
+    const rowB = gridEventCell + gridSponsorCell + gridEventCell + gridSponsorCell;
 
     return `
-        <div style="width:100%;aspect-ratio:16/10;background:linear-gradient(180deg,#090d16 0%,#1e293b 64%,#1e3a8a 65%,#0f172a 100%);border:2.5px solid #38bdf8;border-radius:14px;box-sizing:border-box;position:relative;overflow:hidden;box-shadow:0 14px 32px rgba(0,0,0,0.34);display:flex;flex-direction:column;justify-content:space-between;color:#ffffff;">
-            <div style="position:relative;z-index:2;padding:5px 12px 0 12px;">
-                <div style="height:4px;background:repeating-linear-gradient(90deg,#64748b,#64748b 6px,#1e293b 6px,#1e293b 12px);border-radius:999px;opacity:0.85;"></div>
-                <div style="display:flex;justify-content:space-around;margin-top:-1px;">
-                    <span style="width:12px;height:5px;background:#fef08a;border-radius:0 0 6px 6px;box-shadow:0 4px 12px rgba(254,240,138,0.85);"></span>
-                    <span style="width:14px;height:5px;background:#ffffff;border-radius:0 0 6px 6px;box-shadow:0 4px 14px rgba(255,255,255,0.95);"></span>
-                    <span style="width:12px;height:5px;background:#fef08a;border-radius:0 0 6px 6px;box-shadow:0 4px 12px rgba(254,240,138,0.85);"></span>
-                </div>
-            </div>
+        <div style="width:100%;aspect-ratio:16/10;background:radial-gradient(circle at 55% 22%,#1e293b 0%,#0f172a 58%,#090d16 100%);border:2.5px solid #38bdf8;border-radius:14px;box-sizing:border-box;position:relative;overflow:hidden;box-shadow:0 14px 32px rgba(0,0,0,0.34);color:#ffffff;">
 
-            <div style="margin:3px 12px 0 12px;background:linear-gradient(135deg,#0f172a 0%,#172554 50%,#0f172a 100%);border:2px solid #fbbf24;border-radius:10px;padding:6px 8px 14px 8px;box-shadow:0 8px 20px rgba(0,0,0,0.45);position:relative;z-index:2;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid rgba(251,191,36,0.35);padding-bottom:4px;margin-bottom:5px;">
-                    <span style="background:#0284c7;color:#ffffff;font-size:6px;font-weight:900;padding:1.5px 5px;border-radius:4px;letter-spacing:0.08em;">F1SWIMMING</span>
-                    <div style="text-align:center;min-width:0;flex:1;">
-                        <p style="font-size:8px;font-weight:900;color:#fbbf24;letter-spacing:0.08em;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cleanEvent}</p>
-                        <p style="font-size:5.8px;font-weight:800;color:#bae6fd;letter-spacing:0.12em;margin:0;">UPACARA PENGHORMATAN PEMENANG (UPP)</p>
-                    </div>
-                    <span style="background:rgba(251,191,36,0.2);border:1px solid rgba(251,191,36,0.55);color:#fde68a;font-size:6px;font-weight:900;padding:1.5px 5px;border-radius:4px;">WALL OF FAME</span>
+            <!-- AMBIENT ARENA FLOOR & SPOTLIGHT -->
+            <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(56,189,248,0.08) 0%,transparent 52%,rgba(15,23,42,0.92) 68%,#060911 100%);pointer-events:none;"></div>
+
+            <!-- KARPET PANGGUNG GELAP PERSPEKTIF 3/4 -->
+            <div style="position:absolute;left:5%;right:4%;bottom:3%;height:34%;background:linear-gradient(135deg,#1e293b 0%,#0f172a 55%,#050811 100%);border:1.5px solid rgba(56,189,248,0.35);border-radius:6px;transform:perspective(500px) rotateX(56deg) rotateZ(-7deg);transform-origin:center bottom;box-shadow:0 10px 24px rgba(0,0,0,0.75);"></div>
+
+            <!-- BACKDROP WALL BOX 3D PERSPEKTIF 3/4 -->
+            <div style="position:absolute;left:8%;right:8%;top:6.5%;height:68%;display:flex;align-items:stretch;transform:perspective(780px) rotateY(15deg) skewY(-2.5deg);transform-origin:left center;z-index:2;">
+
+                <!-- KETEBALAN RANGKA BOX SAMPING KIRI (3D DEPTH) -->
+                <div style="width:15px;background:linear-gradient(180deg,#64748b 0%,#334155 48%,#1e293b 100%);border-left:1.5px solid #94a3b8;border-top:1.5px solid #94a3b8;border-bottom:2px solid #090d16;border-radius:4px 0 0 4px;box-shadow:-6px 10px 18px rgba(0,0,0,0.6);display:flex;flex-direction:column;justify-content:space-between;padding:6px 0;align-items:center;">
+                    <span style="width:3px;height:14px;background:rgba(255,255,255,0.22);border-radius:2px;"></span>
+                    <span style="width:3px;height:14px;background:rgba(255,255,255,0.14);border-radius:2px;"></span>
                 </div>
 
-                <div style="display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:6px;align-items:center;">
-                    <div style="background:rgba(255,255,255,0.94);border-radius:7px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 2px 6px rgba(0,0,0,0.25);">
-                        <span style="font-size:4.5px;font-weight:900;color:#64748b;letter-spacing:0.06em;">OFFICIAL PARTNER</span>
-                        ${wingLogo}
-                    </div>
-                    <div style="background:#ffffff;border:2px solid #fbbf24;border-radius:9px;padding:5px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 4px 12px rgba(0,0,0,0.35);">
-                        <span style="font-size:5px;font-weight:900;color:#1e40af;letter-spacing:0.1em;text-transform:uppercase;">PRESENTED BY</span>
-                        ${mainHeroLogo}
-                    </div>
-                    <div style="background:rgba(255,255,255,0.94);border-radius:7px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 2px 6px rgba(0,0,0,0.25);">
-                        <span style="font-size:4.5px;font-weight:900;color:#64748b;letter-spacing:0.06em;">OFFICIAL PARTNER</span>
-                        ${wingLogo}
-                    </div>
-                </div>
+                <!-- BIDANG DEPAN BACKDROP (HEADER NAVY + STEP-AND-REPEAT PUTIH) -->
+                <div style="flex:1;display:flex;flex-direction:column;border-top:1.5px solid #60a5fa;border-right:1.5px solid #cbd5e1;border-bottom:2.5px solid #0f172a;border-radius:0 5px 5px 0;overflow:hidden;box-shadow:10px 14px 26px rgba(0,0,0,0.55);background:#ffffff;">
 
-                <div style="display:flex;align-items:center;justify-content:space-around;margin-top:5px;opacity:0.75;">
-                    <span style="font-size:5.5px;font-weight:900;color:#e0f2fe;letter-spacing:0.08em;">${cleanBrand} × F1SWIMMING</span>
-                    <span style="font-size:5.5px;font-weight:900;color:#fde68a;letter-spacing:0.08em;">• PODIUM JUARA •</span>
-                    <span style="font-size:5.5px;font-weight:900;color:#e0f2fe;letter-spacing:0.08em;">${cleanBrand} × F1SWIMMING</span>
-                </div>
-            </div>
+                    <!-- TOP HEADER BANNER -->
+                    <div style="background:linear-gradient(120deg,#0f172a 0%,#1e3a8a 52%,#1d4ed8 100%);padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:2px solid #fbbf24;">
+                        <div style="min-width:0;flex:1;">
+                            <div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">
+                                <span style="background:#0284c7;color:#ffffff;font-size:5.2px;font-weight:900;padding:1px 4px;border-radius:3px;letter-spacing:0.08em;">F1SWIMMING</span>
+                                <span style="font-size:5.2px;font-weight:800;color:#fde68a;letter-spacing:0.08em;">UPP PODIUM STAGE</span>
+                            </div>
+                            <p style="font-size:8.5px;font-weight:900;color:#ffffff;letter-spacing:0.05em;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px rgba(0,0,0,0.4);">${cleanEvent}</p>
+                        </div>
 
-            <div style="position:relative;z-index:3;margin-top:-12px;padding:0 16px 7px 16px;background:linear-gradient(180deg,transparent 0%,rgba(29,78,216,0.35) 45%,#1e3a8a 46%,#172554 100%);display:flex;align-items:flex-end;justify-content:center;">
-                <div style="width:100%;max-width:295px;display:grid;grid-template-columns:1fr 1.12fr 1fr;align-items:end;filter:drop-shadow(0 8px 14px rgba(0,0,0,0.45));">
-                    <div style="display:flex;flex-direction:column;">
-                        <div style="height:8px;background:#3b82f6;clip-path:polygon(12% 0%,100% 0%,100% 100%,0% 100%);"></div>
-                        <div style="height:50px;background:linear-gradient(180deg,#1d70b8 0%,#14528f 100%);border-right:1px solid rgba(15,23,42,0.25);border-radius:0 0 0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;">
-                            <div style="width:24px;height:24px;border-radius:999px;background:#ffffff;color:#1d70b8;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.25);">2</div>
-                            <span style="font-size:5.2px;font-weight:900;color:#dbeafe;letter-spacing:0.08em;">JUARA II</span>
+                        <!-- HERO SPONSOR PLAQUE DI HEADER -->
+                        <div style="background:#ffffff;border:1.5px solid #fbbf24;border-radius:6px;padding:3px 7px;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 3px 8px rgba(0,0,0,0.3);">
+                            <span style="font-size:4.2px;font-weight:900;color:#1e40af;letter-spacing:0.08em;line-height:1;">PRESENTED BY</span>
+                            ${heroLogo}
                         </div>
                     </div>
 
+                    <!-- LOWER STEP-AND-REPEAT SPONSOR WALL -->
+                    <div style="flex:1;background:linear-gradient(135deg,#ffffff 0%,#f8fafc 60%,#e2e8f0 100%);padding:5px 8px 22px 8px;display:flex;flex-direction:column;justify-content:space-between;position:relative;">
+                        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;align-items:center;">
+                            ${rowA}
+                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;align-items:center;">
+                            ${rowB}
+                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;align-items:center;">
+                            ${rowA}
+                        </div>
+
+                        <!-- STRIP PARTNER BAWAH BACKDROP -->
+                        <div style="border-top:1px solid #cbd5e1;padding-top:2px;display:flex;align-items:center;justify-content:space-between;font-size:5px;font-weight:900;color:#334155;letter-spacing:0.08em;">
+                            <span>OFFICIAL PARTNER</span>
+                            <span style="color:#0f172a;text-transform:uppercase;">${cleanBrand}</span>
+                            <span>WALL OF FAME</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PODIUM STAND JUARA 3D (2 - 1 - 3) PERSPEKTIF 3/4 -->
+            <div style="position:absolute;bottom:6%;left:52%;transform:translateX(-48%) perspective(680px) rotateY(13deg) skewY(-2.2deg);width:64%;max-width:290px;z-index:4;filter:drop-shadow(0 10px 14px rgba(0,0,0,0.7));">
+                <div style="display:grid;grid-template-columns:1fr 1.16fr 1fr;align-items:end;">
+
+                    <!-- PODIUM 2 (KIRI) -->
+                    <div style="display:flex;flex-direction:column;">
+                        <div style="height:9px;background:linear-gradient(90deg,#60a5fa,#3b82f6);clip-path:polygon(12% 0%,100% 0%,100% 100%,0% 100%);"></div>
+                        <div style="height:44px;background:linear-gradient(180deg,#1d70b8 0%,#14528f 100%);border-left:5px solid #1e3a8a;border-right:1px solid rgba(15,23,42,0.3);border-radius:0 0 0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+                            <div style="width:22px;height:22px;border-radius:999px;background:#ffffff;color:#1d70b8;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.28);">2</div>
+                            <span style="font-size:4.8px;font-weight:900;color:#dbeafe;letter-spacing:0.08em;">JUARA II</span>
+                        </div>
+                    </div>
+
+                    <!-- PODIUM 1 (TENGAH - TERTINGGI) -->
                     <div style="display:flex;flex-direction:column;position:relative;z-index:2;">
-                        <div style="height:9px;background:#38bdf8;clip-path:polygon(7% 0%,93% 0%,100% 100%,0% 100%);"></div>
-                        <div style="height:68px;background:linear-gradient(180deg,#2596de 0%,#1872b8 100%);box-shadow:0 0 14px rgba(0,0,0,0.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 4px;">
-                            <div style="width:28px;height:28px;border-radius:999px;background:#ffffff;color:#2596de;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 7px rgba(0,0,0,0.28);">1</div>
-                            <span style="background:rgba(255,255,255,0.92);color:#0f172a;font-size:5.2px;font-weight:900;padding:1px 6px;border-radius:999px;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;">${cleanBrand}</span>
+                        <div style="height:10px;background:linear-gradient(90deg,#7dd3fc,#38bdf8);clip-path:polygon(8% 0%,92% 0%,100% 100%,0% 100%);"></div>
+                        <div style="height:62px;background:linear-gradient(180deg,#2596de 0%,#1872b8 100%);border-left:6px solid #1e40af;box-shadow:0 0 14px rgba(0,0,0,0.28);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 4px;">
+                            <div style="width:26px;height:26px;border-radius:999px;background:#ffffff;color:#2596de;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 7px rgba(0,0,0,0.3);">1</div>
+                            <span style="background:rgba(255,255,255,0.94);color:#0f172a;font-size:5px;font-weight:900;padding:1px 6px;border-radius:999px;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;">${cleanBrand}</span>
                         </div>
                     </div>
 
+                    <!-- PODIUM 3 (KANAN) -->
                     <div style="display:flex;flex-direction:column;">
-                        <div style="height:7px;background:#2563eb;clip-path:polygon(0% 0%,88% 0%,100% 100%,0% 100%);"></div>
-                        <div style="height:39px;background:linear-gradient(180deg,#165aa6 0%,#0f3f78 100%);border-left:1px solid rgba(15,23,42,0.25);border-radius:0 0 4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
-                            <div style="width:22px;height:22px;border-radius:999px;background:#ffffff;color:#165aa6;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.25);">3</div>
-                            <span style="font-size:5px;font-weight:900;color:#dbeafe;letter-spacing:0.08em;">JUARA III</span>
+                        <div style="height:8px;background:linear-gradient(90deg,#3b82f6,#2563eb);clip-path:polygon(0% 0%,88% 0%,100% 100%,0% 100%);"></div>
+                        <div style="height:34px;background:linear-gradient(180deg,#165aa6 0%,#0f3f78 100%);border-left:1px solid rgba(15,23,42,0.35);border-radius:0 0 4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+                            <div style="width:20px;height:20px;border-radius:999px;background:#ffffff;color:#165aa6;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.28);">3</div>
+                            <span style="font-size:4.6px;font-weight:900;color:#dbeafe;letter-spacing:0.08em;">JUARA III</span>
                         </div>
                     </div>
+
                 </div>
             </div>
         </div>
