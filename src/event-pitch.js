@@ -726,7 +726,6 @@ function bindEvents() {
 
     document.getElementById('btnSaveDeck').addEventListener('click', saveDeckToSupabase);
 
-    
     const btnCopyAdmin = document.getElementById("btnCopyLink");
     if (btnCopyAdmin && !document.getElementById("btnPrintPdfAdmin")) {
         const btnPdf = document.createElement("button");
@@ -741,7 +740,7 @@ function bindEvents() {
         });
         btnCopyAdmin.parentElement.insertBefore(btnPdf, btnCopyAdmin.nextSibling);
     }
-  
+
     document.getElementById('btnCopyLink').addEventListener('click', () => {
         const slug = document.getElementById('inputPitchSlug').value.trim();
         const url = `https://f1swimming.com/event-pitch/${slug}`;
@@ -862,14 +861,15 @@ function renderFilmstrip() {
         const active = idx === activeSlideIndex;
         const imgs = getSlideImages(s).filter(Boolean);
         const isExampleSlide = Boolean(PLACEMENT_MAP[s.layout]) || s.layout === 'brand_placement_view';
+        const isAutoTemplate = ['placement_03', 'placement_06', 'placement_07'].includes(s.layout) && imgs.length === 0;
         const statusTag = isExampleSlide
-            ? (imgs.length > 0 ? `✅ ${imgs.length} Foto` : '📤 Contoh')
+            ? (imgs.length > 0 ? `✅ ${imgs.length} Foto` : (isAutoTemplate ? '✨ Auto' : '📤 Contoh'))
             : esc(s.theme);
         return `
             <button type="button" data-idx="${idx}" class="canvas-thumb min-w-[130px] md:min-w-0 md:w-full text-left p-2 rounded-xl border transition shrink-0 ${active ? 'bg-slate-800 border-cyan-400 ring-2 ring-cyan-400/30' : 'bg-slate-950 border-slate-800 hover:border-slate-600'}">
                 <div class="flex items-center justify-between mb-1">
                     <span class="text-[10px] font-black uppercase ${active ? 'text-cyan-300' : 'text-slate-400'}">Slide ${idx + 1}</span>
-                    <span class="text-[9px] font-mono ${imgs.length > 0 && isExampleSlide ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${statusTag}</span>
+                    <span class="text-[9px] font-mono ${(imgs.length > 0 || isAutoTemplate) && isExampleSlide ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${statusTag}</span>
                 </div>
                 <div class="aspect-video rounded-lg bg-slate-900 border border-slate-800 p-2 flex flex-col justify-between overflow-hidden">
                     <p class="text-[9px] font-black text-white line-clamp-2 leading-tight">${esc(s.title || 'Untitled Slide')}</p>
@@ -1041,7 +1041,6 @@ function renderInspectorItems() {
     });
 }
 
-
 function buildAutoCertificateMockupHtml({ brandName = "Partner Brand", brandLogoUrl = "", eventName = "F1 Swimming Championship", isPrint = false }) {
     const cleanBrand = esc(brandName || "Partner Brand");
     const cleanEvent = esc((eventName || "F1 SWIMMING CHAMPIONSHIP").toUpperCase());
@@ -1060,7 +1059,7 @@ function buildAutoCertificateMockupHtml({ brandName = "Partner Brand", brandLogo
     const sponsorBadge = brandLogoUrl
         ? `<div style="display:flex;align-items:center;gap:6px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:3px 7px;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
                 <span style="font-size:${metaSize};font-weight:800;color:#64748b;letter-spacing:0.06em;text-transform:uppercase;">Supported By</span>
-                <img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:${logoHeight};width:auto;max-width:85px;object-fit:contain;" onerror="this.style.display=\x27none\x27">
+                <img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:${logoHeight};width:auto;max-width:85px;object-fit:contain;" onerror="this.style.display='none'">
            </div>`
         : `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:3px 8px;">
                 <span style="font-size:${metaSize};font-weight:900;color:#92400e;text-transform:uppercase;">OFFICIAL PARTNER: ${cleanBrand}</span>
@@ -1130,6 +1129,186 @@ function buildAutoCertificateMockupHtml({ brandName = "Partner Brand", brandLogo
                         <p style="font-size:${metaSize};color:#64748b;margin:0;">${cleanBrand}</p>
                     </div>
                 </div>
+            </div>
+        </div>
+    `;
+}
+
+function buildAutoStartingBlockMockupHtml({ brandName = "Partner Brand", brandLogoUrl = "", eventName = "F1 Swimming Championship" }) {
+    const cleanBrand = esc(brandName || "Partner Brand");
+    const cleanEvent = esc((eventName || "F1 SWIMMING CHAMPIONSHIP").toUpperCase());
+
+    const bridgeLogoHtml = brandLogoUrl
+        ? `<img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:22px;width:auto;max-width:96px;object-fit:contain;" onerror="this.style.display='none'">`
+        : `<span style="font-size:10px;font-weight:900;color:#0f172a;letter-spacing:0.04em;text-transform:uppercase;">${cleanBrand}</span>`;
+
+    const blockLogoHtml = brandLogoUrl
+        ? `<img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:14px;width:auto;max-width:56px;object-fit:contain;" onerror="this.style.display='none'">`
+        : `<span style="font-size:7px;font-weight:900;color:#0f172a;text-transform:uppercase;line-height:1;">${cleanBrand}</span>`;
+
+    const lanes = [1, 2, 3];
+
+    return `
+        <div style="width:100%;aspect-ratio:16/9.5;background:linear-gradient(180deg,#0f172a 0%,#172554 44%,#0284c7 45%,#0369a1 100%);border:2.5px solid #38bdf8;border-radius:14px;box-sizing:border-box;position:relative;overflow:hidden;box-shadow:0 14px 32px rgba(0,0,0,0.3);display:flex;flex-direction:column;justify-content:space-between;color:#ffffff;">
+
+            <!-- 1. JEMBATAN START (OVERHEAD START BRIDGE) -->
+            <div style="padding:8px 10px 0 10px;position:relative;z-index:2;">
+                <div style="background:linear-gradient(90deg,#0f172a 0%,#1e3a8a 50%,#0f172a 100%);border:1.5px solid #fbbf24;border-radius:10px;padding:5px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 6px 16px rgba(0,0,0,0.35);">
+                    <div style="text-align:left;min-width:0;">
+                        <span style="display:inline-block;background:#fbbf24;color:#0f172a;font-size:6.5px;font-weight:900;padding:1.5px 5px;border-radius:4px;letter-spacing:0.08em;">JEMBATAN START</span>
+                        <p style="font-size:7px;font-weight:800;color:#e0f2fe;margin:2px 0 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;">${cleanEvent}</p>
+                    </div>
+
+                    <div style="background:#ffffff;border:1.5px solid #e2e8f0;border-radius:8px;padding:3px 10px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,0.18);shrink:0;">
+                        ${bridgeLogoHtml}
+                        <span style="font-size:6.5px;font-weight:900;color:#1e40af;border-left:1px solid #cbd5e1;padding-left:6px;text-transform:uppercase;line-height:1.15;text-align:left;">OFFICIAL<br>START LINE</span>
+                    </div>
+
+                    <div style="text-align:right;min-width:0;">
+                        <span style="display:inline-block;background:rgba(56,189,248,0.2);border:1px solid rgba(56,189,248,0.5);color:#7dd3fc;font-size:6.5px;font-weight:900;padding:1.5px 5px;border-radius:4px;">F1SWIMMING</span>
+                        <p style="font-size:6.5px;font-weight:700;color:#bae6fd;margin:2px 0 0 0;">MAIN CAMERA VIEW</p>
+                    </div>
+                </div>
+                <!-- Tiang Penyangga Jembatan Kiri & Kanan -->
+                <div style="display:flex;justify-content:space-between;padding:0 12px;">
+                    <div style="width:6px;height:14px;background:repeating-linear-gradient(45deg,#475569,#475569 3px,#94a3b8 3px,#94a3b8 6px);"></div>
+                    <div style="width:6px;height:14px;background:repeating-linear-gradient(45deg,#475569,#475569 3px,#94a3b8 3px,#94a3b8 6px);"></div>
+                </div>
+            </div>
+
+            <!-- 2. POOL DECK & 3 STARTING BLOCKS -->
+            <div style="position:relative;z-index:2;margin-top:auto;">
+                <!-- Lantai Pinggir Kolam (Pool Deck) -->
+                <div style="background:linear-gradient(180deg,#cbd5e1 0%,#94a3b8 100%);border-top:2px solid #f8fafc;border-bottom:3px solid #0f172a;padding:4px 14px 6px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:end;">
+                    ${lanes.map(ln => `
+                        <div style="display:flex;flex-direction:column;align-items:center;">
+                            <!-- Papan Pijakan Atas Blok Start -->
+                            <div style="width:78%;height:7px;background:linear-gradient(90deg,#1e293b,#334155);border-top:2px solid #38bdf8;border-radius:4px 4px 0 0;display:flex;align-items:center;justify-content:space-between;padding:0 4px;">
+                                <span style="font-size:5.5px;font-weight:900;color:#38bdf8;">LN ${ln}</span>
+                                <span style="width:12px;height:2px;background:#fbbf24;border-radius:2px;"></span>
+                            </div>
+                            <!-- Badan Blok Start dengan Branding Sponsor -->
+                            <div style="width:72%;background:linear-gradient(180deg,#f8fafc 0%,#e2e8f0 100%);border:1.5px solid #1e3a8a;border-radius:0 0 6px 6px;padding:3px 4px;box-shadow:0 4px 8px rgba(15,23,42,0.35);display:flex;flex-direction:column;align-items:center;gap:2px;">
+                                <div style="width:100%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #cbd5e1;padding-bottom:1px;">
+                                    <span style="background:#0f172a;color:#ffffff;font-size:6.5px;font-weight:900;padding:0.5px 4px;border-radius:3px;">${ln}</span>
+                                    <span style="font-size:5.5px;font-weight:800;color:#475569;text-transform:uppercase;">PARTNER</span>
+                                </div>
+                                <div style="height:17px;display:flex;align-items:center;justify-content:center;width:100%;">
+                                    ${blockLogoHtml}
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- 3. LINTASAN KOLAM RENANG & TALI PEMBATAS -->
+                <div style="background:linear-gradient(180deg,#0284c7 0%,#0369a1 100%);padding:6px 14px 7px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;position:relative;">
+                    ${lanes.map(ln => `
+                        <div style="text-align:center;border-left:2px dashed #fbbf24;border-right:2px dashed #fbbf24;padding:2px 0;">
+                            <span style="display:inline-block;background:rgba(15,23,42,0.45);color:#e0f2fe;font-size:6.5px;font-weight:900;letter-spacing:0.1em;padding:1.5px 7px;border-radius:999px;">LINTASAN ${ln}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function buildAutoJerseyMockupHtml({ brandName = "Partner Brand", brandLogoUrl = "", eventName = "F1 Swimming Championship" }) {
+    const cleanBrand = esc(brandName || "Partner Brand");
+    const cleanEvent = esc((eventName || "F1 SWIMMING CHAMPIONSHIP").toUpperCase());
+
+    const frontMainLogo = brandLogoUrl
+        ? `<img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:20px;width:auto;max-width:74px;object-fit:contain;" onerror="this.style.display='none'">`
+        : `<span style="font-size:8px;font-weight:900;color:#0f172a;text-transform:uppercase;line-height:1.1;">${cleanBrand}</span>`;
+
+    const backMainLogo = brandLogoUrl
+        ? `<img src="${esc(brandLogoUrl)}" alt="${cleanBrand}" style="height:24px;width:auto;max-width:84px;object-fit:contain;" onerror="this.style.display='none'">`
+        : `<span style="font-size:9px;font-weight:900;color:#0f172a;text-transform:uppercase;line-height:1.1;">${cleanBrand}</span>`;
+
+    const jerseySvg = (isBack = false) => `
+        <svg viewBox="0 0 200 185" style="width:100%;height:100%;display:block;filter:drop-shadow(0 6px 12px rgba(15,23,42,0.22));">
+            <defs>
+                <linearGradient id="jerseyBody_${isBack ? 'b' : 'f'}" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#0f172a"/>
+                    <stop offset="55%" stop-color="#1e3a8a"/>
+                    <stop offset="100%" stop-color="#0f172a"/>
+                </linearGradient>
+            </defs>
+            <!-- Siluet Baju Jersey & Lengan -->
+            <path d="M66 16 L36 30 L14 66 L38 80 L52 58 L52 172 L148 172 L148 58 L162 80 L186 66 L164 30 L134 16 Q100 30 66 16 Z"
+                  fill="url(#jerseyBody_${isBack ? 'b' : 'f'})" stroke="#38bdf8" stroke-width="2"/>
+            <!-- Aksen Garis Racing Lengan & Samping -->
+            <path d="M36 30 L52 58 L46 62 L30 34 Z" fill="#38bdf8"/>
+            <path d="M164 30 L148 58 L154 62 L170 34 Z" fill="#fbbf24"/>
+            <rect x="52" y="72" width="4" height="96" fill="#38bdf8" opacity="0.7"/>
+            <rect x="144" y="72" width="4" height="96" fill="#fbbf24" opacity="0.7"/>
+            <!-- Kerah -->
+            ${isBack
+                ? `<path d="M68 16 Q100 25 132 16 Q100 31 68 16 Z" fill="#38bdf8"/>`
+                : `<path d="M68 16 Q100 38 132 16 L124 23 Q100 44 76 23 Z" fill="#fbbf24"/>
+                   <rect x="97" y="29" width="6" height="22" rx="2" fill="#38bdf8"/>`
+            }
+        </svg>
+    `;
+
+    return `
+        <div style="width:100%;aspect-ratio:16/9.5;background:linear-gradient(135deg,#ffffff 0%,#f8fafc 60%,#e0f2fe 100%);border:2.5px solid #1e3a8a;border-radius:14px;padding:8px 12px;box-sizing:border-box;position:relative;overflow:hidden;box-shadow:0 14px 32px rgba(0,0,0,0.28);color:#0f172a;display:flex;flex-direction:column;justify-content:space-between;">
+
+            <!-- HEADER MOCKUP JERSEY -->
+            <div style="text-align:center;border-bottom:1px dashed #cbd5e1;padding-bottom:4px;">
+                <p style="font-size:9px;font-weight:900;letter-spacing:0.12em;color:#0f172a;text-transform:uppercase;margin:0;">OFFICIAL COMMITTEE JERSEY MOCKUP</p>
+                <p style="font-size:6.5px;font-weight:700;color:#475569;margin:1px 0 0 0;">SERAGAM RESMI PANITIA — ${cleanEvent} × ${cleanBrand}</p>
+            </div>
+
+            <!-- 2 KOLOM: TAMPAK DEPAN & TAMPAK BELAKANG -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;my-auto;padding:2px 0;">
+
+                <!-- SISI KIRI: TAMPAK DEPAN -->
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                    <div style="position:relative;width:142px;height:132px;">
+                        ${jerseySvg(false)}
+                        <!-- Badge Dada Kanan & Kiri -->
+                        <div style="position:absolute;top:38px;left:43px;right:43px;display:flex;align-items:center;justify-content:space-between;">
+                            <span style="background:#0284c7;color:#ffffff;font-size:5px;font-weight:900;padding:1px 3px;border-radius:2px;">F1S</span>
+                            <span style="background:#fbbf24;color:#0f172a;font-size:5px;font-weight:900;padding:1px 3px;border-radius:2px;">CREW</span>
+                        </div>
+                        <!-- Logo Sponsor Utama Dada Tengah -->
+                        <div style="position:absolute;top:56px;left:41px;right:41px;background:#ffffff;border-radius:6px;padding:3px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.25);">
+                            <span style="font-size:4.5px;font-weight:900;color:#64748b;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:1px;">OFFICIAL PARTNER</span>
+                            ${frontMainLogo}
+                        </div>
+                    </div>
+                    <p style="font-size:7px;font-weight:900;color:#0f172a;text-transform:uppercase;margin:2px 0 0 0;letter-spacing:0.05em;">TAMPAK DEPAN</p>
+                    <p style="font-size:5.5px;font-weight:700;color:#64748b;margin:0;">(FRONT SIDE)</p>
+                </div>
+
+                <!-- SISI KANAN: TAMPAK BELAKANG -->
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                    <div style="position:relative;width:142px;height:132px;">
+                        ${jerseySvg(true)}
+                        <!-- Tulisan PANITIA Punggung Atas -->
+                        <div style="position:absolute;top:32px;left:38px;right:38px;text-align:center;">
+                            <span style="display:block;font-size:8.5px;font-weight:900;color:#fbbf24;letter-spacing:0.14em;line-height:1;">PANITIA</span>
+                            <span style="display:block;font-size:4.8px;font-weight:800;color:#bae6fd;letter-spacing:0.06em;margin-top:1px;">OFFICIAL COMMITTEE</span>
+                        </div>
+                        <!-- Logo Sponsor Utama Punggung Tengah -->
+                        <div style="position:absolute;top:54px;left:39px;right:39px;background:#ffffff;border-radius:6px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.25);">
+                            <span style="font-size:4.5px;font-weight:900;color:#1e40af;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:1px;">SUPPORTED BY</span>
+                            ${backMainLogo}
+                        </div>
+                    </div>
+                    <p style="font-size:7px;font-weight:900;color:#0f172a;text-transform:uppercase;margin:2px 0 0 0;letter-spacing:0.05em;">TAMPAK BELAKANG</p>
+                    <p style="font-size:5.5px;font-weight:700;color:#64748b;margin:0;">(BACK SIDE)</p>
+                </div>
+
+            </div>
+
+            <!-- FOOTER SPEC JERSEY -->
+            <div style="display:flex;align-items:center;justify-content:center;gap:6px;border-top:1px dashed #cbd5e1;padding-top:3px;">
+                <span style="background:#0f172a;color:#38bdf8;font-size:6px;font-weight:900;padding:1.5px 6px;border-radius:4px;">DRY-FIT UV PRO</span>
+                <span style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:6px;font-weight:800;padding:1.5px 6px;border-radius:4px;">FULL SUBLIMATION PRINT</span>
+                <span style="background:#fef3c7;border:1px solid #fde68a;color:#92400e;font-size:6px;font-weight:800;padding:1.5px 6px;border-radius:4px;">100% TIM PANITIA & WASIT</span>
             </div>
         </div>
     `;
@@ -1328,6 +1507,20 @@ export function renderSlideMarkup(slide, brandName = 'Partner Brand', logoUrl = 
             visualShowcaseHtml = `
                 <div class="w-full max-w-md mx-auto">
                     ${buildAutoCertificateMockupHtml({ brandName, brandLogoUrl: logoUrl, eventName: evNameForCert, isPrint: false })}
+                </div>
+            `;
+        } else if (layout === 'placement_06') {
+            const evNameForMock = (slides[0]?.title?.split(' x ')[0]) || 'F1 SWIMMING CHAMPIONSHIP';
+            visualShowcaseHtml = `
+                <div class="w-full max-w-lg mx-auto">
+                    ${buildAutoStartingBlockMockupHtml({ brandName, brandLogoUrl: logoUrl, eventName: evNameForMock })}
+                </div>
+            `;
+        } else if (layout === 'placement_07') {
+            const evNameForMock = (slides[0]?.title?.split(' x ')[0]) || 'F1 SWIMMING CHAMPIONSHIP';
+            visualShowcaseHtml = `
+                <div class="w-full max-w-lg mx-auto">
+                    ${buildAutoJerseyMockupHtml({ brandName, brandLogoUrl: logoUrl, eventName: evNameForMock })}
                 </div>
             `;
         } else {
