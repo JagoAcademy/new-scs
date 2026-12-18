@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Audiensi & Technical Meeting | F1Swimming</title>
+  <script type="module" crossorigin src="/assets/event-audiensi-6634f4a7.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
+  <link rel="modulepreload" crossorigin href="/assets/supabase-d7f51e06.js">
+  <link rel="modulepreload" crossorigin href="/assets/event-audiensi-common-8a800d35.js">
+  <link rel="stylesheet" href="/assets/event-audiensi-common-1d80bc88.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brand-dot"></span>F1SWIMMING — Audiensi &amp; TM Admin</div>
+      <div class="row" id="topbar-actions"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="auth-view" class="card hidden" style="max-width:440px;margin:40px auto;">
+      <h2>Login Admin</h2>
+      <p class="muted">Masuk menggunakan akun Supabase Auth untuk mengelola deck audiensi, Technical Meeting, absensi, dan berita acara.</p>
+      <form id="login-form">
+        <label class="field">Email
+          <input type="email" id="login-email" required autocomplete="email" placeholder="admin@domain.com" />
+        </label>
+        <label class="field">Password
+          <input type="password" id="login-password" required autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn-primary" style="width:100%;margin-top:6px;">Masuk</button>
+      </form>
+    </section>
+
+    <section id="app-view" class="admin-layout hidden">
+      <aside class="card">
+        <div class="row between" style="margin-bottom:10px;">
+          <h3 style="margin:0;">Daftar Deck</h3>
+          <button type="button" id="btn-new-deck" class="btn-primary btn-sm">+ Deck Baru</button>
+        </div>
+        <div id="deck-list"></div>
+      </aside>
+
+      <section id="deck-workspace">
+        <div id="no-deck" class="card empty">Pilih deck di samping atau klik <strong>+ Deck Baru</strong> untuk memulai.</div>
+        <div id="deck-editor" class="hidden">
+          <div class="card">
+            <div class="row between">
+              <div>
+                <h2 id="ws-title" style="margin:0 0 4px;">Deck</h2>
+                <div class="row small" id="ws-meta"></div>
+              </div>
+              <div class="row">
+                <button type="button" id="btn-present" class="btn-ok btn-sm">Presentasi</button>
+                <button type="button" id="btn-qr" class="btn-sm">QR Peserta</button>
+                <a id="btn-open-client" class="btn btn-sm" target="_blank" rel="noopener">Halaman Peserta</a>
+                <a id="btn-open-print" class="btn btn-sm" target="_blank" rel="noopener">Berita Acara PDF</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="tabs" id="admin-tabs">
+            <button type="button" class="tab-btn active" data-tab="info">Info &amp; Kontrol</button>
+            <button type="button" class="tab-btn" data-tab="slides">Slide Materi</button>
+            <button type="button" class="tab-btn" data-tab="items">Q&amp;A &amp; Keputusan</button>
+            <button type="button" class="tab-btn" data-tab="attendance">Daftar Hadir</button>
+            <button type="button" class="tab-btn" data-tab="docs">TTD &amp; Lampiran</button>
+          </div>
+
+          <div id="tab-info" class="card tab-panel"></div>
+          <div id="tab-slides" class="card tab-panel hidden"></div>
+          <div id="tab-items" class="card tab-panel hidden"></div>
+          <div id="tab-attendance" class="card tab-panel hidden"></div>
+          <div id="tab-docs" class="card tab-panel hidden"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="qr-modal" class="modal-backdrop hidden"></div>
+  <div id="present-modal" class="modal-backdrop hidden"></div>
+
+  
+</body>
+</html>
