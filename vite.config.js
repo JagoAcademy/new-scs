@@ -12,6 +12,9 @@ export default defineConfig({
     cssMinify: true,
     rollupOptions: {
       input: {
+        'event-audiensi': resolve(__dirname, 'event-audiensi.html'),
+        'event-audiensi-client': resolve(__dirname, 'event-audiensi-client.html'),
+        'event-audiensi-print': resolve(__dirname, 'event-audiensi-print.html'),
         "event-merch": "event-merch.html",
         "event-pitch-print": "event-pitch-print.html",
         'event-handbook': 'event-handbook.html',
