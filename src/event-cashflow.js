@@ -11,6 +11,13 @@ let clubSummaries = [];
 let expandedClubKeys = new Set();
 let totalRegistrasiLunasRp = 0;
 
+// State Modal Nota / Invoice
+let invoiceModalContext = {
+    type: 'club', // 'club' | 'all_clubs'
+    clubKey: null,
+    mode: 'ALL'   // 'ALL' | 'LUNAS' | 'UNPAID'
+};
+
 function formatRupiah(num) {
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
@@ -21,12 +28,25 @@ function formatRupiah(num) {
 }
 
 function escapeHtml(str) {
-    return String(str || '')
+    return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function encodeKeySafe(str) {
+    return encodeURIComponent(String(str || '')).replace(/'/g, '%27');
+}
+
+function formatTanggalIndo(dateVal, includeWeekday = false) {
+    if (!dateVal) return '-';
+    const d = new Date(dateVal);
+    if (isNaN(d.getTime())) return String(dateVal);
+    const opts = { day: 'numeric', month: 'long', year: 'numeric' };
+    if (includeWeekday) opts.weekday = 'long';
+    return d.toLocaleDateString('id-ID', opts);
 }
 
 function getAthleteUniqueKey(r) {
@@ -39,6 +59,161 @@ function getAthleteUniqueKey(r) {
     const ku = String(r.kelompok_umur || '').trim().toLowerCase();
     const gender = String(r.gender || '').trim().toLowerCase();
     return `GUEST:${nama}|${klub}|${ku}|${gender}`;
+}
+
+function formatNomorLombaList(nomorField) {
+    if (!Array.isArray(nomorField) || nomorField.length === 0) return '-';
+    return nomorField
+        .map((n) => (typeof n === 'object' && n !== null ? n.gaya : n))
+        .filter(Boolean)
+        .join(', ') || '-';
+}
+
+function getRegistrationStatusMeta(rawStatus) {
+    const st = String(rawStatus || '').trim();
+    if (st === 'Lunas') {
+        return {
+            key: 'LUNAS',
+            label: 'Lunas',
+            sortOrder: 1,
+            badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">Lunas</span>`,
+            darkBadgeHtml: `<span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">Lunas</span>`
+        };
+    }
+    if (st === 'Menunggu Konfirmasi') {
+        return {
+            key: 'MENUNGGU',
+            label: 'Menunggu Konfirmasi',
+            sortOrder: 2,
+            badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">Menunggu Konfirmasi</span>`,
+            darkBadgeHtml: `<span class="px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">Menunggu Konfirmasi</span>`
+        };
+    }
+    return {
+        key: 'KERANJANG',
+        label: 'Belum Bayar / Keranjang',
+        sortOrder: 3,
+        badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200">Belum Bayar</span>`,
+        darkBadgeHtml: `<span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Keranjang</span>`
+    };
+}
+
+function getDefaultPaymentNote() {
+    const cfg = currentEventData?.config || {};
+    const bank = cfg.nama_bank || cfg.bank_name || cfg.bank || '';
+    const rek = cfg.no_rekening || cfg.rekening || cfg.bank_account || '';
+    const an = cfg.atas_nama || cfg.nama_rekening || cfg.account_name || '';
+    if (bank || rek || an) {
+        return `Pembayaran transfer ke: ${[bank, rek, an ? `a.n. ${an}` : ''].filter(Boolean).join(' - ')}`;
+    }
+    if (cfg.info_pembayaran) {
+        return String(cfg.info_pembayaran).trim();
+    }
+    return '';
+}
+
+function getEventLocationText() {
+    const cfg = currentEventData?.config || {};
+    const kotaProv = [currentEventData?.kota, currentEventData?.provinsi].filter(Boolean).join(', ');
+    return [cfg.nama_kolam || '', kotaProv].filter(Boolean).join(' - ');
+}
+
+function getEventDateText() {
+    const start = currentEventData?.start_date || currentEventData?.event_date || currentEventData?.tanggal;
+    const end = currentEventData?.end_date;
+    if (!start) return '';
+    if (end && end !== start) {
+        return `${formatTanggalIndo(start)} s/d ${formatTanggalIndo(end)}`;
+    }
+    return formatTanggalIndo(start, true);
+}
+
+function buildInvoiceNumber(label, mode, isAllClubs = false) {
+    const year = new Date().getFullYear();
+    const safeEvent = String(currentEventId || 'EV').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'EV';
+    if (isAllClubs) {
+        return `RKP/${year}/${safeEvent}/ALL`;
+    }
+    const safeClub = String(label || 'CLUB').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'CLUB';
+    const prefix = mode === 'LUNAS' ? 'KWT' : (mode === 'UNPAID' ? 'TAG' : 'INV');
+    return `${prefix}/${year}/${safeEvent}/${safeClub}`;
+}
+
+function getClubPaymentStatus(club) {
+    const pendingRp = club.menungguRp + club.keranjangRp;
+    if (club.lunasRp > 0 && pendingRp === 0 && club.unpaidAthletes.size === 0) {
+        return {
+            key: 'LUNAS',
+            label: 'LUNAS',
+            stampClass: 'border-emerald-600 text-emerald-700 bg-emerald-50',
+            badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">LUNAS</span>`
+        };
+    }
+    if (club.lunasRp > 0 && (pendingRp > 0 || club.unpaidAthletes.size > 0)) {
+        return {
+            key: 'SEBAGIAN',
+            label: 'SEBAGIAN LUNAS',
+            stampClass: 'border-blue-600 text-blue-700 bg-blue-50',
+            badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-blue-100 text-blue-800 border border-blue-200">SEBAGIAN LUNAS</span>`
+        };
+    }
+    if (club.menungguRp > 0 && club.keranjangRp === 0) {
+        return {
+            key: 'MENUNGGU',
+            label: 'MENUNGGU VERIFIKASI',
+            stampClass: 'border-amber-600 text-amber-700 bg-amber-50',
+            badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">MENUNGGU VERIFIKASI</span>`
+        };
+    }
+    return {
+        key: 'BELUM',
+        label: 'BELUM LUNAS',
+        stampClass: 'border-rose-600 text-rose-700 bg-rose-50',
+        badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200">BELUM LUNAS</span>`
+    };
+}
+
+function getFilteredClubSummaries() {
+    const statusFilter = document.getElementById('filterClubRevenueStatus')?.value || 'ALL';
+    const keyword = (document.getElementById('searchClubRevenue')?.value || '').toLowerCase().trim();
+
+    return clubSummaries.filter((c) => {
+        const pendingTotal = c.menungguRp + c.keranjangRp;
+        if (statusFilter === 'LUNAS_ADA' && c.lunasRp <= 0) return false;
+        if (statusFilter === 'BELUM_LUNAS' && pendingTotal <= 0 && c.unpaidAthletes.size === 0) return false;
+
+        if (keyword) {
+            const matchClub = c.clubName.toLowerCase().includes(keyword);
+            const matchAthlete = c.registrations.some((r) => String(r.nama_peserta || '').toLowerCase().includes(keyword));
+            if (!matchClub && !matchAthlete) return false;
+        }
+        return true;
+    });
+}
+
+async function copyTextToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch (_) {}
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    ta.style.top = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try {
+        ok = document.execCommand('copy');
+    } catch (_) {
+        ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -203,6 +378,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('filterClubRevenueStatus').addEventListener('change', renderClubRevenueTable);
         document.getElementById('searchClubRevenue').addEventListener('input', renderClubRevenueTable);
 
+        // Setup Modal Nota / Invoice
+        setupInvoiceModalEvents();
+
         // Setup Form Submit (Hanya aktif untuk Event Maker)
         if (isEventMaker) {
             setupCashflowForm();
@@ -239,7 +417,7 @@ async function loadRegistrationAnalytics() {
     } catch (e) {
         console.error('Gagal memuat analitik pendaftaran:', e);
         if (tbodyClub) {
-            tbodyClub.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-red-500 font-bold">Gagal memuat data pendaftaran atlet: ${escapeHtml(e.message)}</td></tr>`;
+            tbodyClub.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-red-500 font-bold">Gagal memuat data pendaftaran atlet: ${escapeHtml(e.message)}</td></tr>`;
         }
     }
 }
@@ -264,7 +442,7 @@ function computeQuotaAndClubStats() {
     // Map agregasi per klub
     const clubMap = new Map();
 
-    allRegistrations.forEach(reg => {
+    allRegistrations.forEach((reg) => {
         const biaya = Number(reg.total_biaya) || 0;
         const nomorArr = Array.isArray(reg.nomor_lomba) ? reg.nomor_lomba : [];
         const jmlNomor = nomorArr.length;
@@ -304,6 +482,9 @@ function computeQuotaAndClubStats() {
                 lunasAthletes: new Set(),
                 unpaidAthletes: new Set(),
                 totalNomor: 0,
+                lunasNomor: 0,
+                menungguNomor: 0,
+                keranjangNomor: 0,
                 lunasRp: 0,
                 menungguRp: 0,
                 keranjangRp: 0,
@@ -320,12 +501,15 @@ function computeQuotaAndClubStats() {
 
         if (isLunas) {
             cEntry.lunasRp += biaya;
+            cEntry.lunasNomor += jmlNomor;
             cEntry.lunasAthletes.add(athleteKey);
         } else if (isMenunggu) {
             cEntry.menungguRp += biaya;
+            cEntry.menungguNomor += jmlNomor;
             cEntry.unpaidAthletes.add(athleteKey);
         } else {
             cEntry.keranjangRp += biaya;
+            cEntry.keranjangNomor += jmlNomor;
             cEntry.unpaidAthletes.add(athleteKey);
         }
     });
@@ -350,9 +534,9 @@ function computeQuotaAndClubStats() {
     const cfg = currentEventData?.config || {};
 
     let totalKuotaSlot = 0;
-    configGaya.forEach(gaya => {
+    configGaya.forEach((gaya) => {
         const jarakList = Array.isArray(gaya.jarak) ? gaya.jarak : [];
-        jarakList.forEach(jrk => {
+        jarakList.forEach((jrk) => {
             if (jrk.aktif === false) return;
             const kuotaVal = Number(jrk.kuota || 0);
             if (kuotaVal <= 0) return;
@@ -362,9 +546,9 @@ function computeQuotaAndClubStats() {
                 totalKuotaSlot += kuotaVal;
             } else {
                 const blacklist = Array.isArray(jrk.blacklist_ku)
-                    ? jrk.blacklist_ku.map(b => String(b || '').trim().toLowerCase())
+                    ? jrk.blacklist_ku.map((b) => String(b || '').trim().toLowerCase())
                     : [];
-                const eligibleKUs = configKU.filter(ku => !blacklist.includes(String(ku.nama || '').trim().toLowerCase()));
+                const eligibleKUs = configKU.filter((ku) => !blacklist.includes(String(ku.nama || '').trim().toLowerCase()));
                 const kuCount = eligibleKUs.length > 0 ? eligibleKUs.length : 1;
                 totalKuotaSlot += kuotaVal * kuCount * 2; // 2 = Putra & Putri
             }
@@ -375,8 +559,8 @@ function computeQuotaAndClubStats() {
     let hargaPerNomor = Number(cfg.tarif_tambahan ?? cfg.biaya_normal ?? 0) || 0;
     if (hargaPerNomor <= 0 && Array.isArray(cfg.tarif_individu) && cfg.tarif_individu.length > 0) {
         const validTarifs = cfg.tarif_individu
-            .map(t => ({ qty: Number(t.qty) || 0, price: Number(t.price) || 0 }))
-            .filter(t => t.qty > 0 && t.price > 0)
+            .map((t) => ({ qty: Number(t.qty) || 0, price: Number(t.price) || 0 }))
+            .filter((t) => t.qty > 0 && t.price > 0)
             .sort((a, b) => a.qty - b.qty);
         if (validTarifs.length > 0) {
             hargaPerNomor = Math.round(validTarifs[0].price / validTarifs[0].qty);
@@ -425,28 +609,14 @@ function renderClubRevenueTable() {
     const badge = document.getElementById('clubRevenueSummaryBadge');
     if (!tbody || !tfoot) return;
 
-    const statusFilter = document.getElementById('filterClubRevenueStatus')?.value || 'ALL';
-    const keyword = (document.getElementById('searchClubRevenue')?.value || '').toLowerCase().trim();
-
-    const filteredClubs = clubSummaries.filter(c => {
-        const pendingTotal = c.menungguRp + c.keranjangRp;
-        if (statusFilter === 'LUNAS_ADA' && c.lunasRp <= 0) return false;
-        if (statusFilter === 'BELUM_LUNAS' && pendingTotal <= 0) return false;
-
-        if (keyword) {
-            const matchClub = c.clubName.toLowerCase().includes(keyword);
-            const matchAthlete = c.registrations.some(r => String(r.nama_peserta || '').toLowerCase().includes(keyword));
-            if (!matchClub && !matchAthlete) return false;
-        }
-        return true;
-    });
+    const filteredClubs = getFilteredClubSummaries();
 
     if (badge) {
         badge.innerText = `${filteredClubs.length} Klub`;
     }
 
     if (filteredClubs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400 font-bold">Belum ada data pendaftaran atlet/klub yang sesuai.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-400 font-bold">Belum ada data pendaftaran atlet/klub yang sesuai.</td></tr>`;
         tfoot.innerHTML = '';
         return;
     }
@@ -462,7 +632,9 @@ function renderClubRevenueTable() {
         const totalAthletes = c.uniqueAthletes.size;
         const pendingRp = c.menungguRp + c.keranjangRp;
         const isExpanded = expandedClubKeys.has(c.clubKey);
-        const encodedKey = encodeURIComponent(c.clubKey);
+        const safeKey = encodeKeySafe(c.clubKey);
+        const lunasCountRows = c.registrations.filter((r) => String(r.status_pembayaran || '').trim() === 'Lunas').length;
+        const unpaidCountRows = c.registrations.length - lunasCountRows;
 
         sumAthletes += totalAthletes;
         sumNomor += c.totalNomor;
@@ -471,7 +643,7 @@ function renderClubRevenueTable() {
         sumTotalRp += c.totalRp;
 
         html += `
-            <tr onclick="window.toggleClubDetail('${encodedKey}')" class="hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors cursor-pointer">
+            <tr onclick="window.toggleClubDetail('${safeKey}')" class="hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors cursor-pointer">
                 <td class="p-4 text-xs font-mono font-bold text-slate-400">${idx + 1}</td>
                 <td class="p-4">
                     <div class="flex items-center gap-2">
@@ -493,22 +665,18 @@ function renderClubRevenueTable() {
                 <td class="p-4 text-right font-mono text-sm font-black text-emerald-600 dark:text-emerald-400">${formatRupiah(c.lunasRp)}</td>
                 <td class="p-4 text-right font-mono text-xs font-bold ${pendingRp > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}">${formatRupiah(pendingRp)}</td>
                 <td class="p-4 text-right font-mono text-sm font-black text-slate-800 dark:text-slate-100">${formatRupiah(c.totalRp)}</td>
+                <td class="p-4 text-center">
+                    <button type="button" onclick="event.stopPropagation(); window.openClubInvoice('${safeKey}', 'ALL')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/40 hover:bg-blue-600 hover:text-white text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-black transition cursor-pointer">
+                        🖨️ Nota
+                    </button>
+                </td>
             </tr>
         `;
 
         if (isExpanded) {
-            const athleteRowsHtml = c.registrations.map(r => {
-                const st = String(r.status_pembayaran || '').trim();
-                let stBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Keranjang</span>`;
-                if (st === 'Lunas') {
-                    stBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">Lunas</span>`;
-                } else if (st === 'Menunggu Konfirmasi') {
-                    stBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">Menunggu Konfirmasi</span>`;
-                }
-
-                const nomorList = Array.isArray(r.nomor_lomba)
-                    ? r.nomor_lomba.map(n => (typeof n === 'object' ? n.gaya : n)).filter(Boolean).join(', ')
-                    : '-';
+            const athleteRowsHtml = c.registrations.map((r) => {
+                const stMeta = getRegistrationStatusMeta(r.status_pembayaran);
+                const nomorList = formatNomorLombaList(r.nomor_lomba);
 
                 return `
                     <tr class="border-b border-slate-200/60 dark:border-slate-700/60 last:border-0">
@@ -517,8 +685,8 @@ function renderClubRevenueTable() {
                             <span class="ml-1.5 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300">${escapeHtml(r.f1_id || 'TAMU')}</span>
                         </td>
                         <td class="py-2 px-3 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(r.kelompok_umur || '-')} • ${escapeHtml(r.gender || '-')}</td>
-                        <td class="py-2 px-3 text-[11px] text-slate-600 dark:text-slate-300 whitespace-normal max-w-xs">${escapeHtml(nomorList || '-')}</td>
-                        <td class="py-2 px-3 text-center">${stBadge}</td>
+                        <td class="py-2 px-3 text-[11px] text-slate-600 dark:text-slate-300 whitespace-normal max-w-xs">${escapeHtml(nomorList)}</td>
+                        <td class="py-2 px-3 text-center">${stMeta.darkBadgeHtml}</td>
                         <td class="py-2 px-3 text-right font-mono text-xs font-black text-slate-700 dark:text-slate-200">${formatRupiah(r.total_biaya)}</td>
                     </tr>
                 `;
@@ -526,7 +694,27 @@ function renderClubRevenueTable() {
 
             html += `
                 <tr class="bg-slate-50/80 dark:bg-slate-900/50">
-                    <td colspan="7" class="p-4">
+                    <td colspan="8" class="p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <span class="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                Dokumen Pembayaran: ${escapeHtml(c.clubName)}
+                            </span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="window.openClubInvoice('${safeKey}', 'ALL')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-black cursor-pointer">
+                                    🖨️ Nota Gabungan (${c.registrations.length})
+                                </button>
+                                <button type="button" onclick="window.openClubInvoice('${safeKey}', 'LUNAS')" ${lunasCountRows === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${lunasCountRows > 0 ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'} text-[11px] font-black">
+                                    ✅ Kwitansi Lunas (${lunasCountRows})
+                                </button>
+                                <button type="button" onclick="window.openClubInvoice('${safeKey}', 'UNPAID')" ${unpaidCountRows === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${unpaidCountRows > 0 ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'} text-[11px] font-black">
+                                    ⏳ Invoice Belum Bayar (${unpaidCountRows})
+                                </button>
+                                <button type="button" onclick="window.copyClubWaQuick('${safeKey}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-black cursor-pointer">
+                                    📋 Salin WA
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-x-auto">
                             <table class="w-full text-left">
                                 <thead class="bg-slate-100/80 dark:bg-slate-900/70 text-[10px] uppercase tracking-wider text-slate-500">
@@ -556,8 +744,585 @@ function renderClubRevenueTable() {
             <td class="p-4 text-right font-mono text-sm text-emerald-600 dark:text-emerald-400">${formatRupiah(sumLunasRp)}</td>
             <td class="p-4 text-right font-mono text-xs text-amber-600 dark:text-amber-400">${formatRupiah(sumPendingRp)}</td>
             <td class="p-4 text-right font-mono text-sm text-slate-900 dark:text-white">${formatRupiah(sumTotalRp)}</td>
+            <td class="p-4 text-center">
+                <button type="button" onclick="window.openAllClubsReport()" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[10px] font-black cursor-pointer">
+                    Rekap
+                </button>
+            </td>
         </tr>
     `;
+}
+
+// ==========================================
+// MODAL CETAK NOTA / INVOICE & REKAP KLUB
+// ==========================================
+function setupInvoiceModalEvents() {
+    const modal = document.getElementById('invoiceModal');
+    const btnClose = document.getElementById('btnCloseInvoiceModal');
+    const btnPrintAll = document.getElementById('btnPrintAllClubsReport');
+    const btnTriggerPrint = document.getElementById('btnTriggerPrintInvoice');
+    const btnCopyWa = document.getElementById('btnCopyInvoiceWa');
+    const inpIssuer = document.getElementById('invoiceCustomIssuer');
+    const inpNote = document.getElementById('invoiceCustomNote');
+
+    if (!modal) return;
+
+    const closeModal = () => {
+        modal.classList.add('hidden');
+        document.body.classList.remove('invoice-modal-open');
+    };
+
+    btnClose?.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            closeModal();
+        }
+    });
+
+    btnPrintAll?.addEventListener('click', () => window.openAllClubsReport());
+
+    document.querySelectorAll('[data-inv-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (invoiceModalContext.type !== 'club') return;
+            invoiceModalContext.mode = btn.getAttribute('data-inv-mode') || 'ALL';
+            renderInvoiceModalContent();
+        });
+    });
+
+    inpIssuer?.addEventListener('input', () => renderInvoiceModalContent());
+    inpNote?.addEventListener('input', () => renderInvoiceModalContent());
+
+    btnTriggerPrint?.addEventListener('click', () => {
+        document.body.classList.add('invoice-modal-open');
+        window.print();
+    });
+
+    btnCopyWa?.addEventListener('click', async () => {
+        const text = buildCurrentInvoiceWaText();
+        if (!text) return;
+        const ok = await copyTextToClipboard(text);
+        if (ok) {
+            const orig = btnCopyWa.innerHTML;
+            btnCopyWa.innerHTML = '✅ Disalin!';
+            setTimeout(() => { btnCopyWa.innerHTML = orig; }, 1600);
+        } else {
+            alert('Gagal menyalin otomatis. Silakan gunakan tombol Cetak / PDF.');
+        }
+    });
+}
+
+function hydrateInvoiceDefaultFields() {
+    const inpIssuer = document.getElementById('invoiceCustomIssuer');
+    const inpNote = document.getElementById('invoiceCustomNote');
+    if (inpIssuer && !inpIssuer.dataset.initialized) {
+        inpIssuer.value = `Panitia ${eventTitle || 'Event'}`;
+        inpIssuer.dataset.initialized = '1';
+    }
+    if (inpNote && !inpNote.dataset.initialized) {
+        inpNote.value = getDefaultPaymentNote();
+        inpNote.dataset.initialized = '1';
+    }
+}
+
+window.openClubInvoice = function(encodedKey, mode = 'ALL') {
+    const clubKey = decodeURIComponent(encodedKey);
+    const club = clubSummaries.find((c) => c.clubKey === clubKey);
+    if (!club) {
+        alert('Data klub tidak ditemukan.');
+        return;
+    }
+
+    hydrateInvoiceDefaultFields();
+    invoiceModalContext = { type: 'club', clubKey, mode };
+
+    const modal = document.getElementById('invoiceModal');
+    modal.classList.remove('hidden');
+    document.body.classList.add('invoice-modal-open');
+    renderInvoiceModalContent();
+};
+
+window.openAllClubsReport = function() {
+    const filtered = getFilteredClubSummaries();
+    if (filtered.length === 0) {
+        alert('Belum ada data klub yang sesuai filter untuk dicetak.');
+        return;
+    }
+
+    hydrateInvoiceDefaultFields();
+    invoiceModalContext = { type: 'all_clubs', clubKey: null, mode: 'ALL' };
+
+    const modal = document.getElementById('invoiceModal');
+    modal.classList.remove('hidden');
+    document.body.classList.add('invoice-modal-open');
+    renderInvoiceModalContent();
+};
+
+window.copyClubWaQuick = async function(encodedKey) {
+    const clubKey = decodeURIComponent(encodedKey);
+    const club = clubSummaries.find((c) => c.clubKey === clubKey);
+    if (!club) return;
+
+    hydrateInvoiceDefaultFields();
+    const text = buildClubWaText(club, 'ALL');
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
+        alert(`Ringkasan pembayaran "${club.clubName}" berhasil disalin untuk WhatsApp.`);
+    } else {
+        alert('Gagal menyalin otomatis ke clipboard.');
+    }
+};
+
+function updateInvoiceModeButtons(mode) {
+    document.querySelectorAll('[data-inv-mode]').forEach((btn) => {
+        const isActive = btn.getAttribute('data-inv-mode') === mode;
+        btn.className = isActive
+            ? 'px-3 py-1.5 rounded-lg text-[11px] font-black bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs cursor-pointer'
+            : 'px-3 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer';
+    });
+}
+
+function getFilteredClubRegistrations(club, mode) {
+    const list = club.registrations.filter((r) => {
+        const isLunas = String(r.status_pembayaran || '').trim() === 'Lunas';
+        if (mode === 'LUNAS') return isLunas;
+        if (mode === 'UNPAID') return !isLunas;
+        return true;
+    });
+
+    return [...list].sort((a, b) => {
+        const sa = getRegistrationStatusMeta(a.status_pembayaran).sortOrder;
+        const sb = getRegistrationStatusMeta(b.status_pembayaran).sortOrder;
+        if (sa !== sb) return sa - sb;
+        return String(a.nama_peserta || '').localeCompare(String(b.nama_peserta || ''), 'id');
+    });
+}
+
+function renderInvoiceModalContent() {
+    const area = document.getElementById('invoicePrintArea');
+    const titleEl = document.getElementById('invoiceModalTitle');
+    const subEl = document.getElementById('invoiceModalSubtitle');
+    const modeBar = document.getElementById('invoiceModeBar');
+    if (!area) return;
+
+    const issuerName = (document.getElementById('invoiceCustomIssuer')?.value || '').trim() || `Panitia ${eventTitle || 'Event'}`;
+    const customNote = (document.getElementById('invoiceCustomNote')?.value || '').trim();
+    const todayStr = formatTanggalIndo(new Date(), true);
+    const eventDateStr = getEventDateText();
+    const eventLocStr = getEventLocationText();
+    const subdomainStr = currentEventData?.subdomain ? `${currentEventData.subdomain}.f1swimming.com` : 'f1swimming.com';
+
+    if (invoiceModalContext.type === 'all_clubs') {
+        modeBar?.classList.add('hidden');
+        const clubs = getFilteredClubSummaries();
+        const refNo = buildInvoiceNumber('ALL', 'ALL', true);
+        const filterLabelMap = {
+            ALL: 'Semua Klub',
+            LUNAS_ADA: 'Klub dengan Pembayaran Lunas',
+            BELUM_LUNAS: 'Klub dengan Tagihan / Belum Lunas'
+        };
+        const activeFilterVal = document.getElementById('filterClubRevenueStatus')?.value || 'ALL';
+        const activeFilterLabel = filterLabelMap[activeFilterVal] || 'Semua Klub';
+
+        titleEl.innerText = 'Rekap Status Pembayaran Semua Klub';
+        subEl.innerText = `${clubs.length} Klub • ${activeFilterLabel}`;
+
+        let sumAthletes = 0;
+        let sumLunasAthletes = 0;
+        let sumUnpaidAthletes = 0;
+        let sumNomor = 0;
+        let sumLunasRp = 0;
+        let sumMenungguRp = 0;
+        let sumKeranjangRp = 0;
+        let sumTotalRp = 0;
+
+        const rowsHtml = clubs.map((c, i) => {
+            const pendingRp = c.menungguRp + c.keranjangRp;
+            const st = getClubPaymentStatus(c);
+            sumAthletes += c.uniqueAthletes.size;
+            sumLunasAthletes += c.lunasAthletes.size;
+            sumUnpaidAthletes += c.unpaidAthletes.size;
+            sumNomor += c.totalNomor;
+            sumLunasRp += c.lunasRp;
+            sumMenungguRp += c.menungguRp;
+            sumKeranjangRp += c.keranjangRp;
+            sumTotalRp += c.totalRp;
+
+            return `
+                <tr class="border-b border-slate-200 text-xs">
+                    <td class="py-2 px-2 text-center text-slate-500 font-mono">${i + 1}</td>
+                    <td class="py-2 px-2 font-bold text-slate-900">${escapeHtml(c.clubName)}</td>
+                    <td class="py-2 px-2 text-center">${c.uniqueAthletes.size}<span class="block text-[10px] text-slate-500">${c.lunasAthletes.size}L / ${c.unpaidAthletes.size}B</span></td>
+                    <td class="py-2 px-2 text-center">${c.totalNomor}</td>
+                    <td class="py-2 px-2 text-right font-mono font-bold text-emerald-700">${formatRupiah(c.lunasRp)}</td>
+                    <td class="py-2 px-2 text-right font-mono font-bold ${pendingRp > 0 ? 'text-rose-700' : 'text-slate-400'}">${formatRupiah(pendingRp)}</td>
+                    <td class="py-2 px-2 text-right font-mono font-black text-slate-900">${formatRupiah(c.totalRp)}</td>
+                    <td class="py-2 px-2 text-center">${st.badgeHtml}</td>
+                </tr>
+            `;
+        }).join('');
+
+        const totalPendingRp = sumMenungguRp + sumKeranjangRp;
+
+        area.innerHTML = `
+            <div class="flex flex-wrap justify-between items-start gap-4 border-b-2 border-slate-900 pb-4">
+                <div>
+                    <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase">${escapeHtml(subdomainStr)}</p>
+                    <h1 class="text-xl sm:text-2xl font-black text-slate-900 uppercase leading-tight mt-0.5">${escapeHtml(eventTitle)}</h1>
+                    ${(eventDateStr || eventLocStr) ? `<p class="text-xs font-semibold text-slate-600 mt-1">${escapeHtml([eventDateStr, eventLocStr].filter(Boolean).join(' • '))}</p>` : ''}
+                </div>
+                <div class="text-left sm:text-right">
+                    <span class="inline-block px-3 py-1 rounded-md bg-slate-900 text-white text-[11px] font-black uppercase tracking-wider">REKAP STATUS PEMBAYARAN</span>
+                    <p class="text-xs font-mono font-bold text-slate-700 mt-1.5">No: ${escapeHtml(refNo)}</p>
+                    <p class="text-[11px] text-slate-500">Cetak: ${escapeHtml(todayStr)}</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center invoice-avoid-break">
+                <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <p class="text-[10px] font-black uppercase text-slate-500">Total Klub</p>
+                    <p class="text-base font-black text-slate-900 mt-0.5">${clubs.length}</p>
+                </div>
+                <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                    <p class="text-[10px] font-black uppercase text-emerald-700">Sudah Lunas</p>
+                    <p class="text-sm sm:text-base font-black text-emerald-800 mt-0.5">${formatRupiah(sumLunasRp)}</p>
+                </div>
+                <div class="p-3 rounded-lg bg-rose-50 border border-rose-200">
+                    <p class="text-[10px] font-black uppercase text-rose-700">Belum Lunas</p>
+                    <p class="text-sm sm:text-base font-black text-rose-800 mt-0.5">${formatRupiah(totalPendingRp)}</p>
+                </div>
+                <div class="p-3 rounded-lg bg-slate-100 border border-slate-300">
+                    <p class="text-[10px] font-black uppercase text-slate-600">Total Tagihan</p>
+                    <p class="text-sm sm:text-base font-black text-slate-900 mt-0.5">${formatRupiah(sumTotalRp)}</p>
+                </div>
+            </div>
+
+            <p class="text-[11px] font-semibold text-slate-600">Filter aktif: <strong>${escapeHtml(activeFilterLabel)}</strong> (L = Lunas, B = Belum Lunas / Menunggu Konfirmasi).</p>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider">
+                            <th class="py-2 px-2 text-center w-8">No</th>
+                            <th class="py-2 px-2">Nama Klub</th>
+                            <th class="py-2 px-2 text-center">Atlet</th>
+                            <th class="py-2 px-2 text-center">No.</th>
+                            <th class="py-2 px-2 text-right">Lunas</th>
+                            <th class="py-2 px-2 text-right">Belum Bayar</th>
+                            <th class="py-2 px-2 text-right">Total</th>
+                            <th class="py-2 px-2 text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                    <tfoot>
+                        <tr class="bg-slate-100 border-t-2 border-slate-900 text-xs font-black text-slate-900">
+                            <td colspan="2" class="py-2.5 px-2 uppercase">Grand Total (${clubs.length} Klub)</td>
+                            <td class="py-2.5 px-2 text-center">${sumAthletes}<span class="block text-[10px] font-bold text-slate-600">${sumLunasAthletes}L / ${sumUnpaidAthletes}B</span></td>
+                            <td class="py-2.5 px-2 text-center">${sumNomor}</td>
+                            <td class="py-2.5 px-2 text-right font-mono text-emerald-700">${formatRupiah(sumLunasRp)}</td>
+                            <td class="py-2.5 px-2 text-right font-mono text-rose-700">${formatRupiah(totalPendingRp)}</td>
+                            <td class="py-2.5 px-2 text-right font-mono">${formatRupiah(sumTotalRp)}</td>
+                            <td class="py-2.5 px-2 text-center">-</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            ${customNote ? `
+                <div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 invoice-avoid-break">
+                    <span class="font-black uppercase text-[10px] tracking-wider block mb-0.5">Catatan Tambahan / Info Rekening</span>
+                    <p class="font-medium whitespace-pre-line">${escapeHtml(customNote)}</p>
+                </div>` : ''}
+
+            <div class="pt-4 border-t border-slate-200 flex justify-between items-end text-xs invoice-avoid-break">
+                <p class="text-[10px] text-slate-500">Dokumen dicetak dari sistem f1swimming.com • ${escapeHtml(todayStr)}</p>
+                <div class="text-center min-w-[160px]">
+                    <p class="text-[11px] font-semibold text-slate-600">Hormat kami,</p>
+                    <div class="h-12"></div>
+                    <p class="font-black text-slate-900 border-t border-slate-400 pt-1">${escapeHtml(issuerName)}</p>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    // SINGLE CLUB INVOICE / KWITANSI
+    modeBar?.classList.remove('hidden');
+    const club = clubSummaries.find((c) => c.clubKey === invoiceModalContext.clubKey);
+    if (!club) return;
+
+    const mode = invoiceModalContext.mode || 'ALL';
+    updateInvoiceModeButtons(mode);
+
+    const rows = getFilteredClubRegistrations(club, mode);
+    const refNo = buildInvoiceNumber(club.clubName, mode, false);
+    const pendingRp = club.menungguRp + club.keranjangRp;
+
+    let docTitle = 'NOTA / REKAP PEMBAYARAN';
+    let stampText = getClubPaymentStatus(club).label;
+    let stampClass = getClubPaymentStatus(club).stampClass;
+    let modeDesc = 'Rincian keseluruhan atlet & nomor lomba yang sudah dibayar (Lunas) maupun yang belum dibayar / menunggu konfirmasi.';
+
+    if (mode === 'LUNAS') {
+        docTitle = 'KWITANSI PEMBAYARAN (LUNAS)';
+        stampText = 'LUNAS';
+        stampClass = 'border-emerald-600 text-emerald-700 bg-emerald-50';
+        modeDesc = 'Bukti pendaftaran yang telah dibayarkan dan terverifikasi LUNAS oleh panitia.';
+    } else if (mode === 'UNPAID') {
+        docTitle = 'INVOICE TAGIHAN (BELUM BAYAR)';
+        stampText = 'BELUM LUNAS';
+        stampClass = 'border-rose-600 text-rose-700 bg-rose-50';
+        modeDesc = 'Rincian pendaftaran yang masih berstatus Menunggu Konfirmasi atau Belum Bayar / Keranjang.';
+    }
+
+    titleEl.innerText = `${docTitle} — ${club.clubName}`;
+    subEl.innerText = `No: ${refNo} • ${rows.length} baris atlet ditampilkan`;
+
+    const uniqueRowsAthletes = new Set(rows.map(getAthleteUniqueKey)).size;
+    let filteredNomor = 0;
+    let filteredTotalRp = 0;
+
+    const rowsHtml = rows.length === 0
+        ? `<tr><td colspan="6" class="py-8 px-4 text-center text-xs font-bold text-slate-400">Tidak ada data pendaftaran pada kategori "${escapeHtml(mode === 'LUNAS' ? 'Sudah Lunas' : 'Belum Bayar')}".</td></tr>`
+        : rows.map((r, idx) => {
+            const stMeta = getRegistrationStatusMeta(r.status_pembayaran);
+            const jmlNomor = Array.isArray(r.nomor_lomba) ? r.nomor_lomba.length : 0;
+            const biaya = Number(r.total_biaya) || 0;
+            filteredNomor += jmlNomor;
+            filteredTotalRp += biaya;
+
+            return `
+                <tr class="border-b border-slate-200 text-xs align-top">
+                    <td class="py-2.5 px-2 text-center font-mono text-slate-500">${idx + 1}</td>
+                    <td class="py-2.5 px-2">
+                        <p class="font-bold text-slate-900 uppercase leading-snug">${escapeHtml(r.nama_peserta)}</p>
+                        <p class="text-[10px] font-mono text-slate-500 mt-0.5">ID: ${escapeHtml(r.f1_id || 'TAMU')}</p>
+                    </td>
+                    <td class="py-2.5 px-2 text-[11px] text-slate-700 whitespace-nowrap">${escapeHtml(r.kelompok_umur || '-')}<span class="block text-[10px] text-slate-500">${escapeHtml(r.gender || '-')}</span></td>
+                    <td class="py-2.5 px-2 text-[11px] text-slate-700 leading-snug">${escapeHtml(formatNomorLombaList(r.nomor_lomba))} <span class="text-[10px] text-slate-500 font-bold">(${jmlNomor} no.)</span></td>
+                    <td class="py-2.5 px-2 text-center whitespace-nowrap">${stMeta.badgeHtml}</td>
+                    <td class="py-2.5 px-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap">${formatRupiah(biaya)}</td>
+                </tr>
+            `;
+        }).join('');
+
+    let keteranganStatus = '';
+    if (mode === 'LUNAS') {
+        keteranganStatus = `Pembayaran sebesar <strong>${formatRupiah(club.lunasRp)}</strong> untuk <strong>${club.lunasAthletes.size} atlet (${club.lunasNomor} nomor)</strong> telah diterima dan terverifikasi <strong>LUNAS</strong>.${pendingRp > 0 ? ` Sisa tagihan klub yang belum lunas sebesar <strong>${formatRupiah(pendingRp)}</strong>.` : ''}`;
+    } else if (mode === 'UNPAID') {
+        keteranganStatus = `Terdapat sisa tagihan sebesar <strong>${formatRupiah(pendingRp)}</strong> untuk <strong>${club.unpaidAthletes.size} atlet (${club.menungguNomor + club.keranjangNomor} nomor)</strong>${club.menungguRp > 0 ? `, termasuk ${formatRupiah(club.menungguRp)} menunggu verifikasi transfer panitia` : ''}. Mohon segera menyelesaikan pembayaran/konfirmasi.`;
+    } else if (pendingRp === 0 && club.lunasRp > 0) {
+        keteranganStatus = `Seluruh pendaftaran kontingen <strong>${escapeHtml(club.clubName)}</strong> sejumlah <strong>${formatRupiah(club.totalRp)}</strong> telah dibayarkan dan dinyatakan <strong>LUNAS</strong>.`;
+    } else if (club.lunasRp > 0 && pendingRp > 0) {
+        keteranganStatus = `Sudah terbayar (Lunas): <strong>${formatRupiah(club.lunasRp)}</strong>. Sisa belum dibayar / menunggu konfirmasi: <strong>${formatRupiah(pendingRp)}</strong>.`;
+    } else {
+        keteranganStatus = `Belum terdapat pembayaran terverifikasi Lunas. Total tagihan yang harus diselesaikan sebesar <strong>${formatRupiah(pendingRp)}</strong>.`;
+    }
+
+    area.innerHTML = `
+        <!-- Header Dokumen -->
+        <div class="flex flex-col sm:flex-row justify-between items-start gap-4 border-b-2 border-slate-900 pb-4">
+            <div class="space-y-0.5">
+                <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase">${escapeHtml(subdomainStr)}</p>
+                <h1 class="text-xl sm:text-2xl font-black text-slate-900 uppercase leading-tight">${escapeHtml(eventTitle)}</h1>
+                ${(eventDateStr || eventLocStr) ? `<p class="text-xs font-semibold text-slate-600">${escapeHtml([eventDateStr, eventLocStr].filter(Boolean).join(' • '))}</p>` : ''}
+                <p class="text-[11px] font-bold text-slate-500 pt-1">Diterbitkan oleh: ${escapeHtml(issuerName)}</p>
+            </div>
+            <div class="text-left sm:text-right shrink-0">
+                <span class="inline-block px-3 py-1 rounded-md bg-slate-900 text-white text-[11px] font-black uppercase tracking-wider">${escapeHtml(docTitle)}</span>
+                <p class="text-xs font-mono font-bold text-slate-800 mt-1.5">No: ${escapeHtml(refNo)}</p>
+                <p class="text-[11px] text-slate-500">Tanggal: ${escapeHtml(todayStr)}</p>
+            </div>
+        </div>
+
+        <!-- Identitas Klub & Stempel Status -->
+        <div class="flex flex-wrap justify-between items-center gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 invoice-avoid-break">
+            <div>
+                <p class="text-[10px] font-black uppercase tracking-widest text-slate-500">Ditujukan Kepada Kontingen / Klub</p>
+                <h2 class="text-lg font-black text-slate-900 uppercase mt-0.5">${escapeHtml(club.clubName)}</h2>
+                <p class="text-[11px] font-semibold text-slate-600 mt-0.5">
+                    Menampilkan: ${uniqueRowsAthletes} Atlet (${rows.length} baris registrasi) • ${filteredNomor} Nomor Lomba
+                </p>
+            </div>
+            <div class="px-4 py-2 rounded-lg border-2 font-black text-xs sm:text-sm uppercase tracking-widest ${stampClass}">
+                ${escapeHtml(stampText)}
+            </div>
+        </div>
+
+        <p class="text-[11px] text-slate-600">${escapeHtml(modeDesc)}</p>
+
+        <!-- Tabel Rincian Atlet -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider">
+                        <th class="py-2 px-2 text-center w-8">No</th>
+                        <th class="py-2 px-2">Nama Atlet &amp; ID</th>
+                        <th class="py-2 px-2">KU / Gender</th>
+                        <th class="py-2 px-2">Nomor Lomba</th>
+                        <th class="py-2 px-2 text-center">Status</th>
+                        <th class="py-2 px-2 text-right">Biaya (Rp)</th>
+                    </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+                ${rows.length > 0 ? `
+                <tfoot>
+                    <tr class="bg-slate-100 border-t-2 border-slate-900 text-xs font-black text-slate-900">
+                        <td colspan="4" class="py-2.5 px-2 uppercase text-right">Subtotal Ditampilkan (${filteredNomor} Nomor)</td>
+                        <td class="py-2.5 px-2 text-center">${mode === 'LUNAS' ? 'LUNAS' : (mode === 'UNPAID' ? 'BELUM LUNAS' : 'SEMUA')}</td>
+                        <td class="py-2.5 px-2 text-right font-mono">${formatRupiah(filteredTotalRp)}</td>
+                    </tr>
+                </tfoot>` : ''}
+            </table>
+        </div>
+
+        <!-- Ringkasan Rekonsiliasi Pembayaran Klub -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start pt-1 invoice-avoid-break">
+            <div class="sm:col-span-7 space-y-2.5">
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+                    <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Keterangan Pembayaran</span>
+                    <p>${keteranganStatus}</p>
+                </div>
+                ${customNote ? `
+                <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed">
+                    <span class="block text-[10px] font-black uppercase tracking-wider text-amber-800 mb-1">Info Rekening / Catatan Panitia</span>
+                    <p class="font-semibold whitespace-pre-line">${escapeHtml(customNote)}</p>
+                </div>` : ''}
+            </div>
+
+            <div class="sm:col-span-5 rounded-xl border border-slate-300 overflow-hidden text-xs">
+                <div class="bg-slate-900 text-white px-3.5 py-2 text-[10px] font-black uppercase tracking-wider">
+                    Ringkasan Klub Keseluruhan
+                </div>
+                <div class="p-3.5 space-y-2 bg-white">
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-600 font-semibold">Total Tagihan Klub</span>
+                        <span class="font-mono font-bold text-slate-900">${formatRupiah(club.totalRp)}</span>
+                    </div>
+                    <div class="flex justify-between gap-2 text-emerald-700">
+                        <span class="font-bold">Sudah Dibayar (Lunas)</span>
+                        <span class="font-mono font-black">${formatRupiah(club.lunasRp)}</span>
+                    </div>
+                    ${club.menungguRp > 0 ? `
+                    <div class="flex justify-between gap-2 text-amber-700">
+                        <span class="font-semibold">Menunggu Konfirmasi</span>
+                        <span class="font-mono font-bold">${formatRupiah(club.menungguRp)}</span>
+                    </div>` : ''}
+                    ${club.keranjangRp > 0 ? `
+                    <div class="flex justify-between gap-2 text-rose-700">
+                        <span class="font-semibold">Keranjang / Belum Bayar</span>
+                        <span class="font-mono font-bold">${formatRupiah(club.keranjangRp)}</span>
+                    </div>` : ''}
+                    <div class="flex justify-between gap-2 pt-2 border-t-2 border-slate-900 text-sm font-black ${pendingRp > 0 ? 'text-rose-700' : 'text-emerald-700'}">
+                        <span>Sisa Harus Dibayar</span>
+                        <span class="font-mono">${formatRupiah(pendingRp)}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tanda Tangan -->
+        <div class="pt-6 border-t border-slate-200 grid grid-cols-2 gap-6 text-center text-xs invoice-avoid-break">
+            <div>
+                <p class="text-[11px] font-semibold text-slate-600">Perwakilan Kontingen / Klub,</p>
+                <div class="h-14"></div>
+                <p class="font-black text-slate-900 border-t border-slate-400 pt-1 mx-4 sm:mx-8 uppercase">${escapeHtml(club.clubName)}</p>
+            </div>
+            <div>
+                <p class="text-[11px] font-semibold text-slate-600">Diterbitkan oleh,</p>
+                <div class="h-14"></div>
+                <p class="font-black text-slate-900 border-t border-slate-400 pt-1 mx-4 sm:mx-8">${escapeHtml(issuerName)}</p>
+            </div>
+        </div>
+
+        <p class="text-[10px] text-center text-slate-400 pt-2">
+            Dokumen ini dibuat secara otomatis oleh sistem manajemen event ${escapeHtml(subdomainStr)} pada ${escapeHtml(todayStr)}.
+        </p>
+    `;
+}
+
+function buildClubWaText(club, mode = 'ALL') {
+    const refNo = buildInvoiceNumber(club.clubName, mode, false);
+    const issuerName = (document.getElementById('invoiceCustomIssuer')?.value || '').trim() || `Panitia ${eventTitle || 'Event'}`;
+    const customNote = (document.getElementById('invoiceCustomNote')?.value || '').trim();
+    const pendingRp = club.menungguRp + club.keranjangRp;
+    const rows = getFilteredClubRegistrations(club, mode);
+
+    const headerLabel = mode === 'LUNAS'
+        ? 'KWITANSI PEMBAYARAN (LUNAS)'
+        : (mode === 'UNPAID' ? 'INVOICE TAGIHAN (BELUM BAYAR)' : 'NOTA / REKAP PEMBAYARAN');
+
+    const lines = [
+        `*${headerLabel}*`,
+        `Event: *${eventTitle}*`,
+        `Klub: *${club.clubName}*`,
+        `No. Ref: ${refNo}`,
+        `Tanggal: ${formatTanggalIndo(new Date())}`,
+        ``,
+        `*Ringkasan Klub:*`,
+        `• Total Tagihan: ${formatRupiah(club.totalRp)}`,
+        `• Sudah Dibayar (Lunas): ${formatRupiah(club.lunasRp)} (${club.lunasAthletes.size} atlet)`
+    ];
+
+    if (club.menungguRp > 0) {
+        lines.push(`• Menunggu Konfirmasi: ${formatRupiah(club.menungguRp)}`);
+    }
+    if (club.keranjangRp > 0) {
+        lines.push(`• Keranjang / Belum Bayar: ${formatRupiah(club.keranjangRp)}`);
+    }
+    lines.push(`• *Sisa Harus Dibayar: ${formatRupiah(pendingRp)}*`);
+    lines.push(``);
+    lines.push(`*Rincian Atlet (${rows.length} registrasi):*`);
+
+    if (rows.length === 0) {
+        lines.push(`(Tidak ada data pada filter ini)`);
+    } else {
+        rows.forEach((r, idx) => {
+            const st = getRegistrationStatusMeta(r.status_pembayaran).label;
+            const icon = st === 'Lunas' ? '✅' : (st === 'Menunggu Konfirmasi' ? '⏳' : '❌');
+            lines.push(`${idx + 1}. ${r.nama_peserta} (${r.kelompok_umur || '-'}, ${r.gender || '-'}) — ${formatRupiah(r.total_biaya)} ${icon} ${st}`);
+        });
+    }
+
+    if (customNote) {
+        lines.push(``);
+        lines.push(`*Catatan / Rekening:*`);
+        lines.push(customNote);
+    }
+
+    lines.push(``);
+    lines.push(`Salam,\n${issuerName}`);
+    return lines.join('\n');
+}
+
+function buildCurrentInvoiceWaText() {
+    if (invoiceModalContext.type === 'club') {
+        const club = clubSummaries.find((c) => c.clubKey === invoiceModalContext.clubKey);
+        return club ? buildClubWaText(club, invoiceModalContext.mode) : '';
+    }
+
+    const clubs = getFilteredClubSummaries();
+    const lines = [
+        `*REKAP PEMBAYARAN KLUB*`,
+        `Event: *${eventTitle}*`,
+        `Tanggal: ${formatTanggalIndo(new Date())}`,
+        ``
+    ];
+    let sumLunas = 0;
+    let sumPending = 0;
+    clubs.forEach((c, idx) => {
+        const pending = c.menungguRp + c.keranjangRp;
+        sumLunas += c.lunasRp;
+        sumPending += pending;
+        const st = getClubPaymentStatus(c).label;
+        lines.push(`${idx + 1}. *${c.clubName}* (${c.uniqueAthletes.size} atlet) | Lunas: ${formatRupiah(c.lunasRp)} | Belum: ${formatRupiah(pending)} [${st}]`);
+    });
+    lines.push(``);
+    lines.push(`*Total Lunas:* ${formatRupiah(sumLunas)}`);
+    lines.push(`*Total Belum Lunas:* ${formatRupiah(sumPending)}`);
+    return lines.join('\n');
 }
 
 async function loadCashflows() {
@@ -584,7 +1349,7 @@ function updateSummaryCards() {
     let totalMasukManual = 0;
     let totalKeluar = 0;
 
-    allCashflows.forEach(item => {
+    allCashflows.forEach((item) => {
         const val = Number(item.nominal) || 0;
         if (item.tipe === 'MASUK') totalMasukManual += val;
         if (item.tipe === 'KELUAR') totalKeluar += val;
@@ -619,7 +1384,7 @@ function renderCashflowTable() {
     const filterTipe = document.getElementById('filterTipeCashflow').value;
     const keyword = document.getElementById('searchCashflow').value.toLowerCase().trim();
 
-    const filtered = allCashflows.filter(item => {
+    const filtered = allCashflows.filter((item) => {
         const matchTipe = filterTipe === 'ALL' || item.tipe === filterTipe;
         const matchKeyword = !keyword ||
             (item.keterangan && item.keterangan.toLowerCase().includes(keyword)) ||
@@ -635,7 +1400,7 @@ function renderCashflowTable() {
     }
 
     let html = '';
-    filtered.forEach(item => {
+    filtered.forEach((item) => {
         const isMasuk = item.tipe === 'MASUK';
         const badgeTipe = isMasuk
             ? `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 mr-1.5">MASUK</span>`
@@ -717,7 +1482,7 @@ function setupCashflowForm() {
         try {
             let buktiUrl = null;
             if (editId) {
-                const existing = allCashflows.find(c => String(c.id) === String(editId));
+                const existing = allCashflows.find((c) => String(c.id) === String(editId));
                 buktiUrl = existing ? existing.bukti_url : null;
             }
 
@@ -784,7 +1549,7 @@ function resetFormCashflow() {
 
 window.editCashflow = function(id) {
     if (!isEventMaker) return;
-    const item = allCashflows.find(c => String(c.id) === String(id));
+    const item = allCashflows.find((c) => String(c.id) === String(id));
     if (!item) return;
 
     document.getElementById('editCashflowId').value = item.id;
@@ -834,7 +1599,7 @@ function setupExportExcel() {
 
         let totalMasukManual = 0;
         let totalKeluar = 0;
-        (allCashflows || []).forEach(item => {
+        (allCashflows || []).forEach((item) => {
             const val = Number(item.nominal) || 0;
             if (item.tipe === 'MASUK') totalMasukManual += val;
             if (item.tipe === 'KELUAR') totalKeluar += val;
@@ -890,9 +1655,7 @@ function setupExportExcel() {
                 'KU': r.kelompok_umur || '-',
                 'Gender': r.gender || '-',
                 'Jumlah Nomor': Array.isArray(r.nomor_lomba) ? r.nomor_lomba.length : 0,
-                'Nomor Lomba': Array.isArray(r.nomor_lomba)
-                    ? r.nomor_lomba.map(n => (typeof n === 'object' ? n.gaya : n)).filter(Boolean).join(', ')
-                    : '-',
+                'Nomor Lomba': formatNomorLombaList(r.nomor_lomba),
                 'Status Pembayaran': r.status_pembayaran || 'Belum Bayar',
                 'Biaya (Rp)': Number(r.total_biaya) || 0
             }));
