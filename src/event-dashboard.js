@@ -1584,15 +1584,42 @@ window.cetakRekapTiketPerKlub = async function() {
 // ==========================================
 let cachedKuotaRows = [];
 
+function getKuotaInfo(kuotaDefault, kuotaKhususObj, kuName, gender) {
+    if (kuotaKhususObj && typeof kuotaKhususObj === 'object') {
+        const exactKey = `${kuName || ''}|||${gender || ''}`;
+        const trimmedKey = `${(kuName || '').trim()}|||${(gender || '').trim()}`;
+        const rawVal = Object.prototype.hasOwnProperty.call(kuotaKhususObj, exactKey)
+            ? kuotaKhususObj[exactKey]
+            : (Object.prototype.hasOwnProperty.call(kuotaKhususObj, trimmedKey) ? kuotaKhususObj[trimmedKey] : undefined);
+        const overrideVal = Number(rawVal);
+        if (rawVal !== undefined && rawVal !== null && rawVal !== '' && !isNaN(overrideVal) && overrideVal > 0) {
+            return { kuota: overrideVal, isKhusus: true };
+        }
+    }
+    return { kuota: Number(kuotaDefault || 0), isKhusus: false };
+}
+
 async function hitungDataKuotaLive() {
     if (!currentEventData) return [];
 
-    const { data: regs, error } = await supabaseClient
-        .from('event_registrations')
-        .select('nomor_lomba, kelompok_umur, gender, status_pembayaran')
-        .eq('event_id', currentEventId);
+    const [regRes, evRes] = await Promise.all([
+        supabaseClient
+            .from('event_registrations')
+            .select('nomor_lomba, kelompok_umur, gender, status_pembayaran')
+            .eq('event_id', currentEventId),
+        supabaseClient
+            .from('events')
+            .select('config_gaya, config_ku')
+            .eq('id', currentEventId)
+            .single()
+    ]);
 
-    if (error) throw error;
+    if (regRes.error) throw regRes.error;
+    const regs = regRes.data;
+    if (!evRes.error && evRes.data) {
+        currentEventData.config_gaya = evRes.data.config_gaya;
+        currentEventData.config_ku = evRes.data.config_ku;
+    }
 
     const mapSpecific = {}; // key: "Nomor|||KU|||Gender" -> { total, lunas, antrian }
     const mapTotal = {};    // key: "Nomor" -> { total, lunas, antrian }
@@ -1636,8 +1663,10 @@ async function hitungDataKuotaLive() {
             const kuota = Number(jrk.kuota || 0);
             const tipeKuota = jrk.tipe_kuota || 'per_ku_gender';
             const blacklist = Array.isArray(jrk.blacklist_ku) ? jrk.blacklist_ku : [];
+            const kuotaKhusus = (jrk.kuota_khusus && typeof jrk.kuota_khusus === 'object') ? jrk.kuota_khusus : {};
+            const hasKhusus = tipeKuota === 'per_ku_gender' && Object.values(kuotaKhusus).some(v => Number(v) > 0);
 
-            if (kuota <= 0) {
+            if (kuota <= 0 && !hasKhusus) {
                 const stat = mapTotal[namaNomor] || { total: 0, lunas: 0, antrian: 0 };
                 rows.push({
                     namaNomor,
@@ -1647,7 +1676,8 @@ async function hitungDataKuotaLive() {
                     terpakai: stat.total,
                     lunas: stat.lunas,
                     antrian: stat.antrian,
-                    sisa: Infinity
+                    sisa: Infinity,
+                    isKhusus: false
                 });
                 return;
             }
@@ -1662,22 +1692,25 @@ async function hitungDataKuotaLive() {
                     terpakai: stat.total,
                     lunas: stat.lunas,
                     antrian: stat.antrian,
-                    sisa: Math.max(0, kuota - stat.total)
+                    sisa: Math.max(0, kuota - stat.total),
+                    isKhusus: false
                 });
             } else {
                 const activeKUs = kuList.filter(k => !blacklist.includes(k.nama));
                 if (activeKUs.length === 0) {
                     ['Putra', 'Putri'].forEach(g => {
                         const stat = mapSpecific[`${namaNomor}||||||${g}`] || { total: 0, lunas: 0, antrian: 0 };
+                        const eff = getKuotaInfo(kuota, kuotaKhusus, '', g);
                         rows.push({
                             namaNomor,
                             labelScope: g,
-                            tipeKuota,
-                            kuota,
+                            tipeKuota: eff.kuota > 0 ? tipeKuota : 'unlimited',
+                            kuota: eff.kuota,
                             terpakai: stat.total,
                             lunas: stat.lunas,
                             antrian: stat.antrian,
-                            sisa: Math.max(0, kuota - stat.total)
+                            sisa: eff.kuota > 0 ? Math.max(0, eff.kuota - stat.total) : Infinity,
+                            isKhusus: eff.isKhusus
                         });
                     });
                 } else {
@@ -1685,15 +1718,17 @@ async function hitungDataKuotaLive() {
                         ['Putra', 'Putri'].forEach(g => {
                             const key = `${namaNomor}|||${k.nama}|||${g}`;
                             const stat = mapSpecific[key] || { total: 0, lunas: 0, antrian: 0 };
+                            const eff = getKuotaInfo(kuota, kuotaKhusus, k.nama, g);
                             rows.push({
                                 namaNomor,
                                 labelScope: `${k.nama} • ${g}`,
-                                tipeKuota,
-                                kuota,
+                                tipeKuota: eff.kuota > 0 ? tipeKuota : 'unlimited',
+                                kuota: eff.kuota,
                                 terpakai: stat.total,
                                 lunas: stat.lunas,
                                 antrian: stat.antrian,
-                                sisa: Math.max(0, kuota - stat.total)
+                                sisa: eff.kuota > 0 ? Math.max(0, eff.kuota - stat.total) : Infinity,
+                                isKhusus: eff.isKhusus
                             });
                         });
                     });
@@ -1815,7 +1850,7 @@ function renderModalMonitorKuota() {
             <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <p class="font-black text-slate-800 dark:text-white text-xs md:text-sm truncate">${r.namaNomor}</p>
-                    <p class="text-[11px] font-bold text-slate-600 dark:text-slate-400 mt-0.5">${r.labelScope}</p>
+                    <p class="text-[11px] font-bold text-slate-600 dark:text-slate-400 mt-0.5">${r.labelScope}${r.isKhusus ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black uppercase">Khusus</span>' : ''}</p>
                     <p class="text-[10px] text-slate-400 mt-0.5">Terisi ${r.terpakai}/${r.kuota} (Lunas: ${r.lunas} • Keranjang/Proses: ${r.antrian})</p>
                 </div>
                 <div class="text-right shrink-0">
