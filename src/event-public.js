@@ -243,10 +243,30 @@ let pageBelumBayar = 1;
 let pageSudahBayar = 1;
 let keywordSudahBayar = '';
 
-// Peta Counter Kuota Real-Time & Cache Registrasi Event
+// Peta Counter Kuota Real-Time, Config Override & Cache Registrasi Event
 let kuotaMapSpecific = {}; // Key: "NamaNomor|||KU|||Gender" -> jumlah terisi
 let kuotaMapTotal = {};    // Key: "NamaNomor" -> jumlah terisi total
+let kuotaConfigMap = {};   // Key: "NamaNomor" -> { kuota, tipeKuota, kuotaKhusus }
 window.allCurrentEventRegs = [];
+
+function getEffectiveKuota(kuotaDefault, kuotaKhususObj, kuName, gender) {
+    const key = `${(kuName || '').trim()}|||${(gender || '').trim()}`;
+    if (kuotaKhususObj && typeof kuotaKhususObj === 'object' && Object.prototype.hasOwnProperty.call(kuotaKhususObj, key)) {
+        const overrideVal = Number(kuotaKhususObj[key]);
+        if (!isNaN(overrideVal) && overrideVal > 0) return overrideVal;
+    }
+    return Number(kuotaDefault || 0);
+}
+
+function isAthleteIdentityReady() {
+    const tglLahir = (document.getElementById('inputTglLahir')?.value || '').trim();
+    if (isKlubLoggedIn) {
+        const selectedF1Id = (document.getElementById('dropdownAtlet')?.value || '').trim();
+        return Boolean(selectedF1Id && tglLahir);
+    }
+    const namaManual = (document.getElementById('inputCariAtlet')?.value || '').trim();
+    return Boolean(namaManual && tglLahir);
+}
 
 function hitungHargaPaketIndividu(qty, config = {}) {
     if (qty <= 0) return 0;
@@ -398,6 +418,7 @@ function updateStatusNomorLomba() {
     const currentKUName = (document.getElementById('inputAutoKU')?.value || '').trim();
     const currentGender = (document.getElementById('inputGender')?.value || '').trim();
     const { mapNomorStatus, existingAktaUrl, existingGender } = getExistingAthleteRegistrationInfo();
+    const autoUncheckedNames = [];
 
     // Auto-fill gender & sembunyikan upload akta jika tamu sudah pernah upload akta di event ini
     if (!isKlubLoggedIn && mapNomorStatus.size > 0) {
@@ -443,8 +464,15 @@ function updateStatusNomorLomba() {
     checkboxes.forEach(cb => {
         const namaNomor = cb.value;
         const blacklistArr = JSON.parse(cb.getAttribute('data-blacklist') || '[]');
-        const kuota = Number(cb.getAttribute('data-kuota') || 0);
-        const tipeKuota = cb.getAttribute('data-tipe-kuota') || 'per_ku_gender';
+        const qCfg = kuotaConfigMap[namaNomor] || {
+            kuota: Number(cb.getAttribute('data-kuota') || 0),
+            tipeKuota: cb.getAttribute('data-tipe-kuota') || 'per_ku_gender',
+            kuotaKhusus: {}
+        };
+        const kuota = Number(qCfg.kuota || 0);
+        const tipeKuota = qCfg.tipeKuota || 'per_ku_gender';
+        const kuotaKhusus = qCfg.kuotaKhusus || {};
+        const hasKhusus = Object.values(kuotaKhusus).some(v => Number(v) > 0);
 
         const lbl = cb.closest('.lbl-nomor');
         const teks = lbl?.querySelector('.teks-nomor');
@@ -452,6 +480,7 @@ function updateStatusNomorLomba() {
 
         const setDisabled = (isFullOrBlocked, badgeHtml) => {
             if (isFullOrBlocked) {
+                if (cb.checked) autoUncheckedNames.push(namaNomor);
                 cb.checked = false;
                 cb.disabled = true;
                 lbl?.classList.add('bg-slate-200', 'opacity-60', 'cursor-not-allowed');
@@ -488,37 +517,60 @@ function updateStatusNomorLomba() {
             return;
         }
 
-        // 2. Cek Kuota jika diset > 0
-        if (kuota > 0) {
+        // 2. Cek Kuota jika diset > 0 atau ada kuota khusus per KU/Gender
+        if (kuota > 0 || (tipeKuota === 'per_ku_gender' && hasKhusus)) {
             if (tipeKuota === 'total_nomor') {
-                const terpakai = kuotaMapTotal[namaNomor] || 0;
-                const sisa = Math.max(0, kuota - terpakai);
-                if (terpakai >= kuota) {
-                    setDisabled(true, `<span class="text-[9px] font-black text-red-700 bg-red-100 px-1.5 py-0.5 rounded">⛔ PENUH (${terpakai}/${kuota})</span>`);
-                } else {
-                    setDisabled(false, `<span class="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">Sisa ${sisa}/${kuota} Total</span>`);
-                }
-            } else {
-                // Mode default: per_ku_gender
-                if (currentKUName !== "" && currentGender !== "") {
-                    const key = `${namaNomor}|||${currentKUName}|||${currentGender}`;
-                    const terpakai = kuotaMapSpecific[key] || 0;
+                if (kuota > 0) {
+                    const terpakai = kuotaMapTotal[namaNomor] || 0;
                     const sisa = Math.max(0, kuota - terpakai);
                     if (terpakai >= kuota) {
                         setDisabled(true, `<span class="text-[9px] font-black text-red-700 bg-red-100 px-1.5 py-0.5 rounded">⛔ PENUH (${terpakai}/${kuota})</span>`);
                     } else {
-                        setDisabled(false, `<span class="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">Sisa ${sisa}/${kuota} (${currentKUName} ${currentGender})</span>`);
+                        setDisabled(false, `<span class="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">Sisa ${sisa}/${kuota} Total</span>`);
+                    }
+                } else {
+                    setDisabled(false, '');
+                }
+            } else {
+                // Mode default: per_ku_gender (mendukung override kuota_khusus)
+                if (currentKUName !== "" && currentGender !== "") {
+                    const effKuota = getEffectiveKuota(kuota, kuotaKhusus, currentKUName, currentGender);
+                    if (effKuota > 0) {
+                        const key = `${namaNomor}|||${currentKUName}|||${currentGender}`;
+                        const terpakai = kuotaMapSpecific[key] || 0;
+                        const sisa = Math.max(0, effKuota - terpakai);
+                        if (terpakai >= effKuota) {
+                            setDisabled(true, `<span class="text-[9px] font-black text-red-700 bg-red-100 px-1.5 py-0.5 rounded">⛔ PENUH (${terpakai}/${effKuota})</span>`);
+                        } else {
+                            setDisabled(false, `<span class="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">Sisa ${sisa}/${effKuota} (${currentKUName} ${currentGender})</span>`);
+                        }
+                    } else {
+                        setDisabled(false, '');
                     }
                 } else if (currentKUName !== "" && currentGender === "") {
                     const usedPa = kuotaMapSpecific[`${namaNomor}|||${currentKUName}|||Putra`] || 0;
                     const usedPi = kuotaMapSpecific[`${namaNomor}|||${currentKUName}|||Putri`] || 0;
-                    if (usedPa >= kuota && usedPi >= kuota) {
+                    const effPa = getEffectiveKuota(kuota, kuotaKhusus, currentKUName, 'Putra');
+                    const effPi = getEffectiveKuota(kuota, kuotaKhusus, currentKUName, 'Putri');
+                    const fullPa = effPa > 0 && usedPa >= effPa;
+                    const fullPi = effPi > 0 && usedPi >= effPi;
+                    if (fullPa && fullPi) {
                         setDisabled(true, `<span class="text-[9px] font-black text-red-700 bg-red-100 px-1.5 py-0.5 rounded">⛔ PENUH (${currentKUName})</span>`);
+                    } else if (effPa > 0 || effPi > 0) {
+                        const lblPa = effPa > 0 ? `Pa ${usedPa}/${effPa}` : 'Pa Bebas';
+                        const lblPi = effPi > 0 ? `Pi ${usedPi}/${effPi}` : 'Pi Bebas';
+                        setDisabled(false, `<span class="text-[9px] font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">${lblPa} • ${lblPi}</span>`);
                     } else {
-                        setDisabled(false, `<span class="text-[9px] font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">Pa ${usedPa}/${kuota} • Pi ${usedPi}/${kuota}</span>`);
+                        setDisabled(false, '');
                     }
                 } else {
-                    setDisabled(false, `<span class="text-[9px] font-bold text-slate-500 bg-slate-200/80 px-1.5 py-0.5 rounded">Maks ${kuota} / KU & Gender</span>`);
+                    if (kuota > 0 && hasKhusus) {
+                        setDisabled(false, `<span class="text-[9px] font-bold text-slate-500 bg-slate-200/80 px-1.5 py-0.5 rounded">Maks ${kuota}/KU & Gender • Ada khusus</span>`);
+                    } else if (kuota > 0) {
+                        setDisabled(false, `<span class="text-[9px] font-bold text-slate-500 bg-slate-200/80 px-1.5 py-0.5 rounded">Maks ${kuota} / KU & Gender</span>`);
+                    } else {
+                        setDisabled(false, `<span class="text-[9px] font-bold text-slate-500 bg-slate-200/80 px-1.5 py-0.5 rounded">Ada kuota khusus KU</span>`);
+                    }
                 }
             }
         } else {
@@ -526,6 +578,12 @@ function updateStatusNomorLomba() {
             setDisabled(false, '');
         }
     });
+
+    if (autoUncheckedNames.length > 0 && (currentKUName !== "" || currentGender !== "")) {
+        const targetInfo = [currentKUName, currentGender].filter(Boolean).join(' ');
+        alert(`⚠️ Nomor lomba berikut otomatis dibatalkan karena penuh / tidak tersedia untuk ${targetInfo}:\n• ${autoUncheckedNames.join('\n• ')}`);
+    }
+
     updatePreviewBiayaIndividu();
 }
 
@@ -828,6 +886,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const containerGaya = document.getElementById('containerNomorLomba');
         containerGaya.innerHTML = '';
 
+        kuotaConfigMap = {};
         gayaList.forEach(gaya => {
             let jarakHTML = '';
             (gaya.jarak || []).forEach(jrk => {
@@ -835,6 +894,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const blacklistKuJSON = JSON.stringify(jrk.blacklist_ku || []);
                     const kuotaVal = Number(jrk.kuota || 0);
                     const tipeKuota = jrk.tipe_kuota || 'per_ku_gender';
+                    const kuotaKhususObj = (jrk.kuota_khusus && typeof jrk.kuota_khusus === 'object') ? jrk.kuota_khusus : {};
+                    kuotaConfigMap[`${gaya.nama} ${jrk.nama}`] = {
+                        kuota: kuotaVal,
+                        tipeKuota: tipeKuota,
+                        kuotaKhusus: kuotaKhususObj
+                    };
                     jarakHTML += `
                         <label class="lbl-nomor flex flex-col justify-between gap-1 text-xs font-bold text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-blue-50 transition-colors">
                             <div class="flex items-center gap-2">
@@ -883,6 +948,31 @@ document.addEventListener('DOMContentLoaded', async () => {
         // DETEKSI INPUT NAMA TAMU UNTUK MODE TAMBAH GAYA
         document.getElementById('inputCariAtlet')?.addEventListener('blur', () => {
             updateStatusNomorLomba();
+        });
+
+        // LOCK CENTANG SEBELUM NAMA & TANGGAL LAHIR DIISI (TETAP TERANG, BUKAN ABU-ABU)
+        document.getElementById('containerNomorLomba')?.addEventListener('click', (e) => {
+            const cb = e.target && e.target.matches && e.target.matches('input[name="nomor_lomba"]') ? e.target : null;
+            if (!cb || cb.disabled) return;
+            if (!isAthleteIdentityReady()) {
+                e.preventDefault();
+                e.stopPropagation();
+                cb.checked = false;
+
+                const tglEl = document.getElementById('inputTglLahir');
+                const namaEl = isKlubLoggedIn
+                    ? document.getElementById('dropdownAtlet')
+                    : document.getElementById('inputCariAtlet');
+                const hasNama = Boolean((namaEl?.value || '').trim());
+
+                if (isKlubLoggedIn && hasNama && !((tglEl?.value || '').trim())) {
+                    alert('Tanggal Lahir atlet ini belum terisi di data klub. Mohon lengkapi terlebih dahulu di Dashboard!');
+                } else {
+                    alert('Mohon isi data atlet (Nama dan Tanggal Lahir) terlebih dahulu!');
+                    if (!hasNama && namaEl) namaEl.focus();
+                    else if (tglEl && !tglEl.readOnly) tglEl.focus();
+                }
+            }
         });
 
         // UPDATE PREVIEW BIAYA SAAT CHECKBOX NOMOR LOMBA DICENTANG
@@ -1319,23 +1409,29 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return alert(`❌ GAGAL! Atlet ini sudah pernah didaftarkan di nomor:\n\n${nomorBentrok.join(', ')}\n\nSilakan hilangkan centang pada nomor tersebut jika ingin menambah nomor gaya baru.`);
             }
 
-            // 3. Validasi Live Kuota per Nomor (Per KU & Per Gender / Total)
+            // 3. Validasi Live Kuota per Nomor (Mendukung Override Per KU & Per Gender / Total)
             let nomorPenuh = [];
             checkboxesNomor.forEach(cb => {
                 const namaNomor = cb.value;
-                const kuota = Number(cb.getAttribute('data-kuota') || 0);
-                const tipeKuota = cb.getAttribute('data-tipe-kuota') || 'per_ku_gender';
-                if (kuota > 0) {
-                    if (tipeKuota === 'total_nomor') {
+                const qCfg = kuotaConfigMap[namaNomor] || {
+                    kuota: Number(cb.getAttribute('data-kuota') || 0),
+                    tipeKuota: cb.getAttribute('data-tipe-kuota') || 'per_ku_gender',
+                    kuotaKhusus: {}
+                };
+                if (qCfg.tipeKuota === 'total_nomor') {
+                    if (qCfg.kuota > 0) {
                         const terpakai = kuotaMapTotal[namaNomor] || 0;
-                        if (terpakai >= kuota) {
-                            nomorPenuh.push(`${namaNomor} (Penuh ${terpakai}/${kuota} Total)`);
+                        if (terpakai >= qCfg.kuota) {
+                            nomorPenuh.push(`${namaNomor} (Penuh ${terpakai}/${qCfg.kuota} Total)`);
                         }
-                    } else {
+                    }
+                } else {
+                    const effKuota = getEffectiveKuota(qCfg.kuota, qCfg.kuotaKhusus, kelompok_umur, gender);
+                    if (effKuota > 0) {
                         const key = `${namaNomor}|||${kelompok_umur}|||${gender}`;
                         const terpakai = kuotaMapSpecific[key] || 0;
-                        if (terpakai >= kuota) {
-                            nomorPenuh.push(`${namaNomor} — ${kelompok_umur} ${gender} (Penuh ${terpakai}/${kuota})`);
+                        if (terpakai >= effKuota) {
+                            nomorPenuh.push(`${namaNomor} — ${kelompok_umur} ${gender} (Penuh ${terpakai}/${effKuota})`);
                         }
                     }
                 }

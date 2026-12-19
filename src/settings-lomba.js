@@ -379,15 +379,22 @@ window.renderGaya = () => {
             
             const kuotaVal = Number(jrk.kuota || 0);
             const tipeKuota = jrk.tipe_kuota || 'per_ku_gender';
+            const kuotaKhususCount = (tipeKuota === 'per_ku_gender' && jrk.kuota_khusus && typeof jrk.kuota_khusus === 'object')
+                ? Object.values(jrk.kuota_khusus).filter(v => Number(v) > 0).length
+                : 0;
             const kuotaLabel = tipeKuota === 'total_nomor' ? `${kuotaVal} Total` : `${kuotaVal}/KU & Pa/Pi`;
             const kuotaBadge = kuotaVal > 0
                 ? `<span class="text-[8px] font-black text-emerald-700 bg-emerald-100 border border-emerald-200 px-1.5 py-0.5 rounded text-center">👥 Maks ${kuotaLabel}</span>`
+                : '';
+            const khususBadge = kuotaKhususCount > 0
+                ? `<span class="text-[8px] font-black text-amber-800 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded text-center">⚙️ ${kuotaKhususCount} Khusus</span>`
                 : '';
             
             jarakHtml += `
                 <div class="flex flex-col gap-1.5 ${bgBadge} p-2 rounded-lg border shadow-sm w-[125px] shrink-0 cursor-pointer" onclick="window.toggleJarak('${gaya.id}', '${jrk.id}')">
                     <span class="text-xs font-bold text-center text-indigo-900 pointer-events-none">${jrk.nama}</span>
                     ${kuotaBadge}
+                    ${khususBadge}
                     ${blockedBadge}
                     <div class="flex items-center gap-1 justify-center mt-1">
                         <button onclick="event.stopPropagation(); window.openModalAturanLomba('${gaya.id}', '${jrk.id}')" class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-1.5 py-1 rounded text-[9px] font-bold active:scale-95 transition-transform flex-1">Aturan</button>
@@ -616,6 +623,32 @@ window.deleteItemEstafet = (estafetId, itemId) => {
 // ========================================================
 // MODAL ATURAN & KUOTA LOMBA (AUTO-SAVE LANGSUNG KE SUPABASE)
 // ========================================================
+function escapeAttrVal(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function syncKuotaKhususUI() {
+    const tipeEl = document.getElementById('aturanTipeKuota');
+    const wrapperEl = document.getElementById('wrapperKuotaKhusus');
+    if (wrapperEl && tipeEl) {
+        if (tipeEl.value === 'total_nomor') wrapperEl.classList.add('hidden');
+        else wrapperEl.classList.remove('hidden');
+    }
+}
+
+function syncKuotaKhususPlaceholders() {
+    const defaultVal = Number(document.getElementById('aturanKuota')?.value || 0);
+    const placeholderText = defaultVal > 0 ? `Default: ${defaultVal}` : 'Bebas';
+    document.querySelectorAll('.input-kuota-khusus').forEach(inp => {
+        inp.placeholder = placeholderText;
+    });
+}
+
 window.openModalAturanLomba = (gayaId, jarakId) => {
     document.getElementById('aturanGayaId').value = gayaId;
     document.getElementById('aturanJarakId').value = jarakId;
@@ -623,29 +656,72 @@ window.openModalAturanLomba = (gayaId, jarakId) => {
     const gaya = window.configGaya.find(g => String(g.id) === String(gayaId));
     const jarak = gaya.jarak.find(j => String(j.id) === String(jarakId));
     
-    document.getElementById('aturanKuota').value = jarak.kuota || 0;
-    document.getElementById('aturanTipeKuota').value = jarak.tipe_kuota || 'per_ku_gender';
-    
+    const inputKuotaEl = document.getElementById('aturanKuota');
+    const selectTipeEl = document.getElementById('aturanTipeKuota');
+    inputKuotaEl.value = jarak.kuota || 0;
+    selectTipeEl.value = jarak.tipe_kuota || 'per_ku_gender';
+    selectTipeEl.onchange = syncKuotaKhususUI;
+    inputKuotaEl.oninput = syncKuotaKhususPlaceholders;
+
+    const kuotaKhususObj = (jarak.kuota_khusus && typeof jarak.kuota_khusus === 'object') ? jarak.kuota_khusus : {};
+    const containerKhusus = document.getElementById('containerKuotaKhusus');
     const containerKU = document.getElementById('containerAturanKU');
+    if (containerKhusus) containerKhusus.innerHTML = '';
     containerKU.innerHTML = '';
     
     if (!window.configKU || window.configKU.length === 0) {
         containerKU.innerHTML = '<p class="text-[11px] text-slate-400 italic p-2">Belum ada data Kelompok Umur (KU).</p>';
+        if (containerKhusus) {
+            containerKhusus.innerHTML = '<p class="text-[11px] text-amber-700/80 italic p-1">Belum ada data Kelompok Umur (KU).</p>';
+        }
     } else {
-        window.configKU.sort((a,b) => b.tahunAkhir - a.tahunAkhir).forEach(ku => {
+        const sortedKU = [...window.configKU].sort((a,b) => b.tahunAkhir - a.tahunAkhir);
+        const defaultNum = Number(jarak.kuota || 0);
+        const phText = defaultNum > 0 ? `Default: ${defaultNum}` : 'Bebas';
+
+        sortedKU.forEach(ku => {
             const isBlacklisted = (jarak.blacklist_ku || []).includes(ku.nama);
+            const safeKu = escapeAttrVal(ku.nama);
+
             containerKU.innerHTML += `
                 <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer p-1.5 hover:bg-slate-100 rounded transition-colors">
-                    <input type="checkbox" value="${ku.nama}" class="chk-blacklist-ku w-4 h-4 text-red-500 rounded focus:ring-red-500" ${isBlacklisted ? 'checked' : ''}>
-                    Tolak ${ku.nama}
+                    <input type="checkbox" value="${safeKu}" class="chk-blacklist-ku w-4 h-4 text-red-500 rounded focus:ring-red-500" ${isBlacklisted ? 'checked' : ''}>
+                    Tolak ${safeKu}
                 </label>
             `;
+
+            if (containerKhusus) {
+                const rawPa = kuotaKhususObj[`${ku.nama}|||Putra`];
+                const rawPi = kuotaKhususObj[`${ku.nama}|||Putri`];
+                const valPa = (rawPa !== undefined && rawPa !== null && Number(rawPa) > 0) ? Number(rawPa) : '';
+                const valPi = (rawPi !== undefined && rawPi !== null && Number(rawPi) > 0) ? Number(rawPi) : '';
+
+                containerKhusus.innerHTML += `
+                    <div class="bg-white border border-amber-200/80 rounded-lg p-2">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[11px] font-extrabold text-slate-800">${safeKu}</span>
+                            ${isBlacklisted ? '<span class="text-[9px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded">Ditolak</span>' : ''}
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-bold text-blue-700 w-7 shrink-0">Pa</span>
+                                <input type="number" min="1" data-ku-nama="${safeKu}" data-gender="Putra" value="${valPa}" placeholder="${phText}" class="input-kuota-khusus w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-bold text-pink-600 w-7 shrink-0">Pi</span>
+                                <input type="number" min="1" data-ku-nama="${safeKu}" data-gender="Putri" value="${valPi}" placeholder="${phText}" class="input-kuota-khusus w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
         });
     }
-    
+
+    syncKuotaKhususUI();
     document.getElementById('modalAturanLomba').classList.remove('hidden');
     document.getElementById('modalAturanLomba').classList.add('flex');
-}
+};
 
 window.saveAturanLomba = async () => {
     const gayaId = document.getElementById('aturanGayaId').value;
@@ -660,9 +736,26 @@ window.saveAturanLomba = async () => {
     const jarakIndex = window.configGaya[gayaIndex].jarak.findIndex(j => String(j.id) === String(jarakId));
     if (jarakIndex === -1) return;
     
-    window.configGaya[gayaIndex].jarak[jarakIndex].kuota = Number(kuota);
+    window.configGaya[gayaIndex].jarak[jarakIndex].kuota = Number(kuota || 0);
     window.configGaya[gayaIndex].jarak[jarakIndex].tipe_kuota = tipeKuota;
     window.configGaya[gayaIndex].jarak[jarakIndex].blacklist_ku = blacklist;
+
+    if (tipeKuota === 'per_ku_gender') {
+        const kuotaKhususBaru = {};
+        document.querySelectorAll('.input-kuota-khusus').forEach(inp => {
+            const raw = inp.value.trim();
+            if (raw === '') return;
+            const num = Math.floor(Number(raw));
+            if (Number.isFinite(num) && num > 0) {
+                const kuNama = inp.dataset.kuNama || '';
+                const gender = inp.dataset.gender || '';
+                if (kuNama && gender) {
+                    kuotaKhususBaru[`${kuNama}|||${gender}`] = num;
+                }
+            }
+        });
+        window.configGaya[gayaIndex].jarak[jarakIndex].kuota_khusus = kuotaKhususBaru;
+    }
 
     const btn = document.getElementById('btnSaveAturanLomba');
     if (btn) {
@@ -688,7 +781,7 @@ window.saveAturanLomba = async () => {
             btn.disabled = false;
         }
     }
-}
+};
 
 // ========================================================
 // GLOBAL MODAL CLOSER
