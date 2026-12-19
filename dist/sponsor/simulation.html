@@ -5,7 +5,109 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sponsor Placement Simulation | SCS Aquatic</title>
     
-  <script type="module" crossorigin src="/assets/sponsorSimulation-bebb7d6c.js"></script>
+    <style>
+        /* Marquee Sponsor Bar (sinkron dengan event-medal & result) */
+        .sponsor-marquee-viewport {
+            overflow: hidden;
+            position: relative;
+        }
+        .sponsor-marquee-track {
+            display: flex;
+            width: -moz-max-content;
+            width: max-content;
+            animation: f1SimSponsorMarquee 22s linear infinite;
+            will-change: transform;
+        }
+        .sponsor-marquee-viewport:hover .sponsor-marquee-track {
+            animation-play-state: paused;
+        }
+        .sponsor-marquee-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding-right: 0.5rem;
+            flex-shrink: 0;
+        }
+        @keyframes f1SimSponsorMarquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* Tier Logo Buku Acara (sinkron dengan book & print-startlist) */
+        .sponsor-main-banner {
+            border: 2px solid #fbbf24;
+            background: linear-gradient(135deg, #fffbeb 0%, #ffffff 50%, #fef3c7 100%);
+            border-radius: 1rem;
+            padding: 0.85rem 1.25rem;
+            box-shadow: 0 2px 8px rgba(245, 158, 11, 0.14);
+        }
+        .sponsor-main-banner img {
+            max-height: 76px;
+            max-width: 210px;
+            width: auto;
+            height: auto;
+            -o-object-fit: contain;
+               object-fit: contain;
+        }
+        .sp-tier-platinum {
+            max-height: 44px;
+            max-width: 135px;
+            width: auto;
+            height: auto;
+            -o-object-fit: contain;
+               object-fit: contain;
+        }
+        .sp-tier-gold {
+            max-height: 32px;
+            max-width: 110px;
+            width: auto;
+            height: auto;
+            -o-object-fit: contain;
+               object-fit: contain;
+        }
+        .sp-tier-silver {
+            max-height: 24px;
+            max-width: 85px;
+            width: auto;
+            height: auto;
+            -o-object-fit: contain;
+               object-fit: contain;
+        }
+        .sponsor-bronze-footer-logos img {
+            max-height: 22px;
+            max-width: 78px;
+            width: auto;
+            height: auto;
+            -o-object-fit: contain;
+               object-fit: contain;
+        }
+
+        /* A4 Handbook Sheet Preview */
+        .a4-sheet {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+            padding: 1.5rem;
+        }
+        @media (min-width: 640px) {
+            .a4-sheet {
+                padding: 2.5rem;
+            }
+        }
+        .hb-cover {
+            min-height: 640px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-align: center;
+            background: linear-gradient(180deg, #ffffff 0%, #ffffff 78%, #f8fafc 100%);
+        }
+        .hb-page {
+            min-height: 420px;
+        }
+    </style>
+  <script type="module" crossorigin src="/assets/sponsorSimulation-ad5dde64.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
   <link rel="modulepreload" crossorigin href="/assets/supabase-d7f51e06.js">
   <link rel="stylesheet" href="/assets/style-59114c15.css">
@@ -94,9 +196,12 @@
                                 <option value="bronze">🥉 Bronze Partner</option>
                             </select>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <input type="url" id="inpCustomBrandLogo" placeholder="URL Logo (https://...)" class="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono">
-                            <button type="button" id="btnAddCustomBrand" class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input type="url" id="inpCustomBrandLogo" placeholder="URL Logo (https://...)" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono">
+                            <input type="url" id="inpCustomBrandLink" placeholder="URL Website Sponsor (opsional)" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono">
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="button" id="btnAddCustomBrand" class="py-2 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer">
                                 + Suntikkan
                             </button>
                         </div>
@@ -109,11 +214,14 @@
                 </div>
             </div>
 
-            <!-- Bar Navigasi 3 Mode Preview -->
+            <!-- Bar Navigasi 4 Mode Preview -->
             <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <div class="grid grid-cols-3 gap-1.5 bg-slate-200/80 p-1 rounded-xl w-full sm:w-auto">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-200/80 p-1 rounded-xl w-full sm:w-auto">
                     <button type="button" data-sim-tab="book" class="sim-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs cursor-pointer">
                         📘 Buku Acara
+                    </button>
+                    <button type="button" data-sim-tab="handbook" class="sim-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-slate-600 cursor-pointer">
+                        📖 Handbook
                     </button>
                     <button type="button" data-sim-tab="medal" class="sim-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-slate-600 cursor-pointer">
                         🏅 Medal Tally
@@ -136,31 +244,32 @@
 
         <!-- ==================== VIEW 1: BUKU ACARA (START LIST) ==================== -->
         <section id="simPanelBook" class="space-y-5 max-w-4xl mx-auto">
-            <!-- Halaman 1: Cover Buku Acara -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 flex flex-col justify-between text-center space-y-6 bg-gradient-to-b from-white via-white to-slate-50">
+            <!-- Halaman 1: Cover Buku Acara (sinkron dengan book & print-startlist) -->
+            <div class="a4-sheet hb-cover space-y-6">
                 <div class="w-full flex justify-between items-center px-1">
                     <span class="text-xs font-mono font-black tracking-wider text-slate-800 opacity-70">f1swimming.com</span>
                     <span id="bookCoverPageNum" class="text-xs font-black tracking-wide text-slate-900">Halaman 1 dari 2</span>
                 </div>
 
-                <div class="space-y-3 py-2">
-                    <span class="inline-block px-3 py-1 rounded-full bg-slate-900 text-amber-400 text-[10px] font-black uppercase tracking-widest">
+                <div class="space-y-4 my-auto py-4">
+                    <span class="inline-block px-3.5 py-1 rounded-full bg-slate-900 text-amber-400 text-[10px] font-black uppercase tracking-widest">
                         BUKU ACARA RESMI (OFFICIAL START LIST)
                     </span>
-                    <h2 id="bookCoverTitle" class="text-2xl sm:text-4xl font-black text-slate-900 uppercase tracking-tight">NAMA EVENT</h2>
-                    <div class="bg-white border border-slate-200 rounded-2xl p-4 max-w-md mx-auto shadow-sm relative overflow-hidden">
+                    <h2 id="bookCoverTitle" class="text-2xl sm:text-4xl font-black text-slate-900 uppercase tracking-tight leading-tight">NAMA EVENT</h2>
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 max-w-md mx-auto shadow-sm relative overflow-hidden space-y-1.5">
                         <div class="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
-                        <p id="bookCoverMeta" class="text-xs font-black text-slate-700">Jadwal & Lokasi Kolam</p>
-                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1.5">Dokumen Resmi Turnamen (Simulasi)</p>
+                        <p id="bookCoverDate" class="text-xs font-black text-slate-800">Jadwal belum dikonfirmasi</p>
+                        <p id="bookCoverLocation" class="text-[11px] font-bold text-slate-500">Lokasi belum dikonfirmasi</p>
+                        <p id="bookCoverLanes" class="text-[10px] font-black text-slate-400 uppercase tracking-widest pt-1.5 border-t border-slate-100">Dokumen Resmi Turnamen</p>
                     </div>
                 </div>
 
-                <!-- Compact 3-Tier Sponsor Cover -->
-                <div class="w-full flex flex-col items-center gap-3 pt-2">
+                <!-- 3-Tier Sponsor Cover -->
+                <div class="w-full flex flex-col items-center gap-3.5 pt-2">
                     <div id="bookCoverMainSponsor" class="w-full max-w-lg mx-auto hidden"></div>
 
                     <div class="w-full flex flex-col items-center gap-1.5">
-                        <p id="bookCoverSpecialLabel" class="text-[9px] font-black uppercase tracking-widest text-slate-400">Special Event Partners</p>
+                        <p id="bookCoverSpecialLabel" class="text-[9px] font-black uppercase tracking-widest text-slate-400 hidden">Special Event Partners</p>
                         <div id="bookCoverSponsors" class="flex items-center justify-center gap-4 flex-wrap"></div>
                     </div>
 
@@ -176,59 +285,195 @@
             <div id="bookHeatsContainer" class="space-y-5"></div>
         </section>
 
-        <!-- ==================== VIEW 2: MEDAL TALLY ==================== -->
-        <section id="simPanelMedal" class="hidden space-y-4 max-w-4xl mx-auto">
-            <!-- Header Event -->
-            <div class="bg-gradient-to-r from-blue-950 to-slate-900 text-white rounded-2xl p-5 shadow-sm">
-                <span class="inline-block px-2.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase tracking-wider mb-1">
-                    🏅 SIMULASI MEDAL STANDINGS
-                </span>
-                <h2 id="medalEventTitle" class="text-lg font-black uppercase">NAMA EVENT</h2>
-                <p id="medalEventMeta" class="text-xs text-slate-300 mt-0.5">Lokasi & Tanggal</p>
-            </div>
-
-            <!-- Bar Sponsor (Main Sponsor & Official Event Partners) -->
-            <div id="medalPartnerWrapper"></div>
-
-            <!-- Tabel Klasemen Kontingen -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                    <h3 class="text-xs font-black uppercase text-slate-800">Klasemen Kontingen / Klub Terdaftar</h3>
-                    <span id="medalKontingenCount" class="text-[11px] font-bold text-slate-500">0 Kontingen</span>
+        <!-- ==================== VIEW 2: HANDBOOK KLUB (event-handbook.js) ==================== -->
+        <section id="simPanelHandbook" class="hidden space-y-5 max-w-4xl mx-auto">
+            <!-- Kontrol Pilih Klub Preview -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 flex-wrap flex-1 min-w-[220px]">
+                    <span id="simHandbookClubBadge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black uppercase">0 Klub Terdaftar</span>
+                    <select id="simHandbookClubSelect" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-900 outline-none focus:border-blue-500">
+                        <option value="">-- Pilih Klub / Sekolah Kontingen --</option>
+                    </select>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase">
-                                <th class="py-2.5 px-3 text-center w-12">Pos</th>
-                                <th class="py-2.5 px-3">Kontingen / Sekolah</th>
-                                <th class="py-2.5 px-2 text-center">Atlet</th>
-                                <th class="py-2.5 px-2 text-center">🥇</th>
-                                <th class="py-2.5 px-2 text-center">🥈</th>
-                                <th class="py-2.5 px-2 text-center">🥉</th>
-                                <th class="py-2.5 px-3 text-center">Total</th>
-                            </tr>
-                        </thead>
-                        <tbody id="simTbodyKontingen" class="divide-y divide-slate-100"></tbody>
-                    </table>
+                <label class="inline-flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer shrink-0">
+                    <input type="checkbox" id="simHandbookHideSponsor" class="rounded text-slate-900">
+                    <span>Sembunyikan logo sponsor</span>
+                </label>
+            </div>
+            <p id="simHandbookStatusInfo" class="text-[11px] font-bold text-slate-500 px-1"></p>
+
+            <!-- Output A4 Handbook Klub -->
+            <div id="simHandbookArea" class="space-y-5"></div>
+        </section>
+
+        <!-- ==================== VIEW 3: MEDAL TALLY (event-medal.js) ==================== -->
+        <section id="simPanelMedal" class="hidden max-w-4xl mx-auto">
+            <div class="rounded-2xl overflow-hidden border border-slate-300 shadow-md bg-slate-100">
+                <!-- Header Biru Gelap -->
+                <div class="bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 text-white px-4 sm:px-5 py-4 flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap mb-1.5">
+                            <span id="medalLiveStatusPill" class="inline-flex items-center gap-1.5 bg-blue-500/25 text-blue-100 border border-blue-400/30 text-[10px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wider">
+                                ⏳ Pre-Race / Idle Lineup
+                            </span>
+                        </div>
+                        <h2 id="medalEventName" class="text-lg sm:text-xl font-black uppercase leading-tight">NAMA EVENT</h2>
+                        <p id="medalEventMeta" class="text-[11px] text-blue-200/90 font-semibold mt-0.5">Lokasi & Tanggal</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" id="medalNavToResult" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-white cursor-pointer">Live Result</button>
+                        <span class="px-2.5 py-1.5 rounded-lg bg-amber-400/20 border border-amber-300/30 text-[10px] font-black text-amber-200">Medal Tally</span>
+                    </div>
+                </div>
+
+                <!-- Sticky Sponsor Bar (MAIN statis di kiri + Marquee di kanan) -->
+                <div id="medalStickySponsorBar" class="hidden bg-white border-b border-slate-200 shadow-xs">
+                    <div id="medalStickySponsorContent" class="flex items-center w-full overflow-hidden"></div>
+                </div>
+
+                <!-- Body Konten Medal Tally -->
+                <div class="p-3 sm:p-5 space-y-4">
+                    <!-- 5 Stat Cards -->
+                    <div class="grid grid-cols-5 gap-2 text-center">
+                        <div class="bg-white rounded-xl border border-amber-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-amber-600 block leading-none" id="medalStatTotalGold">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">🥇 Emas</span>
+                        </div>
+                        <div class="bg-white rounded-xl border border-slate-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-slate-700 block leading-none" id="medalStatTotalSilver">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">🥈 Perak</span>
+                        </div>
+                        <div class="bg-white rounded-xl border border-orange-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-orange-700 block leading-none" id="medalStatTotalBronze">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">🥉 Perunggu</span>
+                        </div>
+                        <div class="bg-white rounded-xl border border-blue-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-blue-900 block leading-none" id="medalStatTotalKontingen">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">Klub</span>
+                        </div>
+                        <div class="bg-white rounded-xl border border-emerald-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-emerald-700 block leading-none" id="medalStatTotalAtlet">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">Atlet</span>
+                        </div>
+                    </div>
+
+                    <!-- Idle Notice Banner -->
+                    <div id="medalIdleNoticeBanner" class="bg-blue-50 border border-blue-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <p class="text-blue-900 font-semibold text-[11px]">
+                            ⏳ <strong>Pre-Race Lineup:</strong> Menampilkan daftar kontingen & atlet terdaftar sebelum hasil medali dipublish wasit.
+                        </p>
+                        <button type="button" id="medalBtnToggleIdleSort" class="px-2.5 py-1 rounded-lg bg-white border border-blue-300 text-blue-800 text-[10px] font-black cursor-pointer shrink-0">
+                            🎲 Acak Posisi
+                        </button>
+                    </div>
+
+                    <!-- Toolbar Tab + Search + Sort -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-1 bg-slate-200/80 p-1 rounded-xl w-full sm:w-auto">
+                            <button type="button" id="medalTabKontingen" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-black bg-white text-blue-950 shadow-sm transition cursor-pointer">
+                                Kontingen (<span id="medalCountKontingen">0</span>)
+                            </button>
+                            <button type="button" id="medalTabIndividu" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer">
+                                Individu (<span id="medalCountIndividu">0</span>)
+                            </button>
+                            <button type="button" id="medalTabRincian" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer">
+                                Rincian
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="medalSearchInput" placeholder="Cari klub / atlet / nomor..." class="flex-1 sm:w-48 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none focus:border-blue-500">
+                            <button type="button" id="medalBtnSortToolbar" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-black text-slate-700 cursor-pointer shrink-0">
+                                👥 Urut: Peserta Terbanyak
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel Kontingen -->
+                    <div id="medalPanelKontingen" class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase">
+                                        <th class="py-2.5 px-3 text-center w-12">Pos</th>
+                                        <th class="py-2.5 px-3">Kontingen / Sekolah</th>
+                                        <th class="py-2.5 px-2 text-center">Atlet</th>
+                                        <th class="py-2.5 px-2 text-center">🥇</th>
+                                        <th class="py-2.5 px-2 text-center">🥈</th>
+                                        <th class="py-2.5 px-2 text-center">🥉</th>
+                                        <th class="py-2.5 px-3 text-center">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="medalTbodyKontingen" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Panel Individu -->
+                    <div id="medalPanelIndividu" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase">
+                                        <th class="py-2.5 px-3 text-center w-12">Pos</th>
+                                        <th class="py-2.5 px-3">Nama Atlet & Klub</th>
+                                        <th class="py-2.5 px-2 text-center">No.</th>
+                                        <th class="py-2.5 px-2 text-center">🥇</th>
+                                        <th class="py-2.5 px-2 text-center">🥈</th>
+                                        <th class="py-2.5 px-2 text-center">🥉</th>
+                                        <th class="py-2.5 px-3 text-center">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="medalTbodyIndividu" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Panel Rincian Per Nomor -->
+                    <div id="medalPanelRincian" class="hidden space-y-3"></div>
                 </div>
             </div>
         </section>
 
-        <!-- ==================== VIEW 3: LIVE RESULT BAYANGAN ==================== -->
-        <section id="simPanelResult" class="hidden space-y-4 max-w-4xl mx-auto">
-            <div class="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between gap-3">
-                <div>
-                    <span class="text-[10px] font-black text-cyan-400 uppercase tracking-widest">⏱️ LIVE RESULT BAYANGAN</span>
-                    <h2 id="resultEventTitle" class="text-sm sm:text-base font-black uppercase">NAMA EVENT</h2>
+        <!-- ==================== VIEW 4: LIVE RESULT (result.js) ==================== -->
+        <section id="simPanelResult" class="hidden max-w-4xl mx-auto">
+            <div class="rounded-2xl overflow-hidden border border-slate-300 shadow-md bg-slate-100">
+                <!-- Header Live Result -->
+                <div class="bg-slate-900 text-white px-4 sm:px-5 py-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-black text-emerald-400 uppercase tracking-widest">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                LIVE RESULT
+                            </span>
+                            <h2 id="resultHeaderEventName" class="text-sm sm:text-base font-black uppercase truncate">NAMA EVENT</h2>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" id="resultNavToMedal" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-amber-300 border border-slate-700 cursor-pointer">🏅 Medal</button>
+                            <span class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-[10px] font-mono font-black text-emerald-300 border border-slate-700">Auto 30s</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-2.5">
+                        <div class="h-full bg-emerald-400 w-3/4"></div>
+                    </div>
                 </div>
-                <span class="text-[11px] font-bold text-slate-300">Sticky Bar + Weighted Slot Per-Seri/Heat</span>
+
+                <!-- Sticky Sponsor Bar (MAIN statis di kiri + Marquee di kanan) -->
+                <div id="resultStickySponsorBar" class="hidden bg-white border-b border-slate-200 shadow-xs">
+                    <div id="resultStickySponsorContent" class="flex items-center w-full overflow-hidden"></div>
+                </div>
+
+                <!-- Filter Nomor Lomba & Container Hasil -->
+                <div class="p-3 sm:p-5 space-y-4">
+                    <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center gap-2 shadow-2xs">
+                        <label for="resultSelectEvent" class="text-[10px] font-black text-slate-500 uppercase tracking-wider shrink-0">Filter Nomor Lomba:</label>
+                        <select id="resultSelectEvent" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 outline-none focus:border-blue-500">
+                            <option value="ALL">-- Semua Nomor Lomba --</option>
+                        </select>
+                    </div>
+
+                    <div id="resultContainer" class="space-y-5"></div>
+                </div>
             </div>
-
-            <!-- Sticky Sponsor Bar Preview -->
-            <div id="resultStickySponsorBar" class="hidden bg-white rounded-xl border border-slate-200 shadow-xs px-3 py-2 flex items-center justify-center gap-3 overflow-x-auto"></div>
-
-            <div id="resultHeatsContainer" class="space-y-4"></div>
         </section>
 
     </main>
