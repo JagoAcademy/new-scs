@@ -173,11 +173,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (isEventPro) {
             statLayananText.innerText = "🌟 EVENT PRO";
-            statLayananText.className = "text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-amber-600 uppercase mt-1";
+            statLayananText.className = "text-base sm:text-lg xl:text-lg 2xl:text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-amber-600 uppercase mt-1 whitespace-nowrap";
             if (btnNavUpgrade) btnNavUpgrade.classList.add('hidden');
         } else {
             statLayananText.innerText = "FREE (MAX 500 LINT)";
-            statLayananText.className = "text-base md:text-xl font-black text-blue-600 dark:text-blue-400 uppercase mt-1";
+            statLayananText.className = "text-sm sm:text-base font-black text-blue-600 dark:text-blue-400 uppercase mt-1 leading-tight";
             if (btnNavUpgrade) {
                 btnNavUpgrade.classList.remove('hidden');
                 btnNavUpgrade.onclick = () => document.getElementById('modalUpgrade').classList.remove('hidden');
@@ -1750,7 +1750,7 @@ function updateSummaryCardKuota(rows) {
     const limitedRows = rows.filter(r => r.kuota > 0);
     if (limitedRows.length === 0) {
         mainEl.innerText = 'TANPA BATAS';
-        mainEl.className = 'text-base md:text-lg font-black text-emerald-600 dark:text-emerald-400 uppercase mt-1';
+        mainEl.className = 'text-base md:text-lg font-black text-emerald-600 dark:text-emerald-400 uppercase mt-1 whitespace-nowrap';
         subEl.innerText = 'Semua nomor kuota bebas';
         return;
     }
@@ -1761,15 +1761,15 @@ function updateSummaryCardKuota(rows) {
 
     if (fullCount > 0) {
         mainEl.innerText = `${fullCount} SLOT PENUH`;
-        mainEl.className = 'text-base md:text-lg font-black text-red-600 dark:text-red-400 uppercase mt-1';
+        mainEl.className = 'text-base md:text-lg font-black text-red-600 dark:text-red-400 uppercase mt-1 whitespace-nowrap';
         subEl.innerText = `Sisa ${totalSisa} slot di ${limitedRows.length} kategori`;
     } else if (lowCount > 0) {
         mainEl.innerText = `${lowCount} MENIPIS`;
-        mainEl.className = 'text-base md:text-lg font-black text-amber-600 dark:text-amber-400 uppercase mt-1';
+        mainEl.className = 'text-base md:text-lg font-black text-amber-600 dark:text-amber-400 uppercase mt-1 whitespace-nowrap';
         subEl.innerText = `Total sisa ${totalSisa} slot tersedia`;
     } else {
         mainEl.innerText = `${totalSisa} SLOT SISA`;
-        mainEl.className = 'text-base md:text-lg font-black text-cyan-700 dark:text-cyan-400 uppercase mt-1';
+        mainEl.className = 'text-base md:text-lg font-black text-cyan-700 dark:text-cyan-400 uppercase mt-1 whitespace-nowrap';
         subEl.innerText = `Dari ${limitedRows.length} kategori berkuota`;
     }
 }
