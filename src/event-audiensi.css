@@ -10,6 +10,7 @@
   --ok: #10b981;
   --warn: #f59e0b;
   --danger: #ef4444;
+  --purple: #a855f7;
   --radius: 14px;
 }
 
@@ -65,6 +66,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .btn-ok { background: rgba(16,185,129,.18); border-color: var(--ok); color: #a7f3d0; }
 .btn-warn { background: rgba(245,158,11,.18); border-color: var(--warn); color: #fde68a; }
 .btn-danger { background: rgba(239,68,68,.16); border-color: var(--danger); color: #fecaca; }
+.btn-purple { background: rgba(168,85,247,.18); border-color: var(--purple); color: #e9d5ff; }
+.active-choice { box-shadow: 0 0 0 2px currentColor; }
 .btn-sm { min-height: 34px; padding: 5px 10px; font-size: .82rem; border-radius: 8px; }
 
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; font-size: .75rem; font-weight: 700; letter-spacing: .02em; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
@@ -72,11 +75,29 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .badge-tm_draft { background: rgba(148,163,184,.16); color: #e2e8f0; border-color: rgba(148,163,184,.4); }
 .badge-tm_live { background: rgba(16,185,129,.18); color: #6ee7b7; border-color: rgba(16,185,129,.45); }
 .badge-tm_final { background: rgba(245,158,11,.2); color: #fcd34d; border-color: rgba(245,158,11,.5); }
+.badge-venue { background: rgba(168,85,247,.2); color: #e9d5ff; border-color: rgba(168,85,247,.5); }
 .badge-pending { background: rgba(245,158,11,.16); color: #fde68a; }
 .badge-dijawab { background: rgba(14,165,233,.18); color: #bae6fd; }
 .badge-disepakati, .badge-selesai { background: rgba(16,185,129,.2); color: #a7f3d0; }
+.badge-revisi_biaya { background: rgba(245,158,11,.22); color: #fde68a; border-color: rgba(245,158,11,.5); }
+.badge-catatan_lain { background: rgba(168,85,247,.22); color: #e9d5ff; border-color: rgba(168,85,247,.5); }
 .badge-ditolak { background: rgba(239,68,68,.2); color: #fecaca; }
 .badge-tindak_lanjut { background: rgba(168,85,247,.2); color: #e9d5ff; }
+
+.money-pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 99px; font-size: .76rem; font-weight: 800; background: rgba(14,165,233,.16); color: #7dd3fc; border: 1px solid rgba(14,165,233,.4); }
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.kpi-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.kpi-lbl { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; }
+.kpi-val { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+.venue-resp-box { margin-top: 8px; border-radius: 10px; padding: 10px 12px; font-size: .92rem; border: 1px solid var(--border); background: rgba(148,163,184,.09); }
+.venue-resp-box.setuju { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.45); }
+.venue-resp-box.ubah_biaya { background: rgba(245,158,11,.13); border-color: rgba(245,158,11,.5); }
+.venue-resp-box.lainnya { background: rgba(168,85,247,.13); border-color: rgba(168,85,247,.5); }
+
+.sig-pad-wrap { background: #fff; border: 2px dashed #64748b; border-radius: 12px; overflow: hidden; max-width: 560px; }
+canvas.sig-pad { display: block; width: 100%; height: auto; aspect-ratio: 560 / 200; touch-action: none; cursor: crosshair; }
+.sig-preview { display: block; max-width: 280px; max-height: 92px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px; object-fit: contain; }
 
 .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
 .tab-btn { white-space: nowrap; min-height: 38px; padding: 7px 13px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
@@ -114,7 +135,7 @@ table.data th { color: var(--muted); font-weight: 700; font-size: .8rem; text-tr
 .hidden { display: none !important; }
 .empty { text-align: center; padding: 24px 12px; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
 
-/* Print Berita Acara A4 */
+/* Print Berita Acara & Terms Venue A4 */
 body.print-mode { background: #e2e8f0; color: #0f172a; }
 .print-toolbar { position: sticky; top: 0; z-index: 50; background: #0f172a; color: #fff; padding: 10px 14px; display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
 .paper { max-width: 210mm; min-height: 297mm; margin: 16px auto; background: #fff; color: #0f172a; padding: 16mm 15mm; box-shadow: 0 10px 30px rgba(0,0,0,.2); border-radius: 4px; }
@@ -131,8 +152,12 @@ table.ba-table th { background: #f1f5f9; font-weight: 700; }
 table.ba-meta { width: 100%; border-collapse: collapse; font-size: .88rem; margin-bottom: 10px; }
 table.ba-meta td { padding: 3px 6px; vertical-align: top; }
 .sign-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; page-break-inside: avoid; break-inside: avoid; }
+.sign-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-top: 20px; page-break-inside: avoid; break-inside: avoid; }
+@media (max-width: 640px) { .sign-grid-2 { grid-template-columns: 1fr; } }
 .sign-box { text-align: center; font-size: .84rem; page-break-inside: avoid; }
 .sign-space { height: 64px; }
+.sign-space-img { height: 74px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
+.sign-img-print { max-height: 68px; max-width: 210px; object-fit: contain; display: block; margin: 0 auto; }
 .page-break { page-break-before: always; break-before: page; }
 .ba-slide-card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; margin-bottom: 10px; page-break-inside: avoid; break-inside: avoid; }
 
@@ -142,4 +167,5 @@ table.ba-meta td { padding: 3px 6px; vertical-align: top; }
   .no-print { display: none !important; }
   .paper { max-width: none; min-height: auto; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }
   .sign-grid { grid-template-columns: repeat(3, 1fr); }
+  .sign-grid-2 { grid-template-columns: repeat(2, 1fr); }
 }

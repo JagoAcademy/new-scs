@@ -3,20 +3,29 @@ import {
   supabase,
   STORAGE_BUCKET,
   DEFAULT_SIGNERS,
+  DEFAULT_VENUE_SIGNERS,
   TEMPLATE_AUDIENSI,
   TEMPLATE_TM,
+  TEMPLATE_VENUE,
+  detectDeckMode,
   esc,
   safeUrl,
+  safeSigUrl,
   slugify,
+  formatRupiah,
+  parseRupiah,
   fmtDateTime,
   fmtTimeShort,
   fmtDateInput,
   toIsoWib,
+  modeBadge,
   stageBadge,
   statusBadge,
   qrImgUrl,
   toast,
   copyText,
+  computeVenueTotals,
+  setupSignaturePad,
 } from './event-audiensi-common.js';
 
 const state = {
@@ -32,7 +41,10 @@ const state = {
   slidesDraft: [],
   signersDraft: [],
   attachmentsDraft: [],
+  venueSignDraft: {},
+  venuePinDraft: '',
   presentIdx: 0,
+  panitiaPad: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -131,16 +143,19 @@ function renderDeckList() {
     el.innerHTML = `<div class="empty small">Belum ada deck.</div>`;
     return;
   }
-  el.innerHTML = state.decks.map((d) => `
-    <button type="button" class="deck-item ${state.activeDeck?.id === d.id && !state.isCreating ? 'active' : ''}" data-id="${esc(d.id)}">
-      <div style="font-weight:700;margin-bottom:4px;">${esc(d.title)}</div>
-      <div class="row" style="gap:6px;">
-        ${stageBadge(d.stage)}
-        <span class="badge">${d.is_published ? 'Publik' : 'Draft'}</span>
-      </div>
-      <div class="small muted" style="margin-top:4px;">${esc(d.slug)}</div>
-    </button>
-  `).join('');
+  el.innerHTML = state.decks.map((d) => {
+    const mode = detectDeckMode(d);
+    return `
+      <button type="button" class="deck-item ${state.activeDeck?.id === d.id && !state.isCreating ? 'active' : ''}" data-id="${esc(d.id)}">
+        <div style="font-weight:700;margin-bottom:4px;">${esc(d.title)}</div>
+        <div class="row" style="gap:6px;">
+          ${mode === 'venue_terms' ? modeBadge('venue_terms') : stageBadge(d.stage, mode)}
+          <span class="badge">${d.is_published ? 'Publik' : 'Draft'}</span>
+        </div>
+        <div class="small muted" style="margin-top:4px;">${esc(d.slug)}</div>
+      </button>
+    `;
+  }).join('');
   el.querySelectorAll('.deck-item').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const deck = state.decks.find((x) => x.id === btn.dataset.id);
@@ -155,6 +170,7 @@ function startNewDeck() {
     id: null,
     slug: '',
     title: '',
+    deck_mode: 'audiensi',
     stage: 'audiensi',
     event_name: '',
     instansi_tujuan: '',
@@ -164,15 +180,20 @@ function startNewDeck() {
     ringkasan: '',
     attendance_open: false,
     qa_open: false,
+    venue_open: false,
+    venue_pin_required: false,
     is_published: false,
     slides_json: JSON.parse(JSON.stringify(TEMPLATE_AUDIENSI)),
     signers_json: JSON.parse(JSON.stringify(DEFAULT_SIGNERS)),
     attachments_json: [],
+    venue_sign_json: {},
     locked_at: null,
   };
   state.slidesDraft = JSON.parse(JSON.stringify(state.activeDeck.slides_json));
   state.signersDraft = JSON.parse(JSON.stringify(state.activeDeck.signers_json));
   state.attachmentsDraft = [];
+  state.venueSignDraft = {};
+  state.venuePinDraft = '';
   state.items = [];
   state.attendance = [];
   renderDeckList();
@@ -180,18 +201,55 @@ function startNewDeck() {
   switchTab('info');
 }
 
+async function loadVenuePin(deckId) {
+  if (!deckId) return '';
+  const { data, error } = await supabase
+    .from('event_audiensi_venue_secrets')
+    .select('pin_code')
+    .eq('deck_id', deckId)
+    .maybeSingle();
+  if (error) return '';
+  return data?.pin_code || '';
+}
+
 async function selectDeck(deck) {
   state.isCreating = false;
   state.activeDeck = deck;
+  const mode = detectDeckMode(deck);
   state.slidesDraft = Array.isArray(deck.slides_json) ? JSON.parse(JSON.stringify(deck.slides_json)) : [];
   state.signersDraft = Array.isArray(deck.signers_json) && deck.signers_json.length
     ? JSON.parse(JSON.stringify(deck.signers_json))
-    : JSON.parse(JSON.stringify(DEFAULT_SIGNERS));
+    : JSON.parse(JSON.stringify(mode === 'venue_terms' ? DEFAULT_VENUE_SIGNERS : DEFAULT_SIGNERS));
   state.attachmentsDraft = Array.isArray(deck.attachments_json) ? JSON.parse(JSON.stringify(deck.attachments_json)) : [];
+  state.venueSignDraft = deck.venue_sign_json && typeof deck.venue_sign_json === 'object'
+    ? JSON.parse(JSON.stringify(deck.venue_sign_json))
+    : {};
+  state.venuePinDraft = mode === 'venue_terms' ? await loadVenuePin(deck.id) : '';
+  state.itemFilter = 'all';
+
   renderDeckList();
   renderWorkspaceHeader();
   await Promise.all([loadItems(), loadAttendance()]);
-  renderActiveTab();
+  if (mode === 'venue_terms' && state.activeTab === 'attendance') {
+    state.activeTab = 'items';
+  }
+  switchTab(state.activeTab);
+}
+
+function syncAdminTabLabels(mode) {
+  const isVenue = mode === 'venue_terms';
+  const map = {
+    info: 'Info & Kontrol',
+    slides: isVenue ? 'Slide T&C' : 'Slide Materi',
+    items: isVenue ? 'Klausul & Respon' : 'Q&A & Keputusan',
+    attendance: 'Daftar Hadir',
+    docs: isVenue ? 'TTD 2 Pihak & File' : 'TTD & Lampiran',
+  };
+  document.querySelectorAll('#admin-tabs .tab-btn').forEach((b) => {
+    const t = b.dataset.tab;
+    if (map[t]) b.textContent = map[t];
+    if (t === 'attendance') b.classList.toggle('hidden', isVenue);
+  });
 }
 
 function renderWorkspaceHeader() {
@@ -201,20 +259,31 @@ function renderWorkspaceHeader() {
     $('deck-editor').classList.add('hidden');
     return;
   }
+  const mode = detectDeckMode(d);
+  const isVenue = mode === 'venue_terms';
+  syncAdminTabLabels(mode);
+
   $('no-deck').classList.add('hidden');
   $('deck-editor').classList.remove('hidden');
   $('ws-title').textContent = state.isCreating ? 'Buat Deck Baru' : d.title;
   $('ws-meta').innerHTML = state.isCreating
     ? `<span class="badge">Belum disimpan</span>`
-    : `${stageBadge(d.stage)}
+    : `${modeBadge(mode)}
+       ${stageBadge(d.stage, mode)}
        <span class="badge">${d.is_published ? 'Dipublikasi' : 'Draft Privat'}</span>
-       <span class="badge">Absen: ${d.attendance_open ? 'Buka' : 'Tutup'}</span>
-       <span class="badge">Q&A: ${d.qa_open ? 'Buka' : 'Tutup'}</span>
+       ${isVenue
+         ? `<span class="badge">Portal Venue: ${d.venue_open ? 'Buka' : 'Tutup'}</span>
+            ${d.venue_pin_required ? `<span class="badge badge-pending">PIN Aktif</span>` : ''}`
+         : `<span class="badge">Absen: ${d.attendance_open ? 'Buka' : 'Tutup'}</span>
+            <span class="badge">Q&A: ${d.qa_open ? 'Buka' : 'Tutup'}</span>`}
        ${d.locked_at ? `<span class="badge badge-tm_final">Terkunci: ${esc(fmtTimeShort(d.locked_at))}</span>` : ''}`;
 
   const disableLinks = state.isCreating || !d.slug;
   $('btn-qr').disabled = disableLinks;
+  $('btn-qr').textContent = isVenue ? 'QR Venue' : 'QR Peserta';
   $('btn-present').disabled = !state.slidesDraft.length;
+  $('btn-open-client').textContent = isVenue ? 'Portal Venue' : 'Halaman Peserta';
+  $('btn-open-print').textContent = isVenue ? 'Cetak T&C (2 TTD)' : 'Berita Acara PDF';
   $('btn-open-client').classList.toggle('hidden', disableLinks);
   $('btn-open-print').classList.toggle('hidden', disableLinks);
   if (!disableLinks) {
@@ -225,7 +294,7 @@ function renderWorkspaceHeader() {
 
 function switchTab(tab) {
   state.activeTab = tab;
-  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('#admin-tabs .tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${tab}`));
   renderActiveTab();
 }
@@ -241,35 +310,47 @@ function renderActiveTab() {
 
 function renderTabInfo() {
   const d = state.activeDeck;
+  const mode = detectDeckMode(d);
+  const isVenue = mode === 'venue_terms';
   const el = $('tab-info');
   el.innerHTML = `
     <div class="row between" style="margin-bottom:10px;">
-      <h3 style="margin:0;">Pengaturan Deck &amp; Berita Acara</h3>
+      <h3 style="margin:0;">Pengaturan Deck &amp; Dokumen</h3>
       <div class="row">
         <button type="button" id="tpl-aud" class="btn-sm">Template Audiensi</button>
         <button type="button" id="tpl-tm" class="btn-sm">Template TM</button>
+        <button type="button" id="tpl-venue" class="btn-sm btn-purple">Template Venue T&amp;C</button>
       </div>
     </div>
     <form id="deck-form">
-      <div class="grid-2">
+      <div class="grid-3">
+        <label class="field">Tipe Deck / Portal
+          <select id="f-mode">
+            <option value="audiensi" ${mode === 'audiensi' ? 'selected' : ''}>Audiensi</option>
+            <option value="tm" ${mode === 'tm' ? 'selected' : ''}>Technical Meeting (TM)</option>
+            <option value="venue_terms" ${mode === 'venue_terms' ? 'selected' : ''}>Venue Terms &amp; Conditions</option>
+          </select>
+        </label>
         <label class="field">Judul Deck *
-          <input id="f-title" required value="${esc(d.title)}" placeholder="Technical Meeting Narita Cup 2027" />
+          <input id="f-title" required value="${esc(d.title)}" placeholder="${isVenue ? 'Terms & Conditions Venue Narita 2027' : 'Technical Meeting Narita Cup 2027'}" />
         </label>
         <label class="field">Slug URL * (huruf kecil, tanpa spasi)
-          <input id="f-slug" required value="${esc(d.slug)}" placeholder="tm-n3lsc-2027" />
+          <input id="f-slug" required value="${esc(d.slug)}" placeholder="${isVenue ? 'venue-narita-2027' : 'tm-n3lsc-2027'}" />
         </label>
+      </div>
+      <div class="grid-2">
         <label class="field">Nama Event
           <input id="f-event-name" value="${esc(d.event_name)}" placeholder="Narita 3 Lanes Swimming Cup 2027" />
         </label>
-        <label class="field">Instansi / Peserta Tujuan
-          <input id="f-instansi" value="${esc(d.instansi_tujuan)}" placeholder="Pelatih, Official Klub & Venue" />
+        <label class="field">${isVenue ? 'Pihak Venue / PIC Tujuan' : 'Instansi / Peserta Tujuan'}
+          <input id="f-instansi" value="${esc(d.instansi_tujuan)}" placeholder="${isVenue ? 'Manajemen Hotel Narita / Kak Rani' : 'Pelatih, Official Klub & Venue'}" />
         </label>
         <label class="field">Tahap / Stage
           <select id="f-stage">
-            <option value="audiensi" ${d.stage === 'audiensi' ? 'selected' : ''}>Audiensi</option>
-            <option value="tm_draft" ${d.stage === 'tm_draft' ? 'selected' : ''}>TM Draft</option>
-            <option value="tm_live" ${d.stage === 'tm_live' ? 'selected' : ''}>TM Live</option>
-            <option value="tm_final" ${d.stage === 'tm_final' ? 'selected' : ''}>TM Final (Terkunci)</option>
+            <option value="audiensi" ${d.stage === 'audiensi' ? 'selected' : ''}>Audiensi / Draft Awal</option>
+            <option value="tm_draft" ${d.stage === 'tm_draft' ? 'selected' : ''}>Draft</option>
+            <option value="tm_live" ${d.stage === 'tm_live' ? 'selected' : ''}>Live / Aktif</option>
+            <option value="tm_final" ${d.stage === 'tm_final' ? 'selected' : ''}>Final (Terkunci)</option>
           </select>
         </label>
         <label class="field">Tanggal &amp; Jam (WIB)
@@ -278,27 +359,49 @@ function renderTabInfo() {
         <label class="field">Venue / Lokasi
           <input id="f-venue" value="${esc(d.venue)}" placeholder="Narita Hotel Surabaya" />
         </label>
-        <label class="field">Nomor Berita Acara
-          <input id="f-nomor-ba" value="${esc(d.no_berita_acara)}" placeholder="BA-TM/F1SWIM/001/I/2027" />
+        <label class="field">Nomor Dokumen / Berita Acara
+          <input id="f-nomor-ba" value="${esc(d.no_berita_acara)}" placeholder="${isVenue ? 'TNC-VENUE/F1SWIM/001/I/2027' : 'BA-TM/F1SWIM/001/I/2027'}" />
         </label>
       </div>
-      <label class="field">Ringkasan Pertemuan
-        <textarea id="f-ringkasan" placeholder="Pokok pembahasan utama dan tujuan pertemuan...">${esc(d.ringkasan)}</textarea>
+      <label class="field">Ringkasan Pertemuan / Ketentuan Umum
+        <textarea id="f-ringkasan" placeholder="Pokok pembahasan utama dan ruang lingkup kesepakatan...">${esc(d.ringkasan)}</textarea>
       </label>
-      <div class="grid-3 card-soft" style="margin-bottom:12px;">
+
+      <div id="flags-meeting" class="grid-3 card-soft ${isVenue ? 'hidden' : ''}" style="margin-bottom:12px;">
         <label class="check-row"><input type="checkbox" id="f-published" ${d.is_published ? 'checked' : ''} /> Publikasikan Halaman</label>
         <label class="check-row"><input type="checkbox" id="f-att-open" ${d.attendance_open ? 'checked' : ''} /> Buka Absen QR</label>
         <label class="check-row"><input type="checkbox" id="f-qa-open" ${d.qa_open ? 'checked' : ''} /> Buka Tanya Panitia (Q&amp;A)</label>
       </div>
+
+      <div id="flags-venue" class="card-soft ${isVenue ? '' : 'hidden'}" style="margin-bottom:12px;border-color:rgba(168,85,247,.45);">
+        <div class="grid-3" style="align-items:end;">
+          <label class="check-row"><input type="checkbox" id="f-published-v" ${d.is_published ? 'checked' : ''} /> Publikasikan Portal Venue</label>
+          <label class="check-row"><input type="checkbox" id="f-venue-open" ${d.venue_open ? 'checked' : ''} /> Buka Respon &amp; TTD Venue</label>
+          <label class="field" style="margin:0;">PIN Akses Venue (opsional, kosong = bebas)
+            <input id="f-venue-pin" value="${esc(state.venuePinDraft)}" placeholder="Misal: 2027 atau NRT88" autocomplete="off" />
+          </label>
+        </div>
+        <div class="small muted" style="margin-top:6px;">Jika PIN diisi, pihak venue wajib memasukkannya saat mengirim respon biaya atau tanda tangan. PIN disimpan privat dan tidak tampil di query publik.</div>
+      </div>
+
       <div class="row between">
         <div class="row">
           <button type="submit" class="btn-primary">Simpan Deck</button>
-          ${!state.isCreating ? `<button type="button" id="btn-toggle-lock" class="btn-warn">${d.locked_at ? 'Buka Kunci Final' : 'Kunci TM Final'}</button>` : ''}
+          ${!state.isCreating ? `<button type="button" id="btn-toggle-lock" class="btn-warn">${d.locked_at ? 'Buka Kunci Final' : 'Kunci Final'}</button>` : ''}
         </div>
         ${!state.isCreating ? `<button type="button" id="btn-delete-deck" class="btn-danger">Hapus Deck</button>` : ''}
       </div>
     </form>
   `;
+
+  const syncModeUI = () => {
+    const v = $('f-mode').value === 'venue_terms';
+    $('flags-meeting').classList.toggle('hidden', v);
+    $('flags-venue').classList.toggle('hidden', !v);
+    if (v) $('f-published-v').checked = $('f-published').checked;
+    else $('f-published').checked = $('f-published-v').checked;
+  };
+  $('f-mode').addEventListener('change', syncModeUI);
 
   if (state.isCreating) {
     $('f-title').addEventListener('input', () => {
@@ -309,25 +412,49 @@ function renderTabInfo() {
 
   $('tpl-aud').addEventListener('click', () => {
     state.slidesDraft = JSON.parse(JSON.stringify(TEMPLATE_AUDIENSI));
+    $('f-mode').value = 'audiensi';
     $('f-stage').value = 'audiensi';
+    syncModeUI();
     toast('Template Audiensi dimuat ke draft slide. Klik Simpan Deck.');
     renderWorkspaceHeader();
   });
 
   $('tpl-tm').addEventListener('click', () => {
     state.slidesDraft = JSON.parse(JSON.stringify(TEMPLATE_TM));
+    $('f-mode').value = 'tm';
     $('f-stage').value = 'tm_draft';
+    syncModeUI();
     toast('Template TM dimuat ke draft slide. Klik Simpan Deck.');
+    renderWorkspaceHeader();
+  });
+
+  $('tpl-venue').addEventListener('click', () => {
+    state.slidesDraft = JSON.parse(JSON.stringify(TEMPLATE_VENUE));
+    $('f-mode').value = 'venue_terms';
+    $('f-stage').value = 'tm_live';
+    $('f-venue-open').checked = true;
+    $('f-published-v').checked = true;
+    if (state.signersDraft.length === 3 && state.signersDraft.every((s) => !s.name)) {
+      state.signersDraft = JSON.parse(JSON.stringify(DEFAULT_VENUE_SIGNERS));
+    }
+    syncModeUI();
+    toast('Template Venue Terms & Conditions dimuat! Klik Simpan Deck.');
     renderWorkspaceHeader();
   });
 
   $('deck-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const deckMode = $('f-mode').value;
+    const isVenueForm = deckMode === 'venue_terms';
     const stage = $('f-stage').value;
     const isFinal = stage === 'tm_final';
+    const pinVal = isVenueForm ? $('f-venue-pin').value.trim() : '';
+    const isPublished = isVenueForm ? $('f-published-v').checked : $('f-published').checked;
+
     const payload = {
       title: $('f-title').value.trim(),
       slug: slugify($('f-slug').value.trim()),
+      deck_mode: deckMode,
       event_name: $('f-event-name').value.trim(),
       instansi_tujuan: $('f-instansi').value.trim(),
       stage,
@@ -335,27 +462,43 @@ function renderTabInfo() {
       venue: $('f-venue').value.trim(),
       no_berita_acara: $('f-nomor-ba').value.trim(),
       ringkasan: $('f-ringkasan').value.trim(),
-      is_published: $('f-published').checked,
-      attendance_open: isFinal ? false : $('f-att-open').checked,
-      qa_open: isFinal ? false : $('f-qa-open').checked,
+      is_published: isPublished,
+      attendance_open: (!isVenueForm && !isFinal) ? $('f-att-open').checked : false,
+      qa_open: (!isVenueForm && !isFinal) ? $('f-qa-open').checked : false,
+      venue_open: (isVenueForm && !isFinal) ? $('f-venue-open').checked : false,
+      venue_pin_required: isVenueForm ? Boolean(pinVal) : false,
       locked_at: isFinal ? (d.locked_at || new Date().toISOString()) : null,
       slides_json: state.slidesDraft,
       signers_json: state.signersDraft,
       attachments_json: state.attachmentsDraft,
+      venue_sign_json: state.venueSignDraft,
     };
     if (!payload.title || !payload.slug) return toast('Judul dan slug wajib diisi', true);
 
+    let deckId = d.id;
     if (state.isCreating) {
       const { data, error } = await supabase.from('event_audiensi_decks').insert(payload).select().single();
       if (error) return toast(`Gagal membuat deck: ${error.message}`, true);
-      toast('Deck baru berhasil dibuat');
-      await loadDecks(data.slug);
+      deckId = data.id;
     } else {
       const { error } = await supabase.from('event_audiensi_decks').update(payload).eq('id', d.id);
       if (error) return toast(`Gagal menyimpan: ${error.message}`, true);
-      toast('Perubahan deck tersimpan');
-      await loadDecks(payload.slug);
     }
+
+    if (isVenueForm && deckId) {
+      if (pinVal) {
+        const { error: pinErr } = await supabase
+          .from('event_audiensi_venue_secrets')
+          .upsert({ deck_id: deckId, pin_code: pinVal, updated_at: new Date().toISOString() });
+        if (pinErr) toast(`Deck tersimpan, tapi gagal simpan PIN: ${pinErr.message}`, true);
+      } else {
+        await supabase.from('event_audiensi_venue_secrets').delete().eq('deck_id', deckId);
+      }
+      state.venuePinDraft = pinVal;
+    }
+
+    toast(state.isCreating ? 'Deck baru berhasil dibuat' : 'Perubahan deck tersimpan');
+    await loadDecks(payload.slug);
   });
 
   const lockBtn = $('btn-toggle-lock');
@@ -363,15 +506,15 @@ function renderTabInfo() {
     lockBtn.addEventListener('click', async () => {
       const willLock = !d.locked_at;
       const msg = willLock
-        ? 'Kunci deck menjadi TM Final? Absensi & Q&A publik akan otomatis ditutup.'
-        : 'Buka kunci deck kembali ke status TM Live?';
+        ? 'Kunci dokumen menjadi Final? Semua form publik (Absen/Q&A/Portal Venue) akan otomatis ditutup.'
+        : 'Buka kunci dokumen kembali ke status Live / Aktif?';
       if (!confirm(msg)) return;
       const patch = willLock
-        ? { stage: 'tm_final', locked_at: new Date().toISOString(), attendance_open: false, qa_open: false }
+        ? { stage: 'tm_final', locked_at: new Date().toISOString(), attendance_open: false, qa_open: false, venue_open: false }
         : { stage: 'tm_live', locked_at: null };
       const { error } = await supabase.from('event_audiensi_decks').update(patch).eq('id', d.id);
       if (error) return toast(`Gagal mengubah kunci: ${error.message}`, true);
-      toast(willLock ? 'Deck dikunci sebagai TM Final' : 'Kunci deck dibuka');
+      toast(willLock ? 'Dokumen dikunci sebagai Final' : 'Kunci dokumen dibuka');
       await loadDecks(d.slug);
     });
   }
@@ -379,7 +522,7 @@ function renderTabInfo() {
   const delBtn = $('btn-delete-deck');
   if (delBtn) {
     delBtn.addEventListener('click', async () => {
-      if (!confirm(`Hapus permanen deck "${d.title}" beserta absensi dan itemnya?`)) return;
+      if (!confirm(`Hapus permanen deck "${d.title}" beserta seluruh item dan absensi?`)) return;
       const { error } = await supabase.from('event_audiensi_decks').delete().eq('id', d.id);
       if (error) return toast(`Gagal menghapus: ${error.message}`, true);
       toast('Deck dihapus');
@@ -399,10 +542,11 @@ async function uploadToBucket(file, folderSlug) {
 }
 
 function renderTabSlides() {
+  const isVenue = detectDeckMode(state.activeDeck) === 'venue_terms';
   const el = $('tab-slides');
   el.innerHTML = `
     <div class="row between" style="margin-bottom:10px;">
-      <h3 style="margin:0;">Slide Materi (${state.slidesDraft.length})</h3>
+      <h3 style="margin:0;">${isVenue ? 'Slide Terms & Conditions' : 'Slide Materi'} (${state.slidesDraft.length})</h3>
       <div class="row">
         <button type="button" id="btn-add-slide" class="btn-sm">+ Tambah Slide</button>
         <button type="button" id="btn-save-slides" class="btn-primary btn-sm">Simpan Semua Slide</button>
@@ -425,7 +569,7 @@ function renderTabSlides() {
               <input class="sl-title" value="${esc(s.title)}" />
             </label>
             <label class="field">Kategori
-              <input class="sl-cat" value="${esc(s.category)}" placeholder="Pembuka / Teknis / Operasional" />
+              <input class="sl-cat" value="${esc(s.category)}" placeholder="${isVenue ? 'Jadwal / Biaya / Legal' : 'Pembuka / Teknis / Operasional'}" />
             </label>
           </div>
           <label class="field">Poin-poin (1 baris = 1 poin)
@@ -466,7 +610,7 @@ function renderTabSlides() {
 
   $('btn-add-slide').addEventListener('click', () => {
     syncSlidesFromDom();
-    state.slidesDraft.push({ id: `s-${Date.now()}`, title: 'Slide Baru', category: 'Materi', bullets: [''], image_url: '', caption: '' });
+    state.slidesDraft.push({ id: `s-${Date.now()}`, title: 'Slide Baru', category: isVenue ? 'Terms' : 'Materi', bullets: [''], image_url: '', caption: '' });
     renderTabSlides();
     renderWorkspaceHeader();
   });
@@ -529,43 +673,66 @@ async function loadItems() {
     .eq('deck_id', state.activeDeck.id)
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: true });
-  if (error) return toast(`Gagal memuat Q&A/Keputusan: ${error.message}`, true);
+  if (error) return toast(`Gagal memuat item: ${error.message}`, true);
   state.items = data || [];
 }
 
 function renderTabItems() {
   const el = $('tab-items');
   if (state.isCreating || !state.activeDeck?.id) {
-    el.innerHTML = `<div class="empty">Simpan deck dulu di tab <strong>Info &amp; Kontrol</strong> sebelum menambah Q&amp;A atau keputusan.</div>`;
+    el.innerHTML = `<div class="empty">Simpan deck dulu di tab <strong>Info &amp; Kontrol</strong> sebelum menambah item.</div>`;
     return;
   }
+  const isVenue = detectDeckMode(state.activeDeck) === 'venue_terms';
   const filtered = state.itemFilter === 'all'
     ? state.items
     : state.items.filter((x) => x.item_type === state.itemFilter);
+  const vSum = isVenue ? computeVenueTotals(state.items) : null;
 
   el.innerHTML = `
     <div class="row between" style="margin-bottom:10px;">
-      <h3 style="margin:0;">Q&amp;A, Keputusan Final &amp; Tindak Lanjut (${state.items.length})</h3>
+      <h3 style="margin:0;">${isVenue ? 'Klausul, Request & Respon Venue' : 'Q&A, Keputusan Final & Tindak Lanjut'} (${state.items.length})</h3>
       <button type="button" id="btn-refresh-items" class="btn-sm">Refresh</button>
     </div>
 
+    ${isVenue && vSum.total ? `
+      <div class="kpi-strip" style="margin-bottom:12px;">
+        <div class="kpi-card"><div class="kpi-lbl">Setuju</div><div class="kpi-val" style="color:#6ee7b7;">${vSum.agreed}</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Ubah Biaya</div><div class="kpi-val" style="color:#fcd34d;">${vSum.revised}</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Jawaban Lain</div><div class="kpi-val" style="color:#d8b4fe;">${vSum.other}</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Menunggu</div><div class="kpi-val" style="color:#94a3b8;">${vSum.waiting}</div></div>
+        ${vSum.hasNominal ? `<div class="kpi-card"><div class="kpi-lbl">Est. Akhir</div><div class="kpi-val" style="color:#38bdf8;font-size:.95rem;">${esc(formatRupiah(vSum.totalAkhir))}</div></div>` : ''}
+      </div>
+    ` : ''}
+
     <form id="item-form" class="card-soft" style="margin-bottom:14px;">
       <input type="hidden" id="it-id" value="" />
-      <strong id="it-form-heading">Tambah Item Baru</strong>
+      <strong id="it-form-heading">${isVenue ? 'Tambah Klausul / Request Venue' : 'Tambah Item Baru'}</strong>
       <div class="grid-3" style="margin-top:8px;">
         <label class="field">Tipe
           <select id="it-type">
-            <option value="decision">Keputusan Final (Semula → Menjadi)</option>
-            <option value="action_item">Tindak Lanjut (Action Item)</option>
-            <option value="qa">Tanya Jawab (Q&amp;A)</option>
+            ${isVenue ? `
+              <option value="venue_term">Klausul / Request Venue (Bisa Direspon)</option>
+              <option value="action_item">Tindak Lanjut (Action Item)</option>
+              <option value="decision">Keputusan Final</option>
+              <option value="qa">Tanya Jawab (Q&amp;A)</option>
+            ` : `
+              <option value="decision">Keputusan Final (Semula → Menjadi)</option>
+              <option value="action_item">Tindak Lanjut (Action Item)</option>
+              <option value="qa">Tanya Jawab (Q&amp;A)</option>
+              <option value="venue_term">Klausul / Request Venue</option>
+            `}
           </select>
         </label>
         <label class="field">Kategori
-          <input id="it-kategori" value="Umum" placeholder="Jadwal / Start / Venue / Sertifikat" />
+          <input id="it-kategori" value="${isVenue ? 'Biaya' : 'Umum'}" placeholder="${isVenue ? 'Biaya / Kolam / F&B / Izin' : 'Jadwal / Start / Venue / Sertifikat'}" />
         </label>
         <label class="field">Status
           <select id="it-status">
+            <option value="${isVenue ? 'pending' : 'disepakati'}">${isVenue ? 'Menunggu Respon' : 'Disepakati'}</option>
             <option value="disepakati">Disepakati</option>
+            <option value="revisi_biaya">Ubah Biaya</option>
+            <option value="catatan_lain">Jawaban Lain</option>
             <option value="tindak_lanjut">Tindak Lanjut</option>
             <option value="selesai">Selesai</option>
             <option value="dijawab">Dijawab</option>
@@ -574,15 +741,18 @@ function renderTabItems() {
           </select>
         </label>
       </div>
-      <div class="grid-2">
-        <label class="field">Judul (untuk Keputusan / Tindak Lanjut)
-          <input id="it-judul" placeholder="Jam Pembukaan Pemanasan" />
+      <div class="grid-3">
+        <label class="field">Judul Klausul / Request
+          <input id="it-judul" placeholder="${isVenue ? 'Garansi Minimum Lunch Box Resto' : 'Jam Pembukaan Pemanasan'}" />
+        </label>
+        <label class="field">Nominal Usulan Panitia (Rp, opsional)
+          <input id="it-nominal" inputmode="numeric" placeholder="Contoh: 3000000" />
         </label>
         <label class="field">PIC / Penanggung Jawab
-          <input id="it-pic" placeholder="Referee / Tim Lintasan" />
+          <input id="it-pic" placeholder="${isVenue ? 'Panitia / Manajemen Venue' : 'Referee / Tim Lintasan'}" />
         </label>
       </div>
-      <div class="grid-2">
+      <div id="it-qa-meta" class="grid-2 ${isVenue ? 'hidden' : ''}">
         <label class="field">Nama Penanya (khusus Q&amp;A)
           <input id="it-penanya-nama" />
         </label>
@@ -590,14 +760,14 @@ function renderTabItems() {
           <input id="it-penanya-klub" />
         </label>
       </div>
-      <label class="field">Pertanyaan (khusus Q&amp;A)
-        <textarea id="it-pertanyaan" style="min-height:60px;"></textarea>
+      <label class="field">${isVenue ? 'Pertanyaan / Permintaan ke Pihak Venue' : 'Pertanyaan (khusus Q&A / Request Venue)'}
+        <textarea id="it-pertanyaan" style="min-height:60px;" placeholder="${isVenue ? 'Apakah pihak venue menyetujui skema DP dan minimum order resto ini?' : ''}"></textarea>
       </label>
       <div class="grid-2">
-        <label class="field">Isi Semula (Aturan Awal)
-          <textarea id="it-semula"></textarea>
+        <label class="field">${isVenue ? 'Ketentuan / Usulan Awal Panitia' : 'Isi Semula (Aturan Awal)'}
+          <textarea id="it-semula" placeholder="${isVenue ? 'DP Rp 10.000.000 untuk mengunci tanggal & garansi lunch Rp 3.000.000.' : ''}"></textarea>
         </label>
-        <label class="field">Isi Menjadi / Jawaban Resmi
+        <label class="field">${isVenue ? 'Catatan Akhir / Kesepakatan Panitia' : 'Isi Menjadi / Jawaban Resmi'}
           <textarea id="it-menjadi"></textarea>
         </label>
       </div>
@@ -618,6 +788,7 @@ function renderTabItems() {
 
     <div class="tabs" id="item-filters">
       <button type="button" class="tab-btn ${state.itemFilter === 'all' ? 'active' : ''}" data-f="all">Semua</button>
+      ${isVenue ? `<button type="button" class="tab-btn ${state.itemFilter === 'venue_term' ? 'active' : ''}" data-f="venue_term">Klausul Venue</button>` : ''}
       <button type="button" class="tab-btn ${state.itemFilter === 'qa' ? 'active' : ''}" data-f="qa">Q&amp;A</button>
       <button type="button" class="tab-btn ${state.itemFilter === 'decision' ? 'active' : ''}" data-f="decision">Keputusan</button>
       <button type="button" class="tab-btn ${state.itemFilter === 'action_item' ? 'active' : ''}" data-f="action_item">Tindak Lanjut</button>
@@ -627,24 +798,38 @@ function renderTabItems() {
       <div class="card-soft" style="margin-bottom:10px;">
         <div class="row between">
           <div class="row" style="gap:6px;">
-            <span class="badge">${esc(it.item_type === 'qa' ? 'Q&A' : it.item_type === 'decision' ? 'Keputusan' : 'Tindak Lanjut')}</span>
+            <span class="badge ${it.item_type === 'venue_term' ? 'badge-venue' : ''}">${esc(it.item_type === 'venue_term' ? 'Klausul Venue' : it.item_type === 'qa' ? 'Q&A' : it.item_type === 'decision' ? 'Keputusan' : 'Tindak Lanjut')}</span>
             <span class="badge">${esc(it.kategori)}</span>
             ${statusBadge(it.status)}
+            ${it.nominal_awal !== null && it.nominal_awal !== undefined ? `<span class="money-pill">Usulan: ${esc(formatRupiah(it.nominal_awal))}</span>` : ''}
             ${!it.is_public ? `<span class="badge">Privat</span>` : ''}
             ${it.is_highlighted ? `<span class="badge badge-tm_final">Sorotan</span>` : ''}
           </div>
           <div class="row">
+            ${it.item_type === 'venue_term' && it.venue_response_type === 'ubah_biaya' && it.status !== 'disepakati'
+              ? `<button type="button" class="btn-sm btn-ok it-accept-venue" data-id="${esc(it.id)}">Terima Counter</button>` : ''}
             ${it.item_type === 'qa' ? `<button type="button" class="btn-sm btn-ok it-to-dec" data-id="${esc(it.id)}">Jadikan Keputusan</button>` : ''}
             <button type="button" class="btn-sm it-edit" data-id="${esc(it.id)}">Edit</button>
             <button type="button" class="btn-sm btn-danger it-del" data-id="${esc(it.id)}">Hapus</button>
           </div>
         </div>
         ${it.judul ? `<div style="font-weight:700;margin-top:6px;">${esc(it.judul)}</div>` : ''}
-        ${it.pertanyaan ? `<div style="margin-top:6px;"><strong>${esc(it.penanya_nama || 'Peserta')}</strong> (${esc(it.penanya_klub || '-')}): ${esc(it.pertanyaan)}</div>` : ''}
+        ${it.pertanyaan ? `<div style="margin-top:6px;">${it.item_type === 'qa' ? `<strong>${esc(it.penanya_nama || 'Peserta')}</strong> (${esc(it.penanya_klub || '-')}): ` : `<span class="muted small">Request/Tanya: </span>`}${esc(it.pertanyaan)}</div>` : ''}
         ${(it.isi_semula || it.isi_menjadi) ? `
           <div class="compare">
-            ${it.isi_semula ? `<div class="box-before"><div class="box-label">Semula</div>${esc(it.isi_semula)}</div>` : ''}
-            ${it.isi_menjadi ? `<div class="box-after"><div class="box-label">${it.item_type === 'qa' ? 'Jawaban' : it.item_type === 'action_item' ? 'Rencana / Tindak Lanjut' : 'Menjadi'}</div>${esc(it.isi_menjadi)}</div>` : ''}
+            ${it.isi_semula ? `<div class="box-before"><div class="box-label">${it.item_type === 'venue_term' ? 'Usulan Awal Panitia' : 'Semula'}</div>${esc(it.isi_semula)}</div>` : ''}
+            ${it.isi_menjadi ? `<div class="box-after"><div class="box-label">${it.item_type === 'qa' ? 'Jawaban' : it.item_type === 'action_item' ? 'Rencana / Tindak Lanjut' : it.item_type === 'venue_term' ? 'Catatan Final Panitia' : 'Menjadi'}</div>${esc(it.isi_menjadi)}</div>` : ''}
+          </div>
+        ` : ''}
+        ${it.venue_response_type ? `
+          <div class="venue-resp-box ${esc(it.venue_response_type)}">
+            <div class="row between">
+              <strong>Respon Venue: ${esc(it.venue_response_type === 'setuju' ? 'SETUJU' : it.venue_response_type === 'ubah_biaya' ? 'UBAH BIAYA / COUNTER' : 'JAWABAN LAIN')}</strong>
+              <span class="small muted">${esc(it.venue_responded_by || '-')} · ${esc(fmtTimeShort(it.venue_responded_at))}</span>
+            </div>
+            ${it.venue_proposed_nominal !== null && it.venue_proposed_nominal !== undefined
+              ? `<div style="margin-top:4px;font-weight:800;">Nominal Venue: ${esc(formatRupiah(it.venue_proposed_nominal))}</div>` : ''}
+            ${it.venue_response_note ? `<div style="margin-top:4px;">${esc(it.venue_response_note)}</div>` : ''}
           </div>
         ` : ''}
         <div class="small muted" style="margin-top:6px;">PIC: ${esc(it.pic || '-')} · Urutan: ${it.sort_order} · ${esc(fmtTimeShort(it.created_at))}</div>
@@ -656,11 +841,12 @@ function renderTabItems() {
 
   const fillForm = (it, asDecision = false) => {
     $('it-id').value = asDecision ? '' : (it?.id || '');
-    $('it-form-heading').textContent = asDecision ? 'Buat Keputusan dari Q&A' : (it ? 'Edit Item' : 'Tambah Item Baru');
-    $('it-type').value = asDecision ? 'decision' : (it?.item_type || 'decision');
-    $('it-kategori').value = it?.kategori || 'Umum';
-    $('it-status').value = asDecision ? 'disepakati' : (it?.status || 'disepakati');
+    $('it-form-heading').textContent = asDecision ? 'Buat Keputusan dari Q&A' : (it ? 'Edit Item' : (isVenue ? 'Tambah Klausul / Request Venue' : 'Tambah Item Baru'));
+    $('it-type').value = asDecision ? 'decision' : (it?.item_type || (isVenue ? 'venue_term' : 'decision'));
+    $('it-kategori').value = it?.kategori || (isVenue ? 'Biaya' : 'Umum');
+    $('it-status').value = asDecision ? 'disepakati' : (it?.status || (isVenue ? 'pending' : 'disepakati'));
     $('it-judul').value = asDecision ? (it.pertanyaan || '').slice(0, 70) : (it?.judul || '');
+    $('it-nominal').value = it?.nominal_awal ?? '';
     $('it-pic').value = it?.pic || '';
     $('it-penanya-nama').value = asDecision ? '' : (it?.penanya_nama || '');
     $('it-penanya-klub').value = asDecision ? '' : (it?.penanya_klub || '');
@@ -685,6 +871,7 @@ function renderTabItems() {
       kategori: $('it-kategori').value.trim() || 'Umum',
       status: $('it-status').value,
       judul: $('it-judul').value.trim(),
+      nominal_awal: parseRupiah($('it-nominal').value),
       pic: $('it-pic').value.trim(),
       penanya_nama: $('it-penanya-nama').value.trim(),
       penanya_klub: $('it-penanya-klub').value.trim(),
@@ -715,6 +902,24 @@ function renderTabItems() {
     b.addEventListener('click', () => {
       const it = state.items.find((x) => x.id === b.dataset.id);
       if (it) fillForm(it, false);
+    });
+  });
+
+  el.querySelectorAll('.it-accept-venue').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const it = state.items.find((x) => x.id === b.dataset.id);
+      if (!it) return;
+      const { error } = await supabase
+        .from('event_audiensi_items')
+        .update({
+          status: 'disepakati',
+          isi_menjadi: it.isi_menjadi || `Menyetujui counter venue sebesar ${formatRupiah(it.venue_proposed_nominal)}.`,
+        })
+        .eq('id', it.id);
+      if (error) return toast(`Gagal menyetujui: ${error.message}`, true);
+      toast('Counter biaya venue disetujui!');
+      await loadItems();
+      renderTabItems();
     });
   });
 
@@ -834,11 +1039,17 @@ function renderTabDocs() {
     el.innerHTML = `<div class="empty">Simpan deck dulu untuk mengelola penandatangan dan lampiran.</div>`;
     return;
   }
+  const isVenue = detectDeckMode(state.activeDeck) === 'venue_terms';
+  const vs = state.venueSignDraft || {};
+  const panitiaSig = safeSigUrl(vs.panitia_sig_data);
+  const venueSig = safeSigUrl(vs.venue_sig_data);
+
   el.innerHTML = `
     <div class="row between" style="margin-bottom:10px;">
-      <h3 style="margin:0;">Penandatangan Berita Acara</h3>
+      <h3 style="margin:0;">${isVenue ? 'Penandatangan T&C Venue (2 Pihak)' : 'Penandatangan Berita Acara'}</h3>
       <button type="button" id="btn-add-signer" class="btn-sm">+ Penandatangan</button>
     </div>
+    ${isVenue ? `<div class="small muted" style="margin-bottom:10px;">Pada mode <strong>Venue Terms</strong>, dokumen PDF selalu menampilkan 2 kolom sejajar: Pihak Pertama (index 1 / Panitia) dan Pihak Kedua (index 2 / Venue).</div>` : ''}
     <div id="signers-list">
       ${state.signersDraft.map((s, i) => `
         <div class="card-soft grid-2" style="margin-bottom:10px;" data-sidx="${i}">
@@ -852,6 +1063,38 @@ function renderTabDocs() {
         </div>
       `).join('')}
     </div>
+
+    ${isVenue ? `
+      <div class="grid-2" style="margin:14px 0;">
+        <div class="card-soft">
+          <div class="row between" style="margin-bottom:6px;">
+            <strong>TTD Digital Pihak I (Panitia)</strong>
+            <button type="button" id="btn-clear-panitia-sig" class="btn-sm">Ulangi</button>
+          </div>
+          ${panitiaSig ? `<div class="small muted" style="margin-bottom:6px;">TTD tersimpan (${esc(fmtTimeShort(vs.panitia_signed_at))}):</div><img src="${esc(panitiaSig)}" class="sig-preview" alt="TTD Panitia" />` : ''}
+          <div class="sig-pad-wrap" style="margin-top:8px;">
+            <canvas id="panitia-sig-canvas" class="sig-pad"></canvas>
+          </div>
+          <div class="row between" style="margin-top:6px;">
+            <span class="small muted">Coret pakai jari/stylus untuk mengganti TTD.</span>
+            ${panitiaSig ? `<button type="button" id="btn-del-panitia-sig" class="btn-sm btn-danger">Hapus TTD</button>` : ''}
+          </div>
+        </div>
+
+        <div class="card-soft">
+          <div class="row between" style="margin-bottom:6px;">
+            <strong>TTD Digital Pihak II (Venue)</strong>
+            ${venueSig ? `<button type="button" id="btn-del-venue-sig" class="btn-sm btn-danger">Reset TTD Venue</button>` : ''}
+          </div>
+          ${venueSig
+            ? `<img src="${esc(venueSig)}" class="sig-preview" alt="TTD Venue" />
+               <div class="small" style="margin-top:6px;"><strong>${esc(vs.venue_signed_by || '-')}</strong> (${esc(vs.venue_signed_role || '-')})</div>
+               <div class="small muted">${esc(vs.venue_signed_org || '')} · ${esc(fmtTimeShort(vs.venue_signed_at))}</div>
+               ${vs.venue_signed_note ? `<div class="small" style="margin-top:4px;">Catatan: ${esc(vs.venue_signed_note)}</div>` : ''}`
+            : `<div class="empty small">Belum ditandatangani oleh pihak venue lewat Portal Venue.</div>`}
+        </div>
+      </div>
+    ` : ''}
 
     <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;" />
 
@@ -877,6 +1120,30 @@ function renderTabDocs() {
     </div>
     <button type="button" id="btn-save-docs" class="btn-primary">Simpan TTD &amp; Lampiran</button>
   `;
+
+  if (isVenue) {
+    state.panitiaPad = setupSignaturePad($('panitia-sig-canvas'));
+    $('btn-clear-panitia-sig')?.addEventListener('click', () => state.panitiaPad.clear());
+    $('btn-del-panitia-sig')?.addEventListener('click', () => {
+      delete state.venueSignDraft.panitia_sig_data;
+      delete state.venueSignDraft.panitia_signed_at;
+      toast('TTD Panitia dihapus dari draft — klik Simpan TTD & Lampiran');
+      renderTabDocs();
+    });
+    $('btn-del-venue-sig')?.addEventListener('click', () => {
+      if (!confirm('Reset tanda tangan pihak venue agar mereka bisa tanda tangan ulang?')) return;
+      delete state.venueSignDraft.venue_sig_data;
+      delete state.venueSignDraft.venue_signed_by;
+      delete state.venueSignDraft.venue_signed_role;
+      delete state.venueSignDraft.venue_signed_org;
+      delete state.venueSignDraft.venue_signed_note;
+      delete state.venueSignDraft.venue_signed_at;
+      toast('TTD Venue direset — klik Simpan TTD & Lampiran');
+      renderTabDocs();
+    });
+  } else {
+    state.panitiaPad = null;
+  }
 
   const syncSigners = () => {
     el.querySelectorAll('[data-sidx]').forEach((box) => {
@@ -939,29 +1206,41 @@ function renderTabDocs() {
 
   $('btn-save-docs').addEventListener('click', async () => {
     syncSigners();
+    if (isVenue && state.panitiaPad && !state.panitiaPad.isEmpty()) {
+      state.venueSignDraft.panitia_sig_data = state.panitiaPad.toDataURL();
+      state.venueSignDraft.panitia_signed_at = new Date().toISOString();
+    }
     const { error } = await supabase
       .from('event_audiensi_decks')
-      .update({ signers_json: state.signersDraft, attachments_json: state.attachmentsDraft })
+      .update({
+        signers_json: state.signersDraft,
+        attachments_json: state.attachmentsDraft,
+        venue_sign_json: state.venueSignDraft,
+      })
       .eq('id', state.activeDeck.id);
     if (error) return toast(`Gagal simpan: ${error.message}`, true);
     state.activeDeck.signers_json = JSON.parse(JSON.stringify(state.signersDraft));
     state.activeDeck.attachments_json = JSON.parse(JSON.stringify(state.attachmentsDraft));
-    toast('Penandatangan & lampiran tersimpan');
+    state.activeDeck.venue_sign_json = JSON.parse(JSON.stringify(state.venueSignDraft));
+    toast('Penandatangan, TTD & lampiran tersimpan');
+    renderTabDocs();
   });
 }
 
 function openQrModal() {
   const d = state.activeDeck;
   if (!d?.slug) return;
+  const isVenue = detectDeckMode(d) === 'venue_terms';
   const url = clientUrlFor(d.slug);
   const modal = $('qr-modal');
   modal.classList.remove('hidden');
   modal.innerHTML = `
     <div class="modal-box">
-      <h3 style="margin:0 0 6px;">Scan QR Daftar Hadir &amp; Q&amp;A</h3>
+      <h3 style="margin:0 0 6px;">${isVenue ? 'Scan QR Portal Venue' : 'Scan QR Daftar Hadir & Q&A'}</h3>
       <div class="small muted">${esc(d.title)}</div>
-      <img class="qr-img" src="${esc(qrImgUrl(url))}" alt="QR Code Peserta" />
+      <img class="qr-img" src="${esc(qrImgUrl(url))}" alt="QR Code" />
       <div class="small muted" style="word-break:break-all;margin-bottom:12px;">${esc(url)}</div>
+      ${isVenue && state.venuePinDraft ? `<div class="card-soft small" style="margin-bottom:10px;">PIN Akses Venue: <strong>${esc(state.venuePinDraft)}</strong></div>` : ''}
       <div class="row" style="justify-content:center;">
         <button type="button" id="qr-copy" class="btn-primary btn-sm">Salin Link</button>
         <button type="button" id="qr-close" class="btn-sm">Tutup</button>

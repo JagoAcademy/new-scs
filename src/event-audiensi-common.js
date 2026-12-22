@@ -3,6 +3,12 @@ export { supabase };
 
 export const STORAGE_BUCKET = 'audiensi-assets';
 
+export const MODE_META = {
+  audiensi: { label: 'Audiensi', cls: 'badge-audiensi' },
+  tm: { label: 'Technical Meeting', cls: 'badge-tm_live' },
+  venue_terms: { label: 'Venue Terms', cls: 'badge-venue' },
+};
+
 export const STAGE_META = {
   audiensi: { label: 'Audiensi', cls: 'badge-audiensi' },
   tm_draft: { label: 'TM Draft', cls: 'badge-tm_draft' },
@@ -14,6 +20,8 @@ export const STATUS_META = {
   pending: { label: 'Menunggu', cls: 'badge-pending' },
   dijawab: { label: 'Dijawab', cls: 'badge-dijawab' },
   disepakati: { label: 'Disepakati', cls: 'badge-disepakati' },
+  revisi_biaya: { label: 'Ubah Biaya', cls: 'badge-revisi_biaya' },
+  catatan_lain: { label: 'Jawaban Lain', cls: 'badge-catatan_lain' },
   ditolak: { label: 'Ditolak', cls: 'badge-ditolak' },
   tindak_lanjut: { label: 'Tindak Lanjut', cls: 'badge-tindak_lanjut' },
   selesai: { label: 'Selesai', cls: 'badge-selesai' },
@@ -23,12 +31,18 @@ export const ITEM_TYPE_LABEL = {
   qa: 'Tanya Jawab',
   decision: 'Keputusan Final',
   action_item: 'Tindak Lanjut',
+  venue_term: 'Klausul Venue',
 };
 
 export const DEFAULT_SIGNERS = [
   { role: 'Ketua Panitia', name: '', org: 'PT Teknologi Prestasi Indonesia', nip_id: '' },
   { role: 'Referee / Technical Delegate', name: '', org: 'F1Swimming', nip_id: '' },
   { role: 'Perwakilan Venue / Saksi', name: '', org: '', nip_id: '' },
+];
+
+export const DEFAULT_VENUE_SIGNERS = [
+  { role: 'Pihak Pertama (Panitia Penyelenggara)', name: '', org: 'PT Teknologi Prestasi Indonesia', nip_id: '' },
+  { role: 'Pihak Kedua (Manajemen / Perwakilan Venue)', name: '', org: '', nip_id: '' },
 ];
 
 export const TEMPLATE_AUDIENSI = [
@@ -131,6 +145,65 @@ export const TEMPLATE_TM = [
   },
 ];
 
+export const TEMPLATE_VENUE = [
+  {
+    id: 'ven-1',
+    title: 'Gambaran Event, Tanggal & Pembagian Sesi',
+    category: 'Jadwal',
+    bullets: [
+      'Pelaksanaan dibagi per sesi kelompok umur agar area kolam tidak padat',
+      'Akses loading panitia dibuka lebih awal untuk instalasi lintasan & sound',
+      'Jadwal akhir dikunci bersama setelah penandatanganan Terms & Conditions',
+    ],
+    image_url: '',
+    caption: '',
+  },
+  {
+    id: 'ven-2',
+    title: 'Area Steril Kolam & Fasilitas Pendukung',
+    category: 'Operasional',
+    bullets: [
+      'Area pinggir kolam steril bagi non-atlet di luar jadwal pemanasan',
+      'Pengaturan titik booth sponsor/tenant dan akses listrik & air bersih',
+      'Koordinasi kebersihan ruang bilas, toilet, serta jalur evakuasi medis',
+    ],
+    image_url: '',
+    caption: '',
+  },
+  {
+    id: 'ven-3',
+    title: 'Skema Biaya, Down Payment & Garansi Layanan',
+    category: 'Biaya',
+    bullets: [
+      'Rincian biaya sewa venue, DP penguncian tanggal, dan pelunasan transparan',
+      'Opsi garansi minimum F&B atau paket makan bersama dengan resto venue',
+      'Setiap perubahan nominal dicatat pada tab Respon & Biaya di portal ini',
+    ],
+    image_url: '',
+    caption: '',
+  },
+  {
+    id: 'ven-4',
+    title: 'Ketentuan Keamanan, Force Majeure & Pengesahan',
+    category: 'Legal',
+    bullets: [
+      'Keselamatan air, pengawasan kolam, dan izin operasional dikoordinasikan bersama',
+      'Mekanisme penjadwalan ulang bila terjadi kondisi kahar (force majeure)',
+      'Dokumen disahkan oleh 2 pihak (Panitia & Venue) dan siap dicetak PDF A4',
+    ],
+    image_url: '',
+    caption: '',
+  },
+];
+
+export function detectDeckMode(deck) {
+  if (!deck) return 'audiensi';
+  if (deck.deck_mode === 'venue_terms' || deck.deck_mode === 'tm' || deck.deck_mode === 'audiensi') {
+    return deck.deck_mode;
+  }
+  return deck.stage === 'audiensi' ? 'audiensi' : 'tm';
+}
+
 export function esc(val) {
   return String(val ?? '')
     .replace(/&/g, '&amp;')
@@ -147,6 +220,13 @@ export function safeUrl(url) {
   return '';
 }
 
+export function safeSigUrl(url) {
+  const s = String(url ?? '').trim();
+  if (!s) return '';
+  if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s)) return s;
+  return safeUrl(s);
+}
+
 export function slugify(text) {
   return String(text ?? '')
     .toLowerCase()
@@ -154,6 +234,20 @@ export function slugify(text) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
+}
+
+export function formatRupiah(val) {
+  if (val === null || val === undefined || val === '') return '-';
+  const num = Number(val);
+  if (!Number.isFinite(num)) return '-';
+  return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+}
+
+export function parseRupiah(val) {
+  const clean = String(val ?? '').replace(/[^0-9]/g, '');
+  if (!clean) return null;
+  const num = Number(clean);
+  return Number.isFinite(num) ? num : null;
 }
 
 export function fmtDateTime(iso) {
@@ -208,7 +302,17 @@ export function toIsoWib(localVal) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-export function stageBadge(stage) {
+export function modeBadge(mode) {
+  const m = MODE_META[mode] || MODE_META.audiensi;
+  return `<span class="badge ${m.cls}">${esc(m.label)}</span>`;
+}
+
+export function stageBadge(stage, mode = '') {
+  if (mode === 'venue_terms') {
+    if (stage === 'tm_final') return `<span class="badge badge-tm_final">Venue Final (Terkunci)</span>`;
+    if (stage === 'tm_live') return `<span class="badge badge-venue">Venue Live</span>`;
+    return `<span class="badge badge-tm_draft">Venue Draft</span>`;
+  }
   const m = STAGE_META[stage] || { label: stage || '-', cls: '' };
   return `<span class="badge ${m.cls}">${esc(m.label)}</span>`;
 }
@@ -258,4 +362,134 @@ export function getQuerySlug() {
 
 export function isDeckOpenForInput(deck, flagKey) {
   return Boolean(deck && deck.is_published && deck[flagKey] && deck.stage !== 'tm_final' && !deck.locked_at);
+}
+
+export function isVenueOpenForInput(deck) {
+  return Boolean(
+    deck &&
+    detectDeckMode(deck) === 'venue_terms' &&
+    deck.is_published &&
+    deck.venue_open &&
+    deck.stage !== 'tm_final' &&
+    !deck.locked_at
+  );
+}
+
+export function computeVenueTotals(items) {
+  let totalAwal = 0;
+  let totalAkhir = 0;
+  let hasNominal = false;
+  let agreed = 0;
+  let revised = 0;
+  let other = 0;
+  let waiting = 0;
+
+  for (const it of items) {
+    if (it.item_type !== 'venue_term') continue;
+    const awal = it.nominal_awal !== null && it.nominal_awal !== undefined ? Number(it.nominal_awal) : null;
+    const counter = it.venue_proposed_nominal !== null && it.venue_proposed_nominal !== undefined ? Number(it.venue_proposed_nominal) : null;
+
+    if (awal !== null && Number.isFinite(awal)) {
+      totalAwal += awal;
+      hasNominal = true;
+    }
+    if (it.venue_response_type === 'ubah_biaya' && counter !== null && Number.isFinite(counter)) {
+      totalAkhir += counter;
+      hasNominal = true;
+    } else if (awal !== null && Number.isFinite(awal) && it.status !== 'ditolak') {
+      totalAkhir += awal;
+    }
+
+    if (it.venue_response_type === 'setuju' || it.status === 'disepakati') agreed++;
+    else if (it.venue_response_type === 'ubah_biaya' || it.status === 'revisi_biaya') revised++;
+    else if (it.venue_response_type === 'lainnya' || it.status === 'catatan_lain') other++;
+    else waiting++;
+  }
+
+  return {
+    total: agreed + revised + other + waiting,
+    agreed,
+    revised,
+    other,
+    waiting,
+    totalAwal,
+    totalAkhir,
+    hasNominal,
+  };
+}
+
+export function setupSignaturePad(canvas) {
+  if (!canvas) return { clear() {}, isEmpty: () => true, toDataURL: () => '' };
+  const ctx = canvas.getContext('2d');
+  const W = 560;
+  const H = 200;
+  canvas.width = W;
+  canvas.height = H;
+
+  const paintBg = () => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(28, H - 36);
+    ctx.lineTo(W - 28, H - 36);
+    ctx.stroke();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+  };
+  paintBg();
+
+  let drawing = false;
+  let hasStroke = false;
+  let last = null;
+
+  const getPos = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) / r.width) * W,
+      y: ((e.clientY - r.top) / r.height) * H,
+    };
+  };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    canvas.setPointerCapture?.(e.pointerId);
+    drawing = true;
+    last = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drawing) return;
+    e.preventDefault();
+    const p = getPos(e);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    last = p;
+    hasStroke = true;
+  });
+
+  const endDraw = () => { drawing = false; last = null; };
+  canvas.addEventListener('pointerup', endDraw);
+  canvas.addEventListener('pointercancel', endDraw);
+  canvas.addEventListener('pointerleave', endDraw);
+
+  return {
+    clear() {
+      hasStroke = false;
+      paintBg();
+    },
+    isEmpty: () => !hasStroke,
+    toDataURL: () => (hasStroke ? canvas.toDataURL('image/png') : ''),
+  };
 }
