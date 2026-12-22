@@ -79,8 +79,7 @@ async function init() {
   }
 
   nav.innerHTML = `
-    <a class="btn btn-sm" href="/event-audiensi-client.html">Daftar Event</a>
-    <a class="btn btn-primary btn-sm" href="/event-audiensi-print.html?slug=${encodeURIComponent(deck.slug)}">${isVenue ? 'Cetak T&C (2 TTD)' : 'Berita Acara / PDF'}</a>
+    <a class="btn btn-primary btn-sm" style="grid-column:1 / -1;" href="/event-audiensi-print.html?slug=${encodeURIComponent(deck.slug)}">${isVenue ? 'Cetak T&C (2 TTD)' : 'Berita Acara / PDF'}</a>
   `;
 
   if (isVenue) {
@@ -340,12 +339,6 @@ function renderVenuePage() {
           <div class="kpi-lbl">Jawaban Lain</div>
           <div class="kpi-val" style="color:#d8b4fe;">${vSum.other}</div>
         </div>
-        ${vSum.hasNominal ? `
-          <div class="kpi-card kpi-card-wide">
-            <div class="kpi-lbl">Estimasi Akhir</div>
-            <div class="kpi-val kpi-val-money">${esc(formatRupiah(vSum.totalAkhir))}</div>
-          </div>
-        ` : ''}
       </div>
     ` : ''}
 
@@ -356,7 +349,7 @@ function renderVenuePage() {
       <button type="button" class="tab-btn ${state.activeTab === 'files' ? 'active' : ''}" data-tab="files">File &amp; Tindak Lanjut</button>
     </div>
 
-    <div id="v-panel-terms" class="${state.activeTab === 'terms' ? '' : 'hidden'}">${renderVenueTermsHtml(terms, open, vSum)}</div>
+    <div id="v-panel-terms" class="${state.activeTab === 'terms' ? '' : 'hidden'}">${renderVenueTermsHtml(terms, open)}</div>
     <div id="v-panel-slides" class="${state.activeTab === 'slides' ? '' : 'hidden'}">${renderSlidesHtml('Terms & Conditions')}</div>
     <div id="v-panel-sign" class="${state.activeTab === 'sign' ? '' : 'hidden'}">${renderVenueSignHtml(open)}</div>
     <div id="v-panel-files" class="${state.activeTab === 'files' ? '' : 'hidden'}">${renderActionsAndFilesHtml(actions, attachments)}</div>
@@ -502,7 +495,7 @@ function renderPinGateHtml() {
   `;
 }
 
-function renderVenueTermsHtml(terms, open, vSum) {
+function renderVenueTermsHtml(terms, open) {
   const savedPic = localStorage.getItem(`venue_pic_${state.deck.id}`) || '';
   const canEdit = open && state.venuePinOk;
 
@@ -594,19 +587,6 @@ function renderVenueTermsHtml(terms, open, vSum) {
           </div>
         `;
       }).join('')}
-
-      ${vSum.hasNominal ? `
-        <div class="card-soft venue-totals">
-          <div class="venue-total-row">
-            <span class="small muted">Total Usulan Awal Panitia</span>
-            <strong>${esc(formatRupiah(vSum.totalAwal))}</strong>
-          </div>
-          <div class="venue-total-row venue-total-final">
-            <span class="small muted">Total Estimasi Kesepakatan</span>
-            <strong>${esc(formatRupiah(vSum.totalAkhir))}</strong>
-          </div>
-        </div>
-      ` : ''}
     </div>
   `;
 }
