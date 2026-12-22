@@ -36,25 +36,21 @@ const state = {
   venuePad: null,
 };
 
-function forceDesktopViewport(minWidth = 1024) {
-  document.documentElement.classList.add('force-desktop');
-  document.body.classList.add('force-desktop');
+function resetNormalViewport() {
+  document.documentElement.classList.remove('force-desktop');
+  document.body.classList.remove('force-desktop');
   let meta = document.querySelector('meta[name="viewport"]');
-  if (!meta) {
-    meta = document.createElement('meta');
-    meta.name = 'viewport';
-    document.head.appendChild(meta);
-  }
-  const devW = Math.min(window.screen?.width || minWidth, window.innerWidth || minWidth);
-  if (devW < minWidth) {
-    const scale = Math.max(0.25, devW / minWidth).toFixed(3);
-    meta.setAttribute('content', `width=${minWidth}, initial-scale=${scale}, minimum-scale=0.25, user-scalable=yes`);
+  if (meta) {
+    meta.setAttribute('content', 'width=device-width, initial-scale=1.0');
   }
 }
 
 async function init() {
+  resetNormalViewport();
+
   const slug = getQuerySlug();
   if (!slug) {
+    document.body.classList.remove('venue-mode');
     return renderDeckDirectory();
   }
   const { data: deck, error } = await supabase
@@ -65,6 +61,7 @@ async function init() {
     .maybeSingle();
 
   if (error || !deck) {
+    document.body.classList.remove('venue-mode');
     root.innerHTML = `<div class="card empty">Deck dengan slug <strong>${esc(slug)}</strong> tidak ditemukan atau belum dipublikasikan.</div>`;
     return;
   }
@@ -74,6 +71,7 @@ async function init() {
   const mode = detectDeckMode(deck);
   const isVenue = mode === 'venue_terms';
   document.title = `${deck.title} | F1Swimming`;
+  document.body.classList.toggle('venue-mode', isVenue);
 
   const brandEl = document.querySelector('.brand');
   if (brandEl && isVenue) {
@@ -87,7 +85,6 @@ async function init() {
 
   if (isVenue) {
     state.activeTab = 'terms';
-    forceDesktopViewport(1024);
     state.venuePin = sessionStorage.getItem(`venue_pin_${deck.id}`) || '';
     state.venuePinOk = !deck.venue_pin_required;
     if (deck.venue_pin_required && state.venuePin) {
@@ -313,29 +310,46 @@ function renderVenuePage() {
   if (!['terms', 'slides', 'sign', 'files'].includes(state.activeTab)) state.activeTab = 'terms';
 
   root.innerHTML = `
-    <div class="card">
-      <div class="row" style="margin-bottom:6px;gap:6px;">
+    <div class="card venue-hero">
+      <div class="row venue-badge-row">
         ${modeBadge('venue_terms')}
         ${stageBadge(d.stage, 'venue_terms')}
         ${d.no_berita_acara ? `<span class="badge">${esc(d.no_berita_acara)}</span>` : ''}
       </div>
-      <h2 style="margin:4px 0 6px;">${esc(d.title)}</h2>
-      <div class="small muted">${esc(d.event_name || '')}${d.event_name && d.venue ? ' · ' : ''}${esc(d.venue || '')}</div>
-      <div class="small muted">${esc(fmtDateTime(d.meeting_at))}${d.instansi_tujuan ? ` · Pihak Venue: ${esc(d.instansi_tujuan)}` : ''}</div>
-      ${d.ringkasan ? `<p style="margin:10px 0 0;font-size:.94rem;">${esc(d.ringkasan)}</p>` : ''}
+      <h2 class="venue-hero-title">${esc(d.title)}</h2>
+      <div class="small muted venue-meta-line">${esc(d.event_name || '')}${d.event_name && d.venue ? ' · ' : ''}${esc(d.venue || '')}</div>
+      <div class="small muted venue-meta-line">${esc(fmtDateTime(d.meeting_at))}${d.instansi_tujuan ? ` · Pihak Venue: ${esc(d.instansi_tujuan)}` : ''}</div>
+      ${d.ringkasan ? `<p class="venue-summary">${esc(d.ringkasan)}</p>` : ''}
     </div>
 
     ${vSum.total ? `
-      <div class="kpi-strip" style="margin-bottom:12px;">
-        <div class="kpi-card"><div class="kpi-lbl">Progress Respon</div><div class="kpi-val">${vSum.total - vSum.waiting} / ${vSum.total}</div></div>
-        <div class="kpi-card"><div class="kpi-lbl">Setuju</div><div class="kpi-val" style="color:#6ee7b7;">${vSum.agreed}</div></div>
-        <div class="kpi-card"><div class="kpi-lbl">Ubah Biaya</div><div class="kpi-val" style="color:#fcd34d;">${vSum.revised}</div></div>
-        <div class="kpi-card"><div class="kpi-lbl">Jawaban Lain</div><div class="kpi-val" style="color:#d8b4fe;">${vSum.other}</div></div>
-        ${vSum.hasNominal ? `<div class="kpi-card"><div class="kpi-lbl">Estimasi Akhir</div><div class="kpi-val" style="color:#38bdf8;font-size:.95rem;">${esc(formatRupiah(vSum.totalAkhir))}</div></div>` : ''}
+      <div class="kpi-strip venue-kpi">
+        <div class="kpi-card">
+          <div class="kpi-lbl">Progress Respon</div>
+          <div class="kpi-val">${vSum.total - vSum.waiting} / ${vSum.total}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-lbl">Setuju</div>
+          <div class="kpi-val" style="color:#6ee7b7;">${vSum.agreed}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-lbl">Ubah Biaya</div>
+          <div class="kpi-val" style="color:#fcd34d;">${vSum.revised}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-lbl">Jawaban Lain</div>
+          <div class="kpi-val" style="color:#d8b4fe;">${vSum.other}</div>
+        </div>
+        ${vSum.hasNominal ? `
+          <div class="kpi-card kpi-card-wide">
+            <div class="kpi-lbl">Estimasi Akhir</div>
+            <div class="kpi-val kpi-val-money">${esc(formatRupiah(vSum.totalAkhir))}</div>
+          </div>
+        ` : ''}
       </div>
     ` : ''}
 
-    <div class="tabs" id="venue-tabs">
+    <div class="tabs venue-tabs" id="venue-tabs">
       <button type="button" class="tab-btn ${state.activeTab === 'terms' ? 'active' : ''}" data-tab="terms">Respon &amp; Biaya (${terms.length})</button>
       <button type="button" class="tab-btn ${state.activeTab === 'slides' ? 'active' : ''}" data-tab="slides">Slide T&amp;C (${state.slides.length})</button>
       <button type="button" class="tab-btn ${state.activeTab === 'sign' ? 'active' : ''}" data-tab="sign">Tanda Tangan (2 Pihak)</button>
@@ -481,7 +495,7 @@ function renderPinGateHtml() {
       <h3 style="margin:0 0 6px;">Masukkan PIN Akses Venue</h3>
       <p class="muted small" style="margin:0 0 10px;">Masukkan PIN dari panitia F1Swimming untuk mengirim persetujuan, perubahan biaya, atau tanda tangan.</p>
       <form id="venue-pin-form" class="row">
-        <input id="venue-pin-input" required placeholder="PIN Akses" style="flex:1;min-width:160px;margin:0;" autocomplete="off" />
+        <input id="venue-pin-input" required placeholder="PIN Akses" style="flex:1;min-width:140px;margin:0;" autocomplete="off" />
         <button type="submit" class="btn-primary">Buka Akses</button>
       </form>
     </div>
@@ -495,19 +509,19 @@ function renderVenueTermsHtml(terms, open, vSum) {
   return `
     ${open && !state.venuePinOk ? renderPinGateHtml() : ''}
     <div class="card">
-      <div class="row between" style="margin-bottom:10px;">
-        <div>
+      <div class="venue-section-head">
+        <div class="venue-section-title">
           <h3 style="margin:0;">Daftar Request &amp; Kesepakatan Venue</h3>
-          <div class="small muted">Klik <strong>Setuju</strong>, <strong>Ubah Biaya</strong>, atau <strong>Jawaban Lain</strong> pada tiap poin di bawah.</div>
+          <div class="small muted">Klik <strong>Setuju</strong>, <strong>Ubah Biaya</strong>, atau <strong>Jawaban Lain</strong> pada tiap poin.</div>
         </div>
-        <div class="row">
+        <div class="row venue-head-actions">
           <span class="badge ${open ? 'badge-tm_live' : 'badge-tm_final'}">${open ? 'Bisa Direspon' : 'Terkunci'}</span>
           <button type="button" id="v-refresh" class="btn-sm">Refresh</button>
         </div>
       </div>
 
       ${canEdit ? `
-        <div class="card-soft" style="margin-bottom:12px;">
+        <div class="card-soft venue-pic-box">
           <label class="field" style="margin:0;">Nama Pengisi / Perwakilan Venue (diingat otomatis)
             <input id="v-pic-global" value="${esc(savedPic)}" placeholder="Contoh: Kak Rani — Sales Banquet" />
           </label>
@@ -518,23 +532,23 @@ function renderVenueTermsHtml(terms, open, vSum) {
         const isEditing = state.venueEditing?.id === it.id;
         const editMode = isEditing ? state.venueEditing.mode : '';
         return `
-          <div class="card-soft" style="margin-bottom:12px;${it.is_highlighted ? 'border-color:var(--accent);' : ''}">
-            <div class="row between" style="margin-bottom:6px;">
-              <div class="row" style="gap:6px;">
+          <div class="card-soft venue-term-card ${it.is_highlighted ? 'is-highlighted' : ''}">
+            <div class="venue-term-head">
+              <div class="row" style="gap:6px;min-width:0;">
                 <span class="badge">#${idx + 1} · ${esc(it.kategori)}</span>
                 ${statusBadge(it.status)}
                 ${it.nominal_awal !== null && it.nominal_awal !== undefined ? `<span class="money-pill">Usulan Awal: ${esc(formatRupiah(it.nominal_awal))}</span>` : ''}
               </div>
-              <span class="small muted">PIC: ${esc(it.pic || '-')}</span>
+              <span class="small muted venue-pic-tag">PIC: ${esc(it.pic || '-')}</span>
             </div>
 
-            <div style="font-weight:700;font-size:1.03rem;">${esc(it.judul || 'Poin Kesepakatan')}</div>
+            <div class="venue-term-title">${esc(it.judul || 'Poin Kesepakatan')}</div>
             ${it.isi_semula ? `<div class="box-before" style="margin-top:8px;"><div class="box-label">Ketentuan / Usulan Panitia</div>${esc(it.isi_semula)}</div>` : ''}
-            ${it.pertanyaan ? `<div style="margin-top:8px;font-size:.94rem;"><strong>Pertanyaan / Request:</strong> ${esc(it.pertanyaan)}</div>` : ''}
+            ${it.pertanyaan ? `<div class="venue-term-q"><strong>Pertanyaan / Request:</strong> ${esc(it.pertanyaan)}</div>` : ''}
 
             ${it.venue_response_type ? `
               <div class="venue-resp-box ${esc(it.venue_response_type)}">
-                <div class="row between">
+                <div class="venue-resp-head">
                   <strong>Jawaban Venue: ${esc(it.venue_response_type === 'setuju' ? 'SETUJU' : it.venue_response_type === 'ubah_biaya' ? 'UBAH BIAYA / COUNTER' : 'JAWABAN LAIN')}</strong>
                   <span class="small muted">${esc(it.venue_responded_by || '-')} · ${esc(fmtTimeShort(it.venue_responded_at))}</span>
                 </div>
@@ -547,7 +561,7 @@ function renderVenueTermsHtml(terms, open, vSum) {
             ${it.isi_menjadi ? `<div class="box-after" style="margin-top:8px;"><div class="box-label">Catatan Final Panitia</div>${esc(it.isi_menjadi)}</div>` : ''}
 
             ${canEdit ? `
-              <div class="row" style="margin-top:10px;gap:8px;">
+              <div class="venue-actions">
                 <button type="button" class="btn-sm v-choose-btn ${editMode === 'setuju' ? 'btn-ok active-choice' : 'btn-ok'}" data-id="${esc(it.id)}" data-mode="setuju">✓ Setuju</button>
                 <button type="button" class="btn-sm v-choose-btn ${editMode === 'ubah_biaya' ? 'btn-warn active-choice' : 'btn-warn'}" data-id="${esc(it.id)}" data-mode="ubah_biaya">Rp Ubah Biaya</button>
                 <button type="button" class="btn-sm v-choose-btn ${editMode === 'lainnya' ? 'btn-purple active-choice' : 'btn-purple'}" data-id="${esc(it.id)}" data-mode="lainnya">✎ Jawaban Lain</button>
@@ -582,10 +596,14 @@ function renderVenueTermsHtml(terms, open, vSum) {
       }).join('')}
 
       ${vSum.hasNominal ? `
-        <div class="card-soft" style="margin-top:12px;border-color:var(--accent);">
-          <div class="row between">
-            <div><span class="small muted">Total Usulan Awal Panitia:</span> <strong>${esc(formatRupiah(vSum.totalAwal))}</strong></div>
-            <div><span class="small muted">Total Estimasi Kesepakatan:</span> <strong style="color:#38bdf8;font-size:1.05rem;">${esc(formatRupiah(vSum.totalAkhir))}</strong></div>
+        <div class="card-soft venue-totals">
+          <div class="venue-total-row">
+            <span class="small muted">Total Usulan Awal Panitia</span>
+            <strong>${esc(formatRupiah(vSum.totalAwal))}</strong>
+          </div>
+          <div class="venue-total-row venue-total-final">
+            <span class="small muted">Total Estimasi Kesepakatan</span>
+            <strong>${esc(formatRupiah(vSum.totalAkhir))}</strong>
           </div>
         </div>
       ` : ''}
@@ -606,7 +624,7 @@ function renderVenueSignHtml(open) {
   return `
     ${open && !state.venuePinOk ? renderPinGateHtml() : ''}
     <div class="grid-2" style="margin-bottom:14px;">
-      <div class="card">
+      <div class="card" style="margin-bottom:0;">
         <div class="badge badge-audiensi" style="margin-bottom:6px;">Pihak Pertama · Panitia</div>
         <div style="font-weight:700;">${esc(p1.name || '(Menunggu nama panitia)')}</div>
         <div class="small muted">${esc(p1.role || 'Panitia Penyelenggara')} · ${esc(p1.org || 'PT Teknologi Prestasi Indonesia')}</div>
@@ -616,7 +634,7 @@ function renderVenueSignHtml(open) {
           : `<div class="empty small" style="margin-top:10px;">Menunggu tanda tangan panitia.</div>`}
       </div>
 
-      <div class="card">
+      <div class="card" style="margin-bottom:0;">
         <div class="badge badge-venue" style="margin-bottom:6px;">Pihak Kedua · Venue</div>
         <div style="font-weight:700;">${esc(vs.venue_signed_by || p2.name || '(Belum ditandatangani)')}</div>
         <div class="small muted">${esc(vs.venue_signed_role || p2.role || 'Perwakilan Venue')} · ${esc(vs.venue_signed_org || p2.org || d.venue || '')}</div>
