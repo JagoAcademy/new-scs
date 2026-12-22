@@ -169,3 +169,42 @@ table.ba-meta td { padding: 3px 6px; vertical-align: top; }
   .sign-grid { grid-template-columns: repeat(3, 1fr); }
   .sign-grid-2 { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Force Desktop View (Portal Venue di mobile/tablet sempit) */
+html.force-desktop {
+  min-width: 1024px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body.force-desktop {
+  min-width: 1024px;
+}
+body.force-desktop .topbar-inner,
+body.force-desktop .container {
+  min-width: 1024px;
+  max-width: 1180px;
+}
+body.force-desktop .topbar-inner {
+  flex-wrap: nowrap;
+}
+body.force-desktop .grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body.force-desktop .grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+body.force-desktop .compare {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body.force-desktop .sign-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body.force-desktop .kpi-strip {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+body.force-desktop .tabs {
+  flex-wrap: nowrap;
+  overflow-x: visible;
+}

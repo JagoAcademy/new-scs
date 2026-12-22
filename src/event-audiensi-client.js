@@ -36,6 +36,22 @@ const state = {
   venuePad: null,
 };
 
+function forceDesktopViewport(minWidth = 1024) {
+  document.documentElement.classList.add('force-desktop');
+  document.body.classList.add('force-desktop');
+  let meta = document.querySelector('meta[name="viewport"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.name = 'viewport';
+    document.head.appendChild(meta);
+  }
+  const devW = Math.min(window.screen?.width || minWidth, window.innerWidth || minWidth);
+  if (devW < minWidth) {
+    const scale = Math.max(0.25, devW / minWidth).toFixed(3);
+    meta.setAttribute('content', `width=${minWidth}, initial-scale=${scale}, minimum-scale=0.25, user-scalable=yes`);
+  }
+}
+
 async function init() {
   const slug = getQuerySlug();
   if (!slug) {
@@ -70,6 +86,8 @@ async function init() {
   `;
 
   if (isVenue) {
+    state.activeTab = 'terms';
+    forceDesktopViewport(1024);
     state.venuePin = sessionStorage.getItem(`venue_pin_${deck.id}`) || '';
     state.venuePinOk = !deck.venue_pin_required;
     if (deck.venue_pin_required && state.venuePin) {
@@ -292,7 +310,7 @@ function renderVenuePage() {
   const actions = state.items.filter((x) => x.item_type === 'action_item');
   const attachments = Array.isArray(d.attachments_json) ? d.attachments_json : [];
   const vSum = computeVenueTotals(state.items);
-  if (!['slides', 'terms', 'sign', 'files'].includes(state.activeTab)) state.activeTab = 'slides';
+  if (!['terms', 'slides', 'sign', 'files'].includes(state.activeTab)) state.activeTab = 'terms';
 
   root.innerHTML = `
     <div class="card">
@@ -318,14 +336,14 @@ function renderVenuePage() {
     ` : ''}
 
     <div class="tabs" id="venue-tabs">
-      <button type="button" class="tab-btn ${state.activeTab === 'slides' ? 'active' : ''}" data-tab="slides">Slide T&amp;C (${state.slides.length})</button>
       <button type="button" class="tab-btn ${state.activeTab === 'terms' ? 'active' : ''}" data-tab="terms">Respon &amp; Biaya (${terms.length})</button>
+      <button type="button" class="tab-btn ${state.activeTab === 'slides' ? 'active' : ''}" data-tab="slides">Slide T&amp;C (${state.slides.length})</button>
       <button type="button" class="tab-btn ${state.activeTab === 'sign' ? 'active' : ''}" data-tab="sign">Tanda Tangan (2 Pihak)</button>
       <button type="button" class="tab-btn ${state.activeTab === 'files' ? 'active' : ''}" data-tab="files">File &amp; Tindak Lanjut</button>
     </div>
 
-    <div id="v-panel-slides" class="${state.activeTab === 'slides' ? '' : 'hidden'}">${renderSlidesHtml('Terms & Conditions')}</div>
     <div id="v-panel-terms" class="${state.activeTab === 'terms' ? '' : 'hidden'}">${renderVenueTermsHtml(terms, open, vSum)}</div>
+    <div id="v-panel-slides" class="${state.activeTab === 'slides' ? '' : 'hidden'}">${renderSlidesHtml('Terms & Conditions')}</div>
     <div id="v-panel-sign" class="${state.activeTab === 'sign' ? '' : 'hidden'}">${renderVenueSignHtml(open)}</div>
     <div id="v-panel-files" class="${state.activeTab === 'files' ? '' : 'hidden'}">${renderActionsAndFilesHtml(actions, attachments)}</div>
   `;
