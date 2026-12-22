@@ -11,7 +11,6 @@ import {
   fmtDateTime,
   fmtTimeShort,
   getQuerySlug,
-  computeVenueTotals,
 } from './event-audiensi-common.js';
 
 const paper = document.getElementById('paper-root');
@@ -90,7 +89,6 @@ function renderVenueTermsPaper() {
   const vs = d.venue_sign_json && typeof d.venue_sign_json === 'object' ? d.venue_sign_json : {};
   const sig1 = safeSigUrl(vs.panitia_sig_data);
   const sig2 = safeSigUrl(vs.venue_sig_data);
-  const vSum = computeVenueTotals(state.items);
   const stageText = d.stage === 'tm_final' ? 'Final (Terkunci)' : (d.stage === 'tm_live' ? 'Aktif / Negosiasi' : 'Draft');
 
   const respLabel = (it) => {
@@ -163,14 +161,6 @@ function renderVenueTermsPaper() {
                 </td>
               </tr>
             `).join('')}
-            ${vSum.hasNominal ? `
-              <tr style="background:#f1f5f9;font-weight:700;">
-                <td colspan="2" style="text-align:right;">Total Estimasi Biaya</td>
-                <td>${esc(formatRupiah(vSum.totalAwal))}</td>
-                <td style="text-align:right;">Disepakati:</td>
-                <td>${esc(formatRupiah(vSum.totalAkhir))}</td>
-              </tr>
-            ` : ''}
           </tbody>
         </table>
       `}

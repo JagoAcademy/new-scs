@@ -701,7 +701,6 @@ function renderTabItems() {
         <div class="kpi-card"><div class="kpi-lbl">Ubah Biaya</div><div class="kpi-val" style="color:#fcd34d;">${vSum.revised}</div></div>
         <div class="kpi-card"><div class="kpi-lbl">Jawaban Lain</div><div class="kpi-val" style="color:#d8b4fe;">${vSum.other}</div></div>
         <div class="kpi-card"><div class="kpi-lbl">Menunggu</div><div class="kpi-val" style="color:#94a3b8;">${vSum.waiting}</div></div>
-        ${vSum.hasNominal ? `<div class="kpi-card"><div class="kpi-lbl">Est. Akhir</div><div class="kpi-val" style="color:#38bdf8;font-size:.95rem;">${esc(formatRupiah(vSum.totalAkhir))}</div></div>` : ''}
       </div>
     ` : ''}
 
