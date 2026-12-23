@@ -63,6 +63,11 @@ window.tarifIndividu = [];
 window.tautanEkstra = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
+    const backLinkEl = document.getElementById('linkBackEventDashboard');
+    const preEventId = new URLSearchParams(window.location.search).get('id');
+    if (backLinkEl && preEventId) {
+        backLinkEl.href = `/event-dashboard.html?id=${encodeURIComponent(preEventId)}`;
+    }
     // 1. Validasi Sesi & Ambil ID Event
     const { data: sessionData } = await supabaseClient.auth.getSession();
     if (!sessionData.session) {
