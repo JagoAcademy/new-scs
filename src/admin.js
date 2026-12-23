@@ -1012,6 +1012,7 @@ function renderEventsGod(eventsArray) {
                         <a href="/event-dashboard.html?id=${ev.id}" target="_blank" class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-[11px] transition">Panel Event</a>
                         <a href="/event-peserta.html?id=${ev.id}" target="_blank" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold rounded-lg text-[11px] transition">Peserta</a>
                         <a href="/sponsor/simulation.html?id=${ev.id}" onclick="sessionStorage.setItem('aztec_key', 'buka_sesame')" target="_blank" class="px-2.5 py-1.5 bg-purple-600/80 hover:bg-purple-500 text-white font-bold rounded-lg text-[11px] transition">🧪 Simulasi</a>
+                        ${String(ev.id) !== '46' ? `<button type="button" onclick="openGodImportEventModal('${ev.id}')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg text-[11px] transition cursor-pointer">📥 Import 46</button>` : ''}
                     </div>
                 </td>
             </tr>
@@ -1055,3 +1056,429 @@ window.godToggleEventClosed = async (eventId, nextClosed) => {
         alert("Gagal ubah status pendaftaran event: " + err.message);
     }
 };
+
+// ==========================================
+// 📥 GOD MODE: IMPORT SELEKTIF DARI EVENT 46
+// ==========================================
+let activeGodImportTargetEvent = null;
+let godImportInProgress = false;
+
+function cloneJsonSafe(val, fallback) {
+    if (val === null || val === undefined) return fallback;
+    try {
+        return JSON.parse(JSON.stringify(val));
+    } catch (_) {
+        return fallback;
+    }
+}
+
+function normalizeNomorLombaKey(nomorLomba) {
+    const arr = Array.isArray(nomorLomba) ? nomorLomba : [];
+    return arr
+        .map(item => {
+            if (typeof item === 'string') return item.trim().toLowerCase();
+            if (item && typeof item === 'object') return String(item.gaya || '').trim().toLowerCase();
+            return '';
+        })
+        .filter(Boolean)
+        .sort()
+        .join('||');
+}
+
+function buildGodRegDedupKey(r) {
+    const f1 = String(r.f1_id || '').trim().toUpperCase();
+    const nama = String(r.nama_peserta || '').trim().toLowerCase();
+    const klub = String(r.klub_asal || '').trim().toLowerCase();
+    const dob = String(r.tanggal_lahir || '').trim();
+    const ku = String(r.kelompok_umur || '').trim().toLowerCase();
+    const gender = String(r.gender || '').trim().toLowerCase();
+    const nomorKey = normalizeNomorLombaKey(r.nomor_lomba);
+    if (f1 && f1 !== 'ESTAFET-VVIP') {
+        return `F1|${f1}|${ku}|${gender}|${nomorKey}`;
+    }
+    return `GUEST|${nama}|${klub}|${dob}|${ku}|${gender}|${nomorKey}`;
+}
+
+function countActiveJarak(configGaya) {
+    if (!Array.isArray(configGaya)) return 0;
+    return configGaya.reduce((sum, g) => {
+        const jarakArr = Array.isArray(g?.jarak) ? g.jarak : [];
+        return sum + jarakArr.filter(j => j && j.aktif !== false).length;
+    }, 0);
+}
+
+async function fetchAllRegsForImport(eventId, mode = 'full') {
+    const cols = mode === 'dedup'
+        ? 'id, f1_id, klub_asal, nama_peserta, tanggal_lahir, gender, kelompok_umur, nomor_lomba'
+        : 'id, f1_id, klub_asal, nama_peserta, tanggal_lahir, gender, kelompok_umur, nomor_lomba, akta_url, total_biaya, status_pembayaran, bukti_transfer_url, whatsapp_tamu, created_at';
+    const pageSize = 500;
+    let from = 0;
+    let allRows = [];
+
+    while (true) {
+        const { data, error } = await supabaseClient
+            .from('event_registrations')
+            .select(cols)
+            .eq('event_id', eventId)
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, from + pageSize - 1);
+
+        if (error) throw error;
+        const rows = data || [];
+        allRows = allRows.concat(rows);
+        if (rows.length < pageSize) break;
+        from += pageSize;
+    }
+    return allRows;
+}
+
+function setGodImportStatus(msg, tone = 'info') {
+    const box = document.getElementById('godImportStatusLog');
+    if (!box) return;
+    box.classList.remove('hidden', 'text-amber-300', 'text-emerald-300', 'text-red-300', 'border-slate-700', 'border-emerald-500/40', 'border-red-500/40');
+    if (tone === 'ok') box.classList.add('text-emerald-300', 'border-emerald-500/40');
+    else if (tone === 'error') box.classList.add('text-red-300', 'border-red-500/40');
+    else box.classList.add('text-amber-300', 'border-slate-700');
+    box.textContent = msg;
+}
+
+window.openGodImportEventModal = async (targetEventId) => {
+    const ev = (window.allEventsGod || []).find(e => String(e.id) === String(targetEventId));
+    if (!ev) return alert('Data event tujuan tidak ditemukan.');
+
+    activeGodImportTargetEvent = { ...ev };
+    godImportInProgress = false;
+
+    document.getElementById('godImportTargetIdTag').innerText = `TARGET #${ev.id}`;
+    document.getElementById('godImportTargetTitle').innerText = ev.event_name || `Event #${ev.id}`;
+    document.getElementById('godImportTargetSubdomain').innerText = `${ev.subdomain || '-'}.f1swimming.com`;
+
+    const warnEl = document.getElementById('godImportSubdomainWarn');
+    if (warnEl) {
+        const sub = String(ev.subdomain || '');
+        if (sub && sub !== sub.toLowerCase()) {
+            warnEl.classList.remove('hidden');
+            warnEl.innerText = `⚠️ Perhatian: subdomain event tujuan "${sub}" mengandung huruf besar (disarankan huruf kecil, misal: ${sub.toLowerCase()}).`;
+        } else {
+            warnEl.classList.add('hidden');
+            warnEl.innerText = '';
+        }
+    }
+
+    document.getElementById('godImportSourceId').value = '46';
+    document.getElementById('godImportCopyKu').checked = true;
+    document.getElementById('godImportCopyLomba').checked = true;
+    document.getElementById('godImportCopyRegs').checked = true;
+    document.getElementById('godImportSkipDup').checked = true;
+    document.getElementById('godImportResetPayment').checked = false;
+    document.getElementById('godImportReplaceRegs').checked = false;
+
+    const statusBox = document.getElementById('godImportStatusLog');
+    if (statusBox) {
+        statusBox.classList.add('hidden');
+        statusBox.textContent = '';
+    }
+
+    const regOpts = document.getElementById('godImportRegOptions');
+    if (regOpts) regOpts.classList.remove('hidden');
+
+    document.getElementById('modalGodImportEvent').classList.remove('hidden');
+    await window.previewGodImportSource();
+};
+
+window.closeGodImportEventModal = () => {
+    if (godImportInProgress) {
+        alert('Proses import sedang berjalan. Tunggu sampai selesai terlebih dahulu.');
+        return;
+    }
+    const modal = document.getElementById('modalGodImportEvent');
+    if (modal) modal.classList.add('hidden');
+    activeGodImportTargetEvent = null;
+};
+
+window.previewGodImportSource = async () => {
+    const previewBox = document.getElementById('godImportPreviewBox');
+    const btnRun = document.getElementById('btnRunGodImport');
+    if (!previewBox || !activeGodImportTargetEvent) return;
+
+    const sourceId = parseInt(document.getElementById('godImportSourceId').value, 10);
+    const targetId = Number(activeGodImportTargetEvent.id);
+
+    if (!Number.isInteger(sourceId) || sourceId <= 0) {
+        previewBox.innerHTML = '<span class="text-red-400 font-bold">Masukkan ID event sumber yang valid.</span>';
+        if (btnRun) btnRun.disabled = true;
+        return;
+    }
+
+    if (sourceId === targetId) {
+        previewBox.innerHTML = '<span class="text-red-400 font-bold">⛔ ID event sumber tidak boleh sama dengan event tujuan.</span>';
+        if (btnRun) btnRun.disabled = true;
+        return;
+    }
+
+    previewBox.innerHTML = '<span class="text-slate-400">⏳ Mengecek data sumber &amp; tujuan (ringan)...</span>';
+    if (btnRun) btnRun.disabled = true;
+
+    try {
+        const { data: srcEvent, error: errSrc } = await supabaseClient
+            .from('events')
+            .select('id, event_name, subdomain, config_ku, config_gaya, config_estafet')
+            .eq('id', sourceId)
+            .maybeSingle();
+
+        if (errSrc) throw errSrc;
+        if (!srcEvent) {
+            previewBox.innerHTML = `<span class="text-red-400 font-bold">Event sumber #${sourceId} tidak ditemukan.</span>`;
+            return;
+        }
+
+        const [{ count: srcRegCount, error: errCntSrc }, { count: tgtRegCount, error: errCntTgt }] = await Promise.all([
+            supabaseClient.from('event_registrations').select('id', { count: 'exact', head: true }).eq('event_id', sourceId),
+            supabaseClient.from('event_registrations').select('id', { count: 'exact', head: true }).eq('event_id', targetId)
+        ]);
+
+        if (errCntSrc) throw errCntSrc;
+        if (errCntTgt) throw errCntTgt;
+
+        const kuCount = Array.isArray(srcEvent.config_ku) ? srcEvent.config_ku.length : 0;
+        const gayaCount = Array.isArray(srcEvent.config_gaya) ? srcEvent.config_gaya.length : 0;
+        const jarakAktifCount = countActiveJarak(srcEvent.config_gaya);
+        const estafetCount = Array.isArray(srcEvent.config_estafet) ? srcEvent.config_estafet.length : 0;
+
+        previewBox.innerHTML = `
+            <p class="font-extrabold text-white">${escapeHtml(srcEvent.event_name)} <span class="font-mono text-amber-400">(#${srcEvent.id})</span></p>
+            <p class="font-mono text-[11px] text-cyan-400 mb-2">${escapeHtml(srcEvent.subdomain || '-')}.f1swimming.com</p>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">Blok KU: <strong class="text-white">${kuCount}</strong></div>
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">Gaya / Jarak: <strong class="text-white">${gayaCount} / ${jarakAktifCount} aktif</strong></div>
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">Estafet: <strong class="text-white">${estafetCount}</strong></div>
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">Peserta Sumber: <strong class="text-emerald-400">${srcRegCount ?? 0}</strong></div>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2">Peserta saat ini di event tujuan (#${targetId}): <strong class="text-white">${tgtRegCount ?? 0}</strong> baris</p>
+        `;
+        if (btnRun) btnRun.disabled = false;
+    } catch (err) {
+        previewBox.innerHTML = `<span class="text-red-400 font-bold">Gagal cek data: ${escapeHtml(err.message)}</span>`;
+    }
+};
+
+window.executeGodImportEvent = async () => {
+    if (godImportInProgress || !activeGodImportTargetEvent) return;
+
+    const sourceId = parseInt(document.getElementById('godImportSourceId').value, 10);
+    const targetId = Number(activeGodImportTargetEvent.id);
+    const targetName = activeGodImportTargetEvent.event_name || `Event #${targetId}`;
+    const targetSub = activeGodImportTargetEvent.subdomain || '-';
+
+    const copyKu = document.getElementById('godImportCopyKu').checked;
+    const copyLomba = document.getElementById('godImportCopyLomba').checked;
+    const copyRegs = document.getElementById('godImportCopyRegs').checked;
+    const skipDup = document.getElementById('godImportSkipDup').checked;
+    const resetPayment = document.getElementById('godImportResetPayment').checked;
+    const replaceRegs = document.getElementById('godImportReplaceRegs').checked;
+
+    if (!Number.isInteger(sourceId) || sourceId <= 0) {
+        return alert('ID event sumber tidak valid.');
+    }
+    if (sourceId === targetId) {
+        return alert('Event sumber tidak boleh sama dengan event tujuan.');
+    }
+    if (!copyKu && !copyLomba && !copyRegs) {
+        return alert('Centang minimal satu jenis data yang ingin disalin.');
+    }
+
+    const bagianList = [
+        copyKu ? '• Blok KU (config_ku)' : null,
+        copyLomba ? '• Nomor Lomba & Estafet (config_gaya & config_estafet)' : null,
+        copyRegs ? `• Data Peserta (event_registrations)${replaceRegs ? ' [REPLACE]' : (skipDup ? ' [Skip Duplikat]' : '')}${resetPayment ? ' [Reset ke Belum Bayar]' : ''}` : null
+    ].filter(Boolean).join('\n');
+
+    if (!confirm(`Salin data dari Event #${sourceId} ke:\n👉 ${targetName} (#${targetId} • ${targetSub}.f1swimming.com)\n\nYang disalin:\n${bagianList}\n\nIdentitas, banner, config, form origin & sertifikat tujuan TETAP aman.\n\nLanjutkan?`)) {
+        return;
+    }
+
+    if (copyRegs && replaceRegs) {
+        if (!confirm(`⚠️ KONFIRMASI HAPUS!\n\nMode Replace aktif: SEMUA peserta lama di "${targetName}" (#${targetId}) akan dihapus permanen sebelum salinan dari Event #${sourceId} dimasukkan.\n\nYakin lanjut?`)) {
+            return;
+        }
+    }
+
+    const btnRun = document.getElementById('btnRunGodImport');
+    const btnCancel = document.getElementById('btnCancelGodImport');
+    const btnPreview = document.getElementById('btnGodImportPreview');
+    const origRunText = btnRun ? btnRun.innerText : '';
+
+    godImportInProgress = true;
+    if (btnRun) { btnRun.disabled = true; btnRun.innerText = '⏳ Memproses...'; }
+    if (btnCancel) btnCancel.disabled = true;
+    if (btnPreview) btnPreview.disabled = true;
+
+    try {
+        setGodImportStatus(`Mengambil data Event #${sourceId}...`);
+        const { data: srcEvent, error: errSrc } = await supabaseClient
+            .from('events')
+            .select('id, event_name, config_ku, config_gaya, config_estafet')
+            .eq('id', sourceId)
+            .maybeSingle();
+
+        if (errSrc) throw errSrc;
+        if (!srcEvent) throw new Error(`Event sumber #${sourceId} tidak ditemukan.`);
+
+        let srcRegs = [];
+        if (copyRegs) {
+            setGodImportStatus(`Membaca daftar peserta Event #${sourceId}...`);
+            srcRegs = await fetchAllRegsForImport(sourceId, 'full');
+        }
+
+        // 1. Salin config_ku / config_gaya / config_estafet tanpa menyentuh kolom lain
+        const eventPatch = {};
+        if (copyKu) {
+            eventPatch.config_ku = Array.isArray(srcEvent.config_ku) ? cloneJsonSafe(srcEvent.config_ku, []) : [];
+        }
+        if (copyLomba) {
+            eventPatch.config_gaya = Array.isArray(srcEvent.config_gaya) ? cloneJsonSafe(srcEvent.config_gaya, []) : [];
+            eventPatch.config_estafet = Array.isArray(srcEvent.config_estafet) ? cloneJsonSafe(srcEvent.config_estafet, []) : [];
+        }
+
+        if (Object.keys(eventPatch).length > 0) {
+            setGodImportStatus('Menyalin Blok KU & Nomor Lomba ke event tujuan...');
+            const { data: updatedRows, error: errUpEv } = await supabaseClient
+                .from('events')
+                .update(eventPatch)
+                .eq('id', targetId)
+                .select('id');
+
+            if (errUpEv) throw errUpEv;
+            if (!updatedRows || updatedRows.length === 0) {
+                throw new Error('Update tabel events tidak mengubah baris apa pun. Cek RLS policy UPDATE tabel events di Supabase.');
+            }
+        }
+
+        // 2. Salin event_registrations
+        let insertedCount = 0;
+        let skippedCount = 0;
+
+        if (copyRegs) {
+            let rowsToInsert = srcRegs;
+
+            if (replaceRegs) {
+                setGodImportStatus(`Menghapus peserta lama di Event #${targetId}...`);
+                const { error: errDel } = await supabaseClient
+                    .from('event_registrations')
+                    .delete()
+                    .eq('event_id', targetId);
+                if (errDel) throw errDel;
+            } else if (skipDup && srcRegs.length > 0) {
+                setGodImportStatus(`Memeriksa duplikat di Event #${targetId}...`);
+                const existingRows = await fetchAllRegsForImport(targetId, 'dedup');
+                const existingCounts = new Map();
+                existingRows.forEach(row => {
+                    const k = buildGodRegDedupKey(row);
+                    existingCounts.set(k, (existingCounts.get(k) || 0) + 1);
+                });
+
+                rowsToInsert = [];
+                srcRegs.forEach(row => {
+                    const k = buildGodRegDedupKey(row);
+                    const rem = existingCounts.get(k) || 0;
+                    if (rem > 0) {
+                        existingCounts.set(k, rem - 1);
+                        skippedCount++;
+                    } else {
+                        rowsToInsert.push(row);
+                    }
+                });
+            }
+
+            const payloadRows = rowsToInsert.map(r => {
+                const obj = {
+                    event_id: targetId,
+                    f1_id: r.f1_id ?? null,
+                    klub_asal: r.klub_asal,
+                    nama_peserta: r.nama_peserta,
+                    tanggal_lahir: r.tanggal_lahir,
+                    gender: r.gender,
+                    kelompok_umur: r.kelompok_umur,
+                    nomor_lomba: Array.isArray(r.nomor_lomba) ? cloneJsonSafe(r.nomor_lomba, []) : [],
+                    akta_url: r.akta_url ?? null,
+                    total_biaya: Number.isFinite(Number(r.total_biaya)) ? Math.round(Number(r.total_biaya)) : 0,
+                    status_pembayaran: resetPayment ? 'Belum Bayar' : (r.status_pembayaran ?? 'Menunggu Konfirmasi'),
+                    bukti_transfer_url: resetPayment ? null : (r.bukti_transfer_url ?? null),
+                    whatsapp_tamu: r.whatsapp_tamu ?? null
+                };
+                if (r.created_at) obj.created_at = r.created_at;
+                return obj;
+            });
+
+            const batchSize = 100;
+            const totalBatch = Math.ceil(payloadRows.length / batchSize);
+            for (let i = 0; i < payloadRows.length; i += batchSize) {
+                const batch = payloadRows.slice(i, i + batchSize);
+                const batchNo = Math.floor(i / batchSize) + 1;
+                setGodImportStatus(`Menyalin peserta batch ${batchNo}/${totalBatch} (${Math.min(i + batchSize, payloadRows.length)}/${payloadRows.length})...`);
+                const { error: errIns } = await supabaseClient
+                    .from('event_registrations')
+                    .insert(batch);
+                if (errIns) {
+                    throw new Error(`Gagal insert batch ${batchNo} (${insertedCount} baris sebelumnya sudah masuk): ${errIns.message}`);
+                }
+                insertedCount += batch.length;
+            }
+        }
+
+        const ringkasan = [
+            `✅ Import selesai ke ${targetName} (#${targetId})`,
+            copyKu ? `• Blok KU: tersalin (${Array.isArray(srcEvent.config_ku) ? srcEvent.config_ku.length : 0})` : null,
+            copyLomba ? `• Nomor Lomba: tersalin (${Array.isArray(srcEvent.config_gaya) ? srcEvent.config_gaya.length : 0} gaya, ${Array.isArray(srcEvent.config_estafet) ? srcEvent.config_estafet.length : 0} estafet)` : null,
+            copyRegs ? `• Peserta: ${insertedCount} ditambahkan, ${skippedCount} dilewati (duplikat)` : null
+        ].filter(Boolean).join('\n');
+
+        setGodImportStatus(ringkasan, 'ok');
+        await loadAdminData();
+        godImportInProgress = false;
+        await window.previewGodImportSource();
+        alert(ringkasan);
+    } catch (err) {
+        console.error('Gagal import event:', err);
+        setGodImportStatus(`❌ Gagal: ${err.message}`, 'error');
+        alert('Gagal import event: ' + err.message);
+    } finally {
+        godImportInProgress = false;
+        if (btnRun) { btnRun.disabled = false; btnRun.innerText = origRunText || '🚀 Jalankan Import'; }
+        if (btnCancel) btnCancel.disabled = false;
+        if (btnPreview) btnPreview.disabled = false;
+    }
+};
+
+function bindGodImportUiToggles() {
+    const chkCopyRegs = document.getElementById('godImportCopyRegs');
+    const regOpts = document.getElementById('godImportRegOptions');
+    const chkReplace = document.getElementById('godImportReplaceRegs');
+    const chkSkipDup = document.getElementById('godImportSkipDup');
+
+    if (chkCopyRegs && regOpts && !chkCopyRegs.dataset.bound) {
+        chkCopyRegs.dataset.bound = '1';
+        chkCopyRegs.addEventListener('change', () => {
+            regOpts.classList.toggle('hidden', !chkCopyRegs.checked);
+        });
+    }
+    if (chkReplace && chkSkipDup && !chkReplace.dataset.bound) {
+        chkReplace.dataset.bound = '1';
+        chkReplace.addEventListener('change', () => {
+            if (chkReplace.checked) {
+                chkSkipDup.checked = false;
+                chkSkipDup.disabled = true;
+            } else {
+                chkSkipDup.disabled = false;
+                chkSkipDup.checked = true;
+            }
+        });
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindGodImportUiToggles);
+} else {
+    bindGodImportUiToggles();
+}
