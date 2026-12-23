@@ -437,17 +437,25 @@ window.approveUpgrade = async (trans_id, event_id, event_name) => {
     if (!confirm(`Yakin ingin ACC pembayaran dan mengaktifkan kasta PRO/EMAS untuk event:\n\n👉 ${event_name}\n\nPastikan uang sudah masuk mutasi BCA!`)) return;
     
     try {
-        const { error: errTrans } = await supabaseClient
-            .from('event_transactions')
-            .update({ status: 'APPROVED' })
-            .eq('id', trans_id);
-        if (errTrans) throw errTrans;
-
-        const { error: errEvent } = await supabaseClient
+        const { data: upEv, error: errEvent } = await supabaseClient
             .from('events')
             .update({ event_tier: 'PRO' })
-            .eq('id', event_id);
+            .eq('id', Number(event_id))
+            .select('id, event_tier');
         if (errEvent) throw errEvent;
+        if (!upEv || upEv.length === 0) {
+            throw new Error('0 baris terubah di tabel events saat ACC PRO. Cek RLS policy UPDATE tabel events di Supabase.');
+        }
+
+        const { data: upTrans, error: errTrans } = await supabaseClient
+            .from('event_transactions')
+            .update({ status: 'APPROVED' })
+            .eq('id', Number(trans_id))
+            .select('id, status');
+        if (errTrans) throw errTrans;
+        if (!upTrans || upTrans.length === 0) {
+            throw new Error('Event sudah PRO, tetapi status event_transactions tidak berubah (0 baris). Cek RLS policy event_transactions.');
+        }
 
         alert(`✅ BOOM! Transaksi sukses di-ACC.\nEvent "${event_name}" resmi menjadi PRO/EMAS!`);
         loadAdminData();
@@ -1012,7 +1020,7 @@ function renderEventsGod(eventsArray) {
                         <a href="/event-dashboard.html?id=${ev.id}" target="_blank" class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-[11px] transition">Panel Event</a>
                         <a href="/event-peserta.html?id=${ev.id}" target="_blank" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold rounded-lg text-[11px] transition">Peserta</a>
                         <a href="/sponsor/simulation.html?id=${ev.id}" onclick="sessionStorage.setItem('aztec_key', 'buka_sesame')" target="_blank" class="px-2.5 py-1.5 bg-purple-600/80 hover:bg-purple-500 text-white font-bold rounded-lg text-[11px] transition">🧪 Simulasi</a>
-                        ${String(ev.id) !== '46' ? `<button type="button" onclick="openGodImportEventModal('${ev.id}')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg text-[11px] transition cursor-pointer">📥 Import 46</button>` : ''}
+                        <button type="button" onclick="openGodImportEventModal('${ev.id}')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg text-[11px] transition cursor-pointer">📥 Import</button>
                     </div>
                 </td>
             </tr>
@@ -1031,12 +1039,18 @@ function renderEventsGod(eventsArray) {
 window.godToggleEventTier = async (eventId, nextTier) => {
     if (!confirm(`Ubah kasta event ID #${eventId} menjadi ${nextTier}?`)) return;
     try {
-        const { error } = await supabaseClient
+        const numId = Number(eventId);
+        const { data: updated, error } = await supabaseClient
             .from('events')
             .update({ event_tier: nextTier })
-            .eq('id', eventId);
+            .eq('id', Number.isFinite(numId) ? numId : eventId)
+            .select('id, event_tier');
         if (error) throw error;
-        loadAdminData();
+        if (!updated || updated.length === 0) {
+            throw new Error('0 baris terubah di tabel events. Kemungkinan diblokir RLS policy UPDATE (tambahkan policy Super admin manage events di Supabase).');
+        }
+        alert(`✅ Kasta event #${eventId} berhasil diubah menjadi ${updated[0].event_tier}!`);
+        await loadAdminData();
     } catch (err) {
         alert("Gagal ubah kasta event: " + err.message);
     }
@@ -1046,19 +1060,24 @@ window.godToggleEventClosed = async (eventId, nextClosed) => {
     const label = nextClosed ? 'MENUTUP' : 'MEMBUKA KEMBALI';
     if (!confirm(`Yakin ingin ${label} pendaftaran event ID #${eventId}?`)) return;
     try {
-        const { error } = await supabaseClient
+        const numId = Number(eventId);
+        const { data: updated, error } = await supabaseClient
             .from('events')
             .update({ is_closed: nextClosed })
-            .eq('id', eventId);
+            .eq('id', Number.isFinite(numId) ? numId : eventId)
+            .select('id, is_closed');
         if (error) throw error;
-        loadAdminData();
+        if (!updated || updated.length === 0) {
+            throw new Error('0 baris terubah di tabel events. Kemungkinan diblokir RLS policy UPDATE.');
+        }
+        await loadAdminData();
     } catch (err) {
         alert("Gagal ubah status pendaftaran event: " + err.message);
     }
 };
 
 // ==========================================
-// 📥 GOD MODE: IMPORT SELEKTIF DARI EVENT 46
+// 📥 GOD MODE: IMPORT SELEKTIF DARI EVENT
 // ==========================================
 let activeGodImportTargetEvent = null;
 let godImportInProgress = false;
@@ -1166,11 +1185,28 @@ window.openGodImportEventModal = async (targetEventId) => {
         }
     }
 
-    document.getElementById('godImportSourceId').value = '46';
+    const sourceEvents = [...(window.allEventsGod || [])]
+        .filter(item => String(item.id) !== String(ev.id))
+        .sort((a, b) => Number(b.id) - Number(a.id));
+
+    const selectEl = document.getElementById('godImportSourceId');
+    if (selectEl) {
+        if (sourceEvents.length === 0) {
+            selectEl.innerHTML = '<option value="">-- Belum ada event lain --</option>';
+        } else {
+            selectEl.innerHTML = '<option value="">-- Pilih Event Sumber --</option>' +
+                sourceEvents.map(item =>
+                    `<option value="${item.id}">#${item.id} — ${escapeHtml(item.event_name || 'Tanpa Nama')} (${escapeHtml(item.subdomain || '-')})</option>`
+                ).join('');
+        }
+        selectEl.value = '';
+    }
+
     document.getElementById('godImportCopyKu').checked = true;
     document.getElementById('godImportCopyLomba').checked = true;
     document.getElementById('godImportCopyRegs').checked = true;
-    document.getElementById('godImportSkipDup').checked = true;
+    const chkSkip = document.getElementById('godImportSkipDup');
+    if (chkSkip) { chkSkip.disabled = false; chkSkip.checked = true; }
     document.getElementById('godImportResetPayment').checked = false;
     document.getElementById('godImportReplaceRegs').checked = false;
 
@@ -1202,17 +1238,24 @@ window.previewGodImportSource = async () => {
     const btnRun = document.getElementById('btnRunGodImport');
     if (!previewBox || !activeGodImportTargetEvent) return;
 
-    const sourceId = parseInt(document.getElementById('godImportSourceId').value, 10);
+    const rawVal = document.getElementById('godImportSourceId')?.value || '';
+    if (!rawVal) {
+        previewBox.innerHTML = '<span class="text-slate-400">Pilih event sumber dari dropdown di atas untuk melihat ringkasan data.</span>';
+        if (btnRun) btnRun.disabled = true;
+        return;
+    }
+
+    const sourceId = parseInt(rawVal, 10);
     const targetId = Number(activeGodImportTargetEvent.id);
 
     if (!Number.isInteger(sourceId) || sourceId <= 0) {
-        previewBox.innerHTML = '<span class="text-red-400 font-bold">Masukkan ID event sumber yang valid.</span>';
+        previewBox.innerHTML = '<span class="text-red-400 font-bold">Pilih event sumber yang valid.</span>';
         if (btnRun) btnRun.disabled = true;
         return;
     }
 
     if (sourceId === targetId) {
-        previewBox.innerHTML = '<span class="text-red-400 font-bold">⛔ ID event sumber tidak boleh sama dengan event tujuan.</span>';
+        previewBox.innerHTML = '<span class="text-red-400 font-bold">⛔ Event sumber tidak boleh sama dengan event tujuan.</span>';
         if (btnRun) btnRun.disabled = true;
         return;
     }
@@ -1266,7 +1309,8 @@ window.previewGodImportSource = async () => {
 window.executeGodImportEvent = async () => {
     if (godImportInProgress || !activeGodImportTargetEvent) return;
 
-    const sourceId = parseInt(document.getElementById('godImportSourceId').value, 10);
+    const rawVal = document.getElementById('godImportSourceId')?.value || '';
+    const sourceId = parseInt(rawVal, 10);
     const targetId = Number(activeGodImportTargetEvent.id);
     const targetName = activeGodImportTargetEvent.event_name || `Event #${targetId}`;
     const targetSub = activeGodImportTargetEvent.subdomain || '-';
@@ -1279,7 +1323,7 @@ window.executeGodImportEvent = async () => {
     const replaceRegs = document.getElementById('godImportReplaceRegs').checked;
 
     if (!Number.isInteger(sourceId) || sourceId <= 0) {
-        return alert('ID event sumber tidak valid.');
+        return alert('Pilih event sumber terlebih dahulu.');
     }
     if (sourceId === targetId) {
         return alert('Event sumber tidak boleh sama dengan event tujuan.');
@@ -1331,7 +1375,6 @@ window.executeGodImportEvent = async () => {
             srcRegs = await fetchAllRegsForImport(sourceId, 'full');
         }
 
-        // 1. Salin config_ku / config_gaya / config_estafet tanpa menyentuh kolom lain
         const eventPatch = {};
         if (copyKu) {
             eventPatch.config_ku = Array.isArray(srcEvent.config_ku) ? cloneJsonSafe(srcEvent.config_ku, []) : [];
@@ -1355,7 +1398,6 @@ window.executeGodImportEvent = async () => {
             }
         }
 
-        // 2. Salin event_registrations
         let insertedCount = 0;
         let skippedCount = 0;
 
@@ -1428,7 +1470,7 @@ window.executeGodImportEvent = async () => {
         }
 
         const ringkasan = [
-            `✅ Import selesai ke ${targetName} (#${targetId})`,
+            `✅ Import selesai dari Event #${sourceId} ke ${targetName} (#${targetId})`,
             copyKu ? `• Blok KU: tersalin (${Array.isArray(srcEvent.config_ku) ? srcEvent.config_ku.length : 0})` : null,
             copyLomba ? `• Nomor Lomba: tersalin (${Array.isArray(srcEvent.config_gaya) ? srcEvent.config_gaya.length : 0} gaya, ${Array.isArray(srcEvent.config_estafet) ? srcEvent.config_estafet.length : 0} estafet)` : null,
             copyRegs ? `• Peserta: ${insertedCount} ditambahkan, ${skippedCount} dilewati (duplikat)` : null
