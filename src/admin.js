@@ -1130,26 +1130,106 @@ async function fetchAllRegsForImport(eventId, mode = 'full') {
     const cols = mode === 'dedup'
         ? 'id, f1_id, klub_asal, nama_peserta, tanggal_lahir, gender, kelompok_umur, nomor_lomba'
         : 'id, f1_id, klub_asal, nama_peserta, tanggal_lahir, gender, kelompok_umur, nomor_lomba, akta_url, total_biaya, status_pembayaran, bukti_transfer_url, whatsapp_tamu, created_at';
-    const pageSize = 500;
-    let from = 0;
+    const pageSize = 200;
+    let lastId = null;
     let allRows = [];
 
     while (true) {
-        const { data, error } = await supabaseClient
+        let query = supabaseClient
             .from('event_registrations')
             .select(cols)
             .eq('event_id', eventId)
-            .order('created_at', { ascending: true })
             .order('id', { ascending: true })
-            .range(from, from + pageSize - 1);
+            .limit(pageSize);
 
+        if (lastId !== null && lastId !== undefined) {
+            query = query.gt('id', lastId);
+        }
+
+        const { data, error } = await query;
         if (error) throw error;
         const rows = data || [];
         allRows = allRows.concat(rows);
         if (rows.length < pageSize) break;
-        from += pageSize;
+        lastId = rows[rows.length - 1].id;
+    }
+
+    if (mode === 'full') {
+        allRows.sort((a, b) => {
+            const rawA = a.created_at ? Date.parse(a.created_at) : 0;
+            const rawB = b.created_at ? Date.parse(b.created_at) : 0;
+            const ta = Number.isFinite(rawA) ? rawA : 0;
+            const tb = Number.isFinite(rawB) ? rawB : 0;
+            if (ta !== tb) return ta - tb;
+            const na = Number(a.id);
+            const nb = Number(b.id);
+            if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+            if (String(a.id) < String(b.id)) return -1;
+            if (String(a.id) > String(b.id)) return 1;
+            return 0;
+        });
     }
     return allRows;
+}
+
+async function deleteAllRegsForEventBatched(targetId, onProgress, initialBatchSize = 25) {
+    let totalDeleted = 0;
+    let batchNo = 0;
+    let batchSize = initialBatchSize;
+    const maxBatches = 1000;
+
+    while (batchNo < maxBatches) {
+        const { data: rows, error: errFetch } = await supabaseClient
+            .from('event_registrations')
+            .select('id')
+            .eq('event_id', targetId)
+            .order('id', { ascending: true })
+            .limit(batchSize);
+
+        if (errFetch) throw new Error(`Gagal ambil batch hapus ${batchNo + 1}: ${errFetch.message}`);
+        if (!rows || rows.length === 0) break;
+
+        batchNo++;
+        const ids = rows.map(r => r.id).filter(v => v !== null && v !== undefined);
+        if (ids.length === 0) break;
+
+        if (typeof onProgress === 'function') {
+            onProgress(`Menghapus peserta lama batch ${batchNo} (${totalDeleted} terhapus, ukuran ${ids.length})...`);
+        }
+
+        const { data: deleted, error: errDel } = await supabaseClient
+            .from('event_registrations')
+            .delete()
+            .eq('event_id', targetId)
+            .in('id', ids)
+            .select('id');
+
+        if (errDel) {
+            const msg = String(errDel.message || '');
+            const isTimeout = errDel.code === '57014' || /statement timeout/i.test(msg);
+            if (isTimeout && batchSize > 5) {
+                batchSize = batchSize > 10 ? 10 : 5;
+                batchNo--;
+                continue;
+            }
+            if (isTimeout && batchSize > 1) {
+                batchSize = 1;
+                batchNo--;
+                continue;
+            }
+            throw new Error(`Gagal hapus batch ${batchNo} (ukuran ${ids.length}, ${totalDeleted} baris lama sudah terhapus): ${msg}`);
+        }
+        if (!deleted || deleted.length === 0) {
+            throw new Error(`Hapus batch ${batchNo} menghasilkan 0 baris terhapus (cek RLS policy DELETE event_registrations).`);
+        }
+
+        totalDeleted += deleted.length;
+    }
+
+    if (batchNo >= maxBatches) {
+        throw new Error(`Batas pengaman batch hapus tercapai (${totalDeleted} baris terhapus).`);
+    }
+    return totalDeleted;
 }
 
 function setGodImportStatus(msg, tone = 'info') {
@@ -1358,6 +1438,9 @@ window.executeGodImportEvent = async () => {
     if (btnCancel) btnCancel.disabled = true;
     if (btnPreview) btnPreview.disabled = true;
 
+    let currentStep = 'Baca event sumber';
+    let deletedCount = 0;
+
     try {
         setGodImportStatus(`Mengambil data Event #${sourceId}...`);
         const { data: srcEvent, error: errSrc } = await supabaseClient
@@ -1371,6 +1454,7 @@ window.executeGodImportEvent = async () => {
 
         let srcRegs = [];
         if (copyRegs) {
+            currentStep = 'Baca peserta sumber';
             setGodImportStatus(`Membaca daftar peserta Event #${sourceId}...`);
             srcRegs = await fetchAllRegsForImport(sourceId, 'full');
         }
@@ -1385,6 +1469,7 @@ window.executeGodImportEvent = async () => {
         }
 
         if (Object.keys(eventPatch).length > 0) {
+            currentStep = 'Update config event tujuan';
             setGodImportStatus('Menyalin Blok KU & Nomor Lomba ke event tujuan...');
             const { data: updatedRows, error: errUpEv } = await supabaseClient
                 .from('events')
@@ -1405,13 +1490,23 @@ window.executeGodImportEvent = async () => {
             let rowsToInsert = srcRegs;
 
             if (replaceRegs) {
-                setGodImportStatus(`Menghapus peserta lama di Event #${targetId}...`);
-                const { error: errDel } = await supabaseClient
-                    .from('event_registrations')
-                    .delete()
-                    .eq('event_id', targetId);
-                if (errDel) throw errDel;
+                currentStep = 'Backup peserta lama tujuan';
+                setGodImportStatus(`Menyimpan backup sementara peserta Event #${targetId}...`);
+                const oldBackup = await fetchAllRegsForImport(targetId, 'full');
+                window.__godImportLastBackup = {
+                    targetId,
+                    savedAt: new Date().toISOString(),
+                    rows: oldBackup
+                };
+
+                currentStep = 'Hapus peserta lama tujuan';
+                deletedCount = await deleteAllRegsForEventBatched(
+                    targetId,
+                    (msg) => setGodImportStatus(msg),
+                    25
+                );
             } else if (skipDup && srcRegs.length > 0) {
+                currentStep = 'Cek duplikat tujuan';
                 setGodImportStatus(`Memeriksa duplikat di Event #${targetId}...`);
                 const existingRows = await fetchAllRegsForImport(targetId, 'dedup');
                 const existingCounts = new Map();
@@ -1453,7 +1548,8 @@ window.executeGodImportEvent = async () => {
                 return obj;
             });
 
-            const batchSize = 100;
+            currentStep = 'Insert peserta baru';
+            const batchSize = 50;
             const totalBatch = Math.ceil(payloadRows.length / batchSize);
             for (let i = 0; i < payloadRows.length; i += batchSize) {
                 const batch = payloadRows.slice(i, i + batchSize);
@@ -1473,7 +1569,7 @@ window.executeGodImportEvent = async () => {
             `✅ Import selesai dari Event #${sourceId} ke ${targetName} (#${targetId})`,
             copyKu ? `• Blok KU: tersalin (${Array.isArray(srcEvent.config_ku) ? srcEvent.config_ku.length : 0})` : null,
             copyLomba ? `• Nomor Lomba: tersalin (${Array.isArray(srcEvent.config_gaya) ? srcEvent.config_gaya.length : 0} gaya, ${Array.isArray(srcEvent.config_estafet) ? srcEvent.config_estafet.length : 0} estafet)` : null,
-            copyRegs ? `• Peserta: ${insertedCount} ditambahkan, ${skippedCount} dilewati (duplikat)` : null
+            copyRegs ? `• Peserta: ${replaceRegs ? `${deletedCount} lama dihapus, ` : ''}${insertedCount} ditambahkan, ${skippedCount} dilewati (duplikat)` : null
         ].filter(Boolean).join('\n');
 
         setGodImportStatus(ringkasan, 'ok');
@@ -1482,9 +1578,11 @@ window.executeGodImportEvent = async () => {
         await window.previewGodImportSource();
         alert(ringkasan);
     } catch (err) {
-        console.error('Gagal import event:', err);
-        setGodImportStatus(`❌ Gagal: ${err.message}`, 'error');
-        alert('Gagal import event: ' + err.message);
+        const extra = deletedCount > 0 ? ` (backup lama tersimpan di window.__godImportLastBackup)` : '';
+        const detail = `[Tahap: ${currentStep}] ${err.message}${extra}`;
+        console.error('Gagal import event:', detail, err);
+        setGodImportStatus(`❌ Gagal: ${detail}`, 'error');
+        alert('Gagal import event: ' + detail);
     } finally {
         godImportInProgress = false;
         if (btnRun) { btnRun.disabled = false; btnRun.innerText = origRunText || '🚀 Jalankan Import'; }
