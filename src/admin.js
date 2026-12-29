@@ -1083,10 +1083,13 @@ window.godToggleEventClosed = async (eventId, nextClosed) => {
 // ==========================================
 let activeGodEditEvent = null;
 let godEditInProgress = false;
+let godWilayahProvincesCache = null;
+const godWilayahCitiesCache = new Map();
+let godWilayahReqToken = 0;
 
-const GOD_EDIT_CORE_KEYS = ['event_name', 'subdomain', 'kota'];
+const GOD_EDIT_CORE_KEYS = ['event_name', 'subdomain', 'provinsi', 'kota'];
 const GOD_EDIT_EXCLUDED_RE = /(^id$|_id$|^created_at$|^updated_at$|^deleted_at$|^modified_at$|^config$|^config_|^event_tier$|^is_closed$|^owner_id$|^club_id$|kuota|tarif|harga|biaya|gaya|estafet|sertifikat|sponsor|banner|qris|rekening|deadline|batas|bayar|payment|close|tutup|open|buka)/i;
-const GOD_EDIT_LOC_RE = /^(provinsi|province|lokasi|venue|tempat|alamat|address|nama_kolam|kolam|penyelenggara|organizer|deskripsi|description)$/i;
+const GOD_EDIT_LOC_RE = /^(province|lokasi|venue|tempat|alamat|address|nama_kolam|kolam|penyelenggara|organizer|deskripsi|description)$/i;
 const GOD_EDIT_DATE_RE = /(tanggal|tgl|date)/i;
 
 function getGodEventEditableExtraKeys(ev) {
@@ -1186,6 +1189,158 @@ function setGodEditEventStatus(msg, tone = 'info') {
     box.textContent = msg;
 }
 
+function setGodWilayahInfo(msg = '') {
+    const info = document.getElementById('godEditWilayahInfo');
+    if (!info) return;
+    if (msg) {
+        info.textContent = msg;
+        info.classList.remove('hidden');
+    } else {
+        info.textContent = '';
+        info.classList.add('hidden');
+    }
+}
+
+async function fetchGodProvincesList() {
+    if (Array.isArray(godWilayahProvincesCache) && godWilayahProvincesCache.length > 0) {
+        return godWilayahProvincesCache;
+    }
+    const res = await fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data)) throw new Error('Format provinsi tidak valid');
+    godWilayahProvincesCache = data;
+    return data;
+}
+
+async function fetchGodCitiesByProvId(provId) {
+    if (godWilayahCitiesCache.has(provId)) return godWilayahCitiesCache.get(provId);
+    const res = await fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${encodeURIComponent(provId)}.json`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data)) throw new Error('Format kota tidak valid');
+    godWilayahCitiesCache.set(provId, data);
+    return data;
+}
+
+function fillSelectOptions(selectEl, placeholder, items, selectedValue = '', preserveLabel = false) {
+    if (!selectEl) return null;
+    selectEl.innerHTML = '';
+
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = placeholder;
+    selectEl.appendChild(defaultOpt);
+
+    const targetNorm = String(selectedValue ?? '').trim().toUpperCase();
+    let matchedItem = null;
+
+    items.forEach((item) => {
+        const opt = document.createElement('option');
+        opt.value = item.name;
+        opt.textContent = item.name;
+        if (item.id !== undefined && item.id !== null) {
+            opt.setAttribute('data-id', String(item.id));
+        }
+        if (targetNorm && String(item.name || '').trim().toUpperCase() === targetNorm) {
+            opt.selected = true;
+            matchedItem = item;
+        }
+        selectEl.appendChild(opt);
+    });
+
+    if (targetNorm && !matchedItem) {
+        const legacyOpt = document.createElement('option');
+        legacyOpt.value = String(selectedValue).trim();
+        legacyOpt.textContent = preserveLabel
+            ? `${String(selectedValue).trim()} (data lama)`
+            : String(selectedValue).trim();
+        legacyOpt.selected = true;
+        selectEl.insertBefore(legacyOpt, selectEl.children[1] || null);
+    }
+
+    return matchedItem;
+}
+
+window.onGodEditProvinsiChange = async (preferredKota = '') => {
+    const provSel = document.getElementById('godEditEventProvinsi');
+    const kotaSel = document.getElementById('godEditEventKota');
+    if (!provSel || !kotaSel) return;
+
+    const reqToken = ++godWilayahReqToken;
+    const selectedOpt = provSel.options[provSel.selectedIndex];
+    const provId = selectedOpt ? selectedOpt.getAttribute('data-id') : '';
+    const provVal = provSel.value.trim();
+
+    if (!provVal) {
+        fillSelectOptions(kotaSel, 'Pilih Provinsi Dulu', [], '');
+        kotaSel.disabled = true;
+        return;
+    }
+
+    if (!provId) {
+        const keepKota = preferredKota || String(activeGodEditEvent?.kota || '').trim();
+        fillSelectOptions(kotaSel, '-- Pilih Kota/Kab --', [], keepKota);
+        kotaSel.disabled = !keepKota;
+        return;
+    }
+
+    kotaSel.innerHTML = '<option value="">Memuat Kota...</option>';
+    kotaSel.disabled = true;
+
+    try {
+        const cities = await fetchGodCitiesByProvId(provId);
+        if (reqToken !== godWilayahReqToken) return;
+        fillSelectOptions(kotaSel, '-- Pilih Kota/Kab --', cities, preferredKota, true);
+        kotaSel.disabled = false;
+        setGodWilayahInfo('');
+    } catch (err) {
+        if (reqToken !== godWilayahReqToken) return;
+        fillSelectOptions(kotaSel, '-- Pilih Kota/Kab --', [], preferredKota, false);
+        kotaSel.disabled = !preferredKota;
+        setGodWilayahInfo('⚠️ Gagal memuat daftar Kota/Kabupaten dari API wilayah. Nilai lama tetap aman jika tidak diubah.');
+    }
+};
+
+async function initGodEditWilayahDropdowns(currentProv, currentKota) {
+    const provSel = document.getElementById('godEditEventProvinsi');
+    const kotaSel = document.getElementById('godEditEventKota');
+    if (!provSel || !kotaSel) return;
+
+    const reqToken = ++godWilayahReqToken;
+    const cleanProv = String(currentProv ?? '').trim();
+    const cleanKota = String(currentKota ?? '').trim();
+
+    setGodWilayahInfo('');
+    fillSelectOptions(provSel, '-- Memuat Provinsi... --', [], cleanProv);
+    fillSelectOptions(kotaSel, cleanKota ? cleanKota : 'Pilih Provinsi Dulu', [], cleanKota);
+    kotaSel.disabled = true;
+
+    try {
+        const provinces = await fetchGodProvincesList();
+        if (reqToken !== godWilayahReqToken) return;
+
+        const matchedProv = fillSelectOptions(provSel, '-- Pilih Provinsi --', provinces, cleanProv, true);
+        if (matchedProv && matchedProv.id !== undefined && matchedProv.id !== null) {
+            await window.onGodEditProvinsiChange(cleanKota);
+        } else if (cleanKota) {
+            fillSelectOptions(kotaSel, '-- Pilih Kota/Kab --', [], cleanKota);
+            kotaSel.disabled = false;
+        } else {
+            fillSelectOptions(kotaSel, 'Pilih Provinsi Dulu', [], '');
+            kotaSel.disabled = true;
+        }
+    } catch (err) {
+        if (reqToken !== godWilayahReqToken) return;
+        fillSelectOptions(provSel, '-- API Provinsi Gagal --', [], cleanProv);
+        if (cleanKota) {
+            fillSelectOptions(kotaSel, '-- Pilih Kota/Kab --', [], cleanKota);
+            kotaSel.disabled = false;
+        }
+        setGodWilayahInfo('⚠️ Gagal memuat API wilayah Indonesia (emsifa). Coba tutup lalu buka ulang modal jika ingin mengubah Provinsi/Kota.');
+    }
+}
+
 window.updateGodEditSubdomainPreview = () => {
     const input = document.getElementById('godEditEventSubdomain');
     const preview = document.getElementById('godEditSubdomainPreview');
@@ -1228,7 +1383,6 @@ window.openGodEditEventModal = (eventId) => {
     document.getElementById('godEditEventTitle').textContent = ev.event_name || `Event #${ev.id}`;
     document.getElementById('godEditEventName').value = ev.event_name || '';
     document.getElementById('godEditEventSubdomain').value = ev.subdomain || '';
-    document.getElementById('godEditEventKota').value = ev.kota || '';
 
     const extraFields = getGodEventEditableExtraKeys(ev);
     const wrap = document.getElementById('godEditEventDynamicWrap');
@@ -1254,11 +1408,12 @@ window.openGodEditEventModal = (eventId) => {
             const safeVal = inputType === 'date'
                 ? (/^\d{4}-\d{2}-\d{2}$/.test(String(rawVal).trim()) ? String(rawVal).trim() : '')
                 : String(rawVal);
+            const styleAttr = inputType === 'date' ? ' style="color-scheme: dark;"' : '';
 
             return `
                 <div>
                     <label class="block text-[11px] font-bold text-slate-300 mb-1">${escapeHtml(label)} <span class="font-mono text-[10px] text-slate-500">(${escapeHtml(field.key)})</span></label>
-                    <input type="${inputType}" data-god-edit-key="${escapeHtml(field.key)}" value="${escapeHtml(safeVal)}" placeholder="${field.group === 'date' && inputType === 'text' ? 'misal: 2027-01-31' : ''}" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                    <input type="${inputType}"${styleAttr} data-god-edit-key="${escapeHtml(field.key)}" value="${escapeHtml(safeVal)}" placeholder="${field.group === 'date' && inputType === 'text' ? 'misal: 2027-01-31' : ''}" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
                 </div>
             `;
         }).join('');
@@ -1272,7 +1427,7 @@ window.openGodEditEventModal = (eventId) => {
     if (dateNotice) {
         if (!hasDateField) {
             const cols = Object.keys(ev).filter((k) => !GOD_EDIT_EXCLUDED_RE.test(k)).join(', ');
-            dateNotice.textContent = `ℹ️ Kolom tanggal belum terdeteksi di level utama tabel events (kolom non-lomba terbaca: ${cols || '-'}). Jika tanggal memakai nama kolom khusus atau disimpan di dalam config, kirim daftar kolom tabel events agar ditambahkan eksplisit.`;
+            dateNotice.textContent = `ℹ️ Kolom tanggal belum terdeteksi di level utama tabel events (kolom non-lomba terbaca: ${cols || '-'}).`;
             dateNotice.classList.remove('hidden');
         } else {
             dateNotice.textContent = '';
@@ -1288,6 +1443,7 @@ window.openGodEditEventModal = (eventId) => {
 
     window.updateGodEditSubdomainPreview();
     document.getElementById('modalGodEditEvent').classList.remove('hidden');
+    initGodEditWilayahDropdowns(ev.provinsi, ev.kota);
 };
 
 window.closeGodEditEventModal = () => {
@@ -1297,6 +1453,7 @@ window.closeGodEditEventModal = () => {
     }
     const modal = document.getElementById('modalGodEditEvent');
     if (modal) modal.classList.add('hidden');
+    godWilayahReqToken++;
     activeGodEditEvent = null;
 };
 
@@ -1308,6 +1465,7 @@ window.saveGodEditEvent = async () => {
 
     const nextName = document.getElementById('godEditEventName').value.trim();
     const nextSub = document.getElementById('godEditEventSubdomain').value.trim().toLowerCase();
+    const nextProv = document.getElementById('godEditEventProvinsi').value.trim();
     const nextKota = document.getElementById('godEditEventKota').value.trim();
 
     if (!nextName) return alert('Nama event wajib diisi.');
@@ -1327,9 +1485,17 @@ window.saveGodEditEvent = async () => {
         patch.subdomain = nextSub;
         changes.push(`• Subdomain: "${normCompare(activeGodEditEvent.subdomain) || '-'}" → "${nextSub}"`);
     }
+    if (normCompare(activeGodEditEvent.provinsi) !== nextProv) {
+        patch.provinsi = nextProv === '' ? null : nextProv;
+        changes.push(`• Provinsi: "${normCompare(activeGodEditEvent.provinsi) || '-'}" → "${nextProv || '(kosong)'}"`);
+    }
     if (normCompare(activeGodEditEvent.kota) !== nextKota) {
         patch.kota = nextKota === '' ? null : nextKota;
         changes.push(`• Kota: "${normCompare(activeGodEditEvent.kota) || '-'}" → "${nextKota || '(kosong)'}"`);
+    }
+
+    if (Object.prototype.hasOwnProperty.call(patch, 'provinsi') && nextProv && !nextKota) {
+        return alert('Pilih Kota / Kabupaten untuk provinsi yang dipilih terlebih dahulu.');
     }
 
     const extraInputs = document.querySelectorAll('#godEditEventDynamicFields [data-god-edit-key]');
@@ -1342,6 +1508,16 @@ window.saveGodEditEvent = async () => {
             changes.push(`• ${formatGodEventFieldLabel(key)} (${key}): "${normCompare(activeGodEditEvent[key]) || '-'}" → "${val || '(kosong)'}"`);
         }
     });
+
+    const nextStartDate = Object.prototype.hasOwnProperty.call(patch, 'event_date')
+        ? (patch.event_date || '')
+        : normCompare(activeGodEditEvent.event_date);
+    const nextEndDate = Object.prototype.hasOwnProperty.call(patch, 'end_date')
+        ? (patch.end_date || '')
+        : normCompare(activeGodEditEvent.end_date);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(nextStartDate) && /^\d{4}-\d{2}-\d{2}$/.test(nextEndDate) && nextEndDate < nextStartDate) {
+        return alert('Tanggal Selesai tidak boleh mendahului Tanggal Event!');
+    }
 
     if (Object.keys(patch).length === 0) {
         return alert('Tidak ada perubahan data untuk disimpan.');
@@ -1393,7 +1569,7 @@ window.saveGodEditEvent = async () => {
             .from('events')
             .update(patch)
             .eq('id', idVal)
-            .select('id, event_name, subdomain, kota');
+            .select('id, event_name, subdomain, provinsi, kota');
 
         if (errUp) {
             if (errUp.code === '23505') {
