@@ -1288,6 +1288,18 @@ function setupAdminStoreEvents() {
 
 function renderAdminStallsList() {
     const box = el('adminStallsList');
+    if (currentEventId) {
+        const tfBase = `${window.location.origin}/tenant-form.html?id=${encodeURIComponent(currentEventId)}`;
+        if (el('btnOpenTenantFormAdmin')) el('btnOpenTenantFormAdmin').href = `${tfBase}&admin=1`;
+        if (el('btnOpenTenantFormBlank')) el('btnOpenTenantFormBlank').href = `${tfBase}&blank=1`;
+        if (el('btnCopyTenantFormGeneral')) {
+            el('btnCopyTenantFormGeneral').onclick = () => {
+                navigator.clipboard?.writeText(tfBase);
+                showStoreAlert('Link kuesioner tenant umum disalin!', 'success');
+            };
+        }
+    }
+
     if (storeStalls.length === 0) {
         box.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Belum ada Stall/Tenant dibuat. Tambahkan di form atas.</p>';
         return;
@@ -1298,6 +1310,7 @@ function renderAdminStallsList() {
             const cat = st.category || 'food';
             const isSwim = cat === 'swimwear';
             const tenantUrl = `${window.location.origin}${window.location.pathname}?id=${currentEventId}&stall=${st.id}`;
+            const formStallUrl = `${window.location.origin}/tenant-form.html?id=${encodeURIComponent(currentEventId)}&stall=${encodeURIComponent(st.id)}`;
             return `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div>
                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -1315,6 +1328,7 @@ function renderAdminStallsList() {
                     <button type="button" data-copy-stall="${escapeHtml(tenantUrl)}" data-stall-name="${escapeHtml(st.name)}" data-stall-pin="${escapeHtml(st.pin)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
                         📋 Salin Link & PIN
                     </button>
+                    <button type="button" data-copy-form-stall="${escapeHtml(formStallUrl)}" data-stall-name="${escapeHtml(st.name)}" class="px-2.5 py-1.5 rounded-lg bg-cyan-600 text-white text-[11px] font-bold">📝 Form Loading</button>
                     <button type="button" data-del-stall="${escapeHtml(st.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-600 text-[11px] font-bold">
                         Hapus
                     </button>
@@ -1337,7 +1351,17 @@ function renderAdminStallsList() {
         };
     });
 
-    box.querySelectorAll('[data-copy-stall]').forEach((btn) => {
+    box.querySelectorAll('[data-copy-form-stall]').forEach((btn) => {
+        btn.onclick = () => {
+            const url = btn.getAttribute('data-copy-form-stall');
+            const sName = btn.getAttribute('data-stall-name');
+            const msg = `Halo tim ${sName}, mohon isi Formulir Kebutuhan Tenant (listrik, barang, & loading H-1/Hari H):\n${url}`;
+            navigator.clipboard?.writeText(msg);
+            showStoreAlert(`Link form loading untuk "${sName}" disalin!`, 'success');
+        };
+    });
+
+        box.querySelectorAll('[data-copy-stall]').forEach((btn) => {
         btn.onclick = () => {
             const url = btn.getAttribute('data-copy-stall');
             const sName = btn.getAttribute('data-stall-name');

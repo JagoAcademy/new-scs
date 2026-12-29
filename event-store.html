@@ -355,6 +355,18 @@
                         </button>
                     </form>
 
+                    <div class="bg-cyan-50/80 border border-cyan-200 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div>
+                            <p class="text-xs font-black text-slate-900">📋 Formulir Kebutuhan Tenant &amp; PDF (Listrik / Loading H-1)</p>
+                            <p class="text-[11px] text-slate-600">Kirim kuesioner online ke calon tenant, cek total Watt gabungan, atau cetak PDF A4.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 shrink-0">
+                            <a id="btnOpenTenantFormAdmin" href="/tenant-form.html" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-[11px] font-black">Kelola &amp; Rekap</a>
+                            <a id="btnOpenTenantFormBlank" href="/tenant-form.html" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black">🖨️ PDF Kosong</a>
+                            <button type="button" id="btnCopyTenantFormGeneral" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer">Salin Link Umum</button>
+                        </div>
+                    </div>
+
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
                         <h4 class="text-xs font-black uppercase text-slate-800">Daftar Stall / Tenant Aktif</h4>
                         <div id="adminStallsList" class="space-y-2.5"></div>

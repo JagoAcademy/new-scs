@@ -19,6 +19,7 @@ export default defineConfig({
         "event-pitch-print": "event-pitch-print.html",
         'event-handbook': 'event-handbook.html',
         'event-store': 'event-store.html',
+        'tenant-form': 'tenant-form.html',
         'event-pitch': 'event-pitch.html',
         'event-pitch-client': 'event-pitch-client.html',
         tiket: 'tiket.html',
