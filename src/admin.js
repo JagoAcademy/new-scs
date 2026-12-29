@@ -1012,6 +1012,7 @@ function renderEventsGod(eventsArray) {
                 <td class="p-4">
                     <p class="font-extrabold text-white">${escapeHtml(ev.event_name)}</p>
                     <a href="${subUrl}" target="_blank" class="text-[11px] font-mono text-cyan-400 hover:underline">${escapeHtml(ev.subdomain || '-')}.f1swimming.com</a>
+                    ${buildGodEventMetaHtml(ev)}
                 </td>
                 <td class="p-4 text-center">${tierBtn}</td>
                 <td class="p-4 text-center">${statusBtn}</td>
@@ -1020,6 +1021,7 @@ function renderEventsGod(eventsArray) {
                         <a href="/event-dashboard.html?id=${ev.id}" target="_blank" class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-[11px] transition">Panel Event</a>
                         <a href="/event-peserta.html?id=${ev.id}" target="_blank" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold rounded-lg text-[11px] transition">Peserta</a>
                         <a href="/sponsor/simulation.html?id=${ev.id}" onclick="sessionStorage.setItem('aztec_key', 'buka_sesame')" target="_blank" class="px-2.5 py-1.5 bg-purple-600/80 hover:bg-purple-500 text-white font-bold rounded-lg text-[11px] transition">🧪 Simulasi</a>
+                        <button type="button" onclick="openGodEditEventModal('${ev.id}')" class="px-2.5 py-1.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-lg text-[11px] transition cursor-pointer">✏️ Edit</button>
                         <button type="button" onclick="openGodImportEventModal('${ev.id}')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg text-[11px] transition cursor-pointer">📥 Import</button>
                     </div>
                 </td>
@@ -1075,6 +1077,351 @@ window.godToggleEventClosed = async (eventId, nextClosed) => {
         alert("Gagal ubah status pendaftaran event: " + err.message);
     }
 };
+
+// ==========================================
+// ✏️ GOD MODE: EDIT DETAIL EVENT (NON-LOMBA)
+// ==========================================
+let activeGodEditEvent = null;
+let godEditInProgress = false;
+
+const GOD_EDIT_CORE_KEYS = ['event_name', 'subdomain', 'kota'];
+const GOD_EDIT_EXCLUDED_RE = /(^id$|_id$|^created_at$|^updated_at$|^deleted_at$|^modified_at$|^config$|^config_|^event_tier$|^is_closed$|^owner_id$|^club_id$|kuota|tarif|harga|biaya|gaya|estafet|sertifikat|sponsor|banner|qris|rekening|deadline|batas|bayar|payment|close|tutup|open|buka)/i;
+const GOD_EDIT_LOC_RE = /^(provinsi|province|lokasi|venue|tempat|alamat|address|nama_kolam|kolam|penyelenggara|organizer|deskripsi|description)$/i;
+const GOD_EDIT_DATE_RE = /(tanggal|tgl|date)/i;
+
+function getGodEventEditableExtraKeys(ev) {
+    if (!ev || typeof ev !== 'object') return [];
+    const locKeys = [];
+    const dateKeys = [];
+
+    Object.keys(ev).forEach((key) => {
+        if (GOD_EDIT_CORE_KEYS.includes(key)) return;
+        if (GOD_EDIT_EXCLUDED_RE.test(key)) return;
+        if (ev[key] !== null && typeof ev[key] === 'object') return;
+        if (GOD_EDIT_LOC_RE.test(key)) locKeys.push(key);
+        else if (GOD_EDIT_DATE_RE.test(key)) dateKeys.push(key);
+    });
+
+    return [
+        ...locKeys.map((key) => ({ key, group: 'detail' })),
+        ...dateKeys.map((key) => ({ key, group: 'date' }))
+    ];
+}
+
+function formatGodEventFieldLabel(key) {
+    const known = {
+        provinsi: 'Provinsi',
+        province: 'Provinsi',
+        lokasi: 'Lokasi / Venue',
+        venue: 'Venue',
+        tempat: 'Tempat',
+        alamat: 'Alamat',
+        address: 'Alamat',
+        nama_kolam: 'Nama Kolam',
+        kolam: 'Kolam',
+        penyelenggara: 'Penyelenggara',
+        organizer: 'Penyelenggara',
+        deskripsi: 'Deskripsi',
+        description: 'Deskripsi',
+        tanggal: 'Tanggal Event',
+        tanggal_event: 'Tanggal Event',
+        tanggal_lomba: 'Tanggal Lomba',
+        tanggal_pelaksanaan: 'Tanggal Pelaksanaan',
+        tanggal_mulai: 'Tanggal Mulai',
+        tanggal_selesai: 'Tanggal Selesai',
+        tgl_event: 'Tanggal Event',
+        tgl_lomba: 'Tanggal Lomba',
+        tgl_pelaksanaan: 'Tanggal Pelaksanaan',
+        tgl_mulai: 'Tanggal Mulai',
+        tgl_selesai: 'Tanggal Selesai',
+        event_date: 'Tanggal Event',
+        start_date: 'Tanggal Mulai',
+        end_date: 'Tanggal Selesai',
+        date_start: 'Tanggal Mulai',
+        date_end: 'Tanggal Selesai',
+        date: 'Tanggal Event'
+    };
+    if (known[key]) return known[key];
+    return key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function detectGodEventInputType(key, group) {
+    if (group !== 'date') return 'text';
+    const rows = Array.isArray(window.allEventsGod) ? window.allEventsGod : [];
+    let sawIsoDateOnly = false;
+    let sawOtherNonEmpty = false;
+
+    rows.forEach((row) => {
+        const val = row?.[key];
+        if (val === null || val === undefined || String(val).trim() === '') return;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(val).trim())) sawIsoDateOnly = true;
+        else sawOtherNonEmpty = true;
+    });
+
+    return (sawIsoDateOnly && !sawOtherNonEmpty) ? 'date' : 'text';
+}
+
+function buildGodEventMetaHtml(ev) {
+    const locParts = [ev.kota, ev.provinsi]
+        .map((v) => String(v ?? '').trim())
+        .filter(Boolean);
+    const dateParts = getGodEventEditableExtraKeys(ev)
+        .filter((f) => f.group === 'date' && ev[f.key] !== null && ev[f.key] !== undefined && String(ev[f.key]).trim() !== '')
+        .map((f) => String(ev[f.key]).trim());
+
+    const meta = [];
+    if (locParts.length > 0) meta.push(`📍 ${locParts.join(', ')}`);
+    if (dateParts.length > 0) meta.push(`📅 ${dateParts.join(' – ')}`);
+    if (meta.length === 0) return '';
+    return `<p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(meta.join(' • '))}</p>`;
+}
+
+function setGodEditEventStatus(msg, tone = 'info') {
+    const box = document.getElementById('godEditEventStatus');
+    if (!box) return;
+    box.classList.remove('hidden', 'text-amber-300', 'text-emerald-300', 'text-red-300', 'border-slate-700', 'border-emerald-500/40', 'border-red-500/40');
+    if (tone === 'ok') box.classList.add('text-emerald-300', 'border-emerald-500/40');
+    else if (tone === 'error') box.classList.add('text-red-300', 'border-red-500/40');
+    else box.classList.add('text-amber-300', 'border-slate-700');
+    box.textContent = msg;
+}
+
+window.updateGodEditSubdomainPreview = () => {
+    const input = document.getElementById('godEditEventSubdomain');
+    const preview = document.getElementById('godEditSubdomainPreview');
+    const warn = document.getElementById('godEditSubdomainWarn');
+    if (!input || !preview || !warn) return;
+
+    const raw = input.value.trim();
+    const clean = raw.toLowerCase();
+    preview.textContent = `${clean || '-'}.f1swimming.com`;
+
+    const warnings = [];
+    if (raw && raw !== clean) {
+        warnings.push(`Huruf besar akan disimpan sebagai huruf kecil: "${clean}".`);
+    }
+    if (clean && !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(clean)) {
+        warnings.push('Subdomain hanya boleh huruf kecil (a-z), angka (0-9), dan tanda hubung (-).');
+    }
+    const oldSub = String(activeGodEditEvent?.subdomain || '').trim();
+    if (oldSub && clean && clean !== oldSub) {
+        warnings.push(`Subdomain berubah dari "${oldSub}" → "${clean}". Link lama tidak akan mengarah ke event ini lagi.`);
+    }
+
+    if (warnings.length > 0) {
+        warn.textContent = `⚠️ ${warnings.join(' ')}`;
+        warn.classList.remove('hidden');
+    } else {
+        warn.textContent = '';
+        warn.classList.add('hidden');
+    }
+};
+
+window.openGodEditEventModal = (eventId) => {
+    const ev = (window.allEventsGod || []).find((e) => String(e.id) === String(eventId));
+    if (!ev) return alert('Data event tidak ditemukan.');
+
+    activeGodEditEvent = { ...ev };
+    godEditInProgress = false;
+
+    document.getElementById('godEditEventIdTag').textContent = `#${ev.id}`;
+    document.getElementById('godEditEventTitle').textContent = ev.event_name || `Event #${ev.id}`;
+    document.getElementById('godEditEventName').value = ev.event_name || '';
+    document.getElementById('godEditEventSubdomain').value = ev.subdomain || '';
+    document.getElementById('godEditEventKota').value = ev.kota || '';
+
+    const extraFields = getGodEventEditableExtraKeys(ev);
+    const wrap = document.getElementById('godEditEventDynamicWrap');
+    const container = document.getElementById('godEditEventDynamicFields');
+    const dateNotice = document.getElementById('godEditEventDateNotice');
+
+    if (extraFields.length > 0 && wrap && container) {
+        container.innerHTML = extraFields.map((field) => {
+            const label = formatGodEventFieldLabel(field.key);
+            const rawVal = ev[field.key] ?? '';
+            const isTextarea = /^(deskripsi|description)$/i.test(field.key);
+            const inputType = detectGodEventInputType(field.key, field.group);
+
+            if (isTextarea) {
+                return `
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-bold text-slate-300 mb-1">${escapeHtml(label)} <span class="font-mono text-[10px] text-slate-500">(${escapeHtml(field.key)})</span></label>
+                        <textarea rows="3" data-god-edit-key="${escapeHtml(field.key)}" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">${escapeHtml(rawVal)}</textarea>
+                    </div>
+                `;
+            }
+
+            const safeVal = inputType === 'date'
+                ? (/^\d{4}-\d{2}-\d{2}$/.test(String(rawVal).trim()) ? String(rawVal).trim() : '')
+                : String(rawVal);
+
+            return `
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-300 mb-1">${escapeHtml(label)} <span class="font-mono text-[10px] text-slate-500">(${escapeHtml(field.key)})</span></label>
+                    <input type="${inputType}" data-god-edit-key="${escapeHtml(field.key)}" value="${escapeHtml(safeVal)}" placeholder="${field.group === 'date' && inputType === 'text' ? 'misal: 2027-01-31' : ''}" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                </div>
+            `;
+        }).join('');
+        wrap.classList.remove('hidden');
+    } else if (wrap && container) {
+        container.innerHTML = '';
+        wrap.classList.add('hidden');
+    }
+
+    const hasDateField = extraFields.some((f) => f.group === 'date');
+    if (dateNotice) {
+        if (!hasDateField) {
+            const cols = Object.keys(ev).filter((k) => !GOD_EDIT_EXCLUDED_RE.test(k)).join(', ');
+            dateNotice.textContent = `ℹ️ Kolom tanggal belum terdeteksi di level utama tabel events (kolom non-lomba terbaca: ${cols || '-'}). Jika tanggal memakai nama kolom khusus atau disimpan di dalam config, kirim daftar kolom tabel events agar ditambahkan eksplisit.`;
+            dateNotice.classList.remove('hidden');
+        } else {
+            dateNotice.textContent = '';
+            dateNotice.classList.add('hidden');
+        }
+    }
+
+    const statusBox = document.getElementById('godEditEventStatus');
+    if (statusBox) {
+        statusBox.classList.add('hidden');
+        statusBox.textContent = '';
+    }
+
+    window.updateGodEditSubdomainPreview();
+    document.getElementById('modalGodEditEvent').classList.remove('hidden');
+};
+
+window.closeGodEditEventModal = () => {
+    if (godEditInProgress) {
+        alert('Proses simpan sedang berjalan. Tunggu sampai selesai terlebih dahulu.');
+        return;
+    }
+    const modal = document.getElementById('modalGodEditEvent');
+    if (modal) modal.classList.add('hidden');
+    activeGodEditEvent = null;
+};
+
+window.saveGodEditEvent = async () => {
+    if (godEditInProgress || !activeGodEditEvent) return;
+
+    const targetId = activeGodEditEvent.id;
+    const normCompare = (v) => (v === null || v === undefined) ? '' : String(v).trim();
+
+    const nextName = document.getElementById('godEditEventName').value.trim();
+    const nextSub = document.getElementById('godEditEventSubdomain').value.trim().toLowerCase();
+    const nextKota = document.getElementById('godEditEventKota').value.trim();
+
+    if (!nextName) return alert('Nama event wajib diisi.');
+    if (!nextSub) return alert('Subdomain wajib diisi.');
+    if (nextSub.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(nextSub)) {
+        return alert('Format subdomain tidak valid. Gunakan huruf kecil (a-z), angka (0-9), atau tanda hubung (-) tanpa spasi atau titik.');
+    }
+
+    const patch = {};
+    const changes = [];
+
+    if (normCompare(activeGodEditEvent.event_name) !== nextName) {
+        patch.event_name = nextName;
+        changes.push(`• Nama Event: "${normCompare(activeGodEditEvent.event_name) || '-'}" → "${nextName}"`);
+    }
+    if (normCompare(activeGodEditEvent.subdomain) !== nextSub) {
+        patch.subdomain = nextSub;
+        changes.push(`• Subdomain: "${normCompare(activeGodEditEvent.subdomain) || '-'}" → "${nextSub}"`);
+    }
+    if (normCompare(activeGodEditEvent.kota) !== nextKota) {
+        patch.kota = nextKota === '' ? null : nextKota;
+        changes.push(`• Kota: "${normCompare(activeGodEditEvent.kota) || '-'}" → "${nextKota || '(kosong)'}"`);
+    }
+
+    const extraInputs = document.querySelectorAll('#godEditEventDynamicFields [data-god-edit-key]');
+    extraInputs.forEach((el) => {
+        const key = el.dataset.godEditKey;
+        if (!key || GOD_EDIT_CORE_KEYS.includes(key) || GOD_EDIT_EXCLUDED_RE.test(key)) return;
+        const val = el.value.trim();
+        if (normCompare(activeGodEditEvent[key]) !== val) {
+            patch[key] = val === '' ? null : val;
+            changes.push(`• ${formatGodEventFieldLabel(key)} (${key}): "${normCompare(activeGodEditEvent[key]) || '-'}" → "${val || '(kosong)'}"`);
+        }
+    });
+
+    if (Object.keys(patch).length === 0) {
+        return alert('Tidak ada perubahan data untuk disimpan.');
+    }
+
+    const btnSave = document.getElementById('btnSaveGodEditEvent');
+    const btnCancel = document.getElementById('btnCancelGodEditEvent');
+    const origSaveText = btnSave ? btnSave.innerText : '';
+
+    const localDup = (window.allEventsGod || []).find(
+        (e) => String(e.id) !== String(targetId) && String(e.subdomain || '').trim().toLowerCase() === nextSub
+    );
+    if (Object.prototype.hasOwnProperty.call(patch, 'subdomain') && localDup) {
+        return alert(`Subdomain "${nextSub}" sudah dipakai oleh Event #${localDup.id} (${localDup.event_name}).`);
+    }
+
+    const subWarn = Object.prototype.hasOwnProperty.call(patch, 'subdomain')
+        ? '\n\n⚠️ Subdomain ikut berubah — pastikan link publik yang dibagikan memakai subdomain baru.'
+        : '';
+
+    if (!confirm(`Simpan perubahan untuk Event #${targetId}?\n\n${changes.join('\n')}${subWarn}\n\nSetting lomba & config tetap aman.`)) {
+        return;
+    }
+
+    godEditInProgress = true;
+    if (btnSave) { btnSave.disabled = true; btnSave.innerText = '⏳ Menyimpan...'; }
+    if (btnCancel) btnCancel.disabled = true;
+
+    try {
+        const numId = Number(targetId);
+        const idVal = Number.isFinite(numId) ? numId : targetId;
+
+        if (Object.prototype.hasOwnProperty.call(patch, 'subdomain')) {
+            setGodEditEventStatus('Mengecek ketersediaan subdomain...');
+            const { data: dupRows, error: errDup } = await supabaseClient
+                .from('events')
+                .select('id, event_name')
+                .ilike('subdomain', nextSub)
+                .neq('id', idVal)
+                .limit(1);
+            if (errDup) throw errDup;
+            if (dupRows && dupRows.length > 0) {
+                throw new Error(`Subdomain "${nextSub}" sudah digunakan oleh Event #${dupRows[0].id} (${dupRows[0].event_name}).`);
+            }
+        }
+
+        setGodEditEventStatus('Menyimpan perubahan ke tabel events...');
+        const { data: updated, error: errUp } = await supabaseClient
+            .from('events')
+            .update(patch)
+            .eq('id', idVal)
+            .select('id, event_name, subdomain, kota');
+
+        if (errUp) {
+            if (errUp.code === '23505') {
+                throw new Error(`Subdomain "${nextSub}" sudah dipakai event lain (unique constraint).`);
+            }
+            throw errUp;
+        }
+        if (!updated || updated.length === 0) {
+            throw new Error('0 baris terubah di tabel events. Cek RLS policy UPDATE / WITH CHECK Super admin manage events di Supabase.');
+        }
+
+        const msg = `✅ Event #${targetId} berhasil diperbarui:\n${changes.join('\n')}`;
+        setGodEditEventStatus(msg, 'ok');
+        await loadAdminData();
+        godEditInProgress = false;
+        window.closeGodEditEventModal();
+        alert(msg);
+    } catch (err) {
+        console.error('Gagal ubah detail event:', err);
+        setGodEditEventStatus(`❌ Gagal: ${err.message}`, 'error');
+        alert('Gagal ubah detail event: ' + err.message);
+    } finally {
+        godEditInProgress = false;
+        if (btnSave) { btnSave.disabled = false; btnSave.innerText = origSaveText || '💾 Simpan Perubahan'; }
+        if (btnCancel) btnCancel.disabled = false;
+    }
+};
+
 
 // ==========================================
 // 📥 GOD MODE: IMPORT SELEKTIF DARI EVENT

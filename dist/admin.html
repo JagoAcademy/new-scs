@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Super Admin | SCS</title>
     
-  <script type="module" crossorigin src="/assets/admin-3a2327a0.js"></script>
+  <script type="module" crossorigin src="/assets/admin-b1190080.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
   <link rel="modulepreload" crossorigin href="/assets/supabase-d7f51e06.js">
   <link rel="modulepreload" crossorigin href="/assets/egress-monitor-37238b27.js">
-  <link rel="stylesheet" href="/assets/style-da92ead4.css">
+  <link rel="stylesheet" href="/assets/style-1ada9c53.css">
 </head>
 <body class="bg-slate-900 min-h-screen font-sans text-slate-200 pb-20">
 
@@ -484,6 +484,60 @@
             <div class="p-4 bg-slate-950 border-t border-slate-800 flex justify-end gap-2">
                 <button type="button" id="btnCancelGodImport" onclick="closeGodImportEventModal()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition cursor-pointer">Batal</button>
                 <button type="button" id="btnRunGodImport" onclick="executeGodImportEvent()" disabled class="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">🚀 Jalankan Import</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL GOD MODE: EDIT DETAIL EVENT (NON-LOMBA) -->
+    <div id="modalGodEditEvent" class="fixed inset-0 bg-black/80 z-[140] hidden flex items-center justify-center p-3 md:p-6 backdrop-blur-sm">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-5 bg-slate-950 border-b border-slate-800 flex justify-between items-center gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 rounded text-[10px] font-black uppercase tracking-widest">✏️ EDIT DETAIL EVENT</span>
+                        <span id="godEditEventIdTag" class="text-[11px] font-mono text-slate-400">#0</span>
+                    </div>
+                    <h3 id="godEditEventTitle" class="text-lg md:text-xl font-black text-white mt-1">Edit Event</h3>
+                </div>
+                <button id="btnCloseGodEditEventModal" type="button" onclick="closeGodEditEventModal()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white font-bold text-xl flex items-center justify-center transition cursor-pointer">&times;</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-[11px] text-emerald-200 leading-relaxed">
+                    <strong>Mode aman (identitas event saja):</strong> Setting lomba (<span class="font-mono">config_ku</span>, <span class="font-mono">config_gaya</span>, <span class="font-mono">config_estafet</span>), seluruh isi <span class="font-mono">config</span> (banner, tarif, QRIS, sertifikat, sponsor), kasta, status buka/tutup, dan pemilik event <strong>tidak disentuh</strong>.
+                </div>
+
+                <div class="bg-slate-800/60 border border-slate-700 rounded-2xl p-4 space-y-3">
+                    <div>
+                        <label for="godEditEventName" class="block text-[11px] font-bold text-slate-300 mb-1">Nama Event *</label>
+                        <input type="text" id="godEditEventName" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                    </div>
+
+                    <div>
+                        <label for="godEditEventSubdomain" class="block text-[11px] font-bold text-slate-300 mb-1">Subdomain *</label>
+                        <input type="text" id="godEditEventSubdomain" oninput="updateGodEditSubdomainPreview()" autocomplete="off" autocapitalize="none" spellcheck="false" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono font-bold text-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-500" placeholder="contoh: narita-cup-2027">
+                        <p class="text-[11px] text-slate-400 mt-1">URL aktif: <span id="godEditSubdomainPreview" class="font-mono text-cyan-400">-.f1swimming.com</span></p>
+                        <div id="godEditSubdomainWarn" class="hidden mt-2 p-2.5 bg-amber-500/15 border border-amber-500/40 rounded-lg text-[11px] text-amber-300 font-bold"></div>
+                    </div>
+
+                    <div>
+                        <label for="godEditEventKota" class="block text-[11px] font-bold text-slate-300 mb-1">Kota / Kabupaten</label>
+                        <input type="text" id="godEditEventKota" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-cyan-500" placeholder="contoh: Sidoarjo">
+                    </div>
+                </div>
+
+                <div id="godEditEventDynamicWrap" class="hidden bg-slate-800/60 border border-slate-700 rounded-2xl p-4 space-y-3">
+                    <p class="text-xs font-black text-cyan-400 uppercase tracking-wider">Detail Lokasi &amp; Tanggal (Deteksi Otomatis)</p>
+                    <div id="godEditEventDynamicFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+
+                <div id="godEditEventDateNotice" class="hidden p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-[11px] text-amber-200 leading-relaxed"></div>
+                <div id="godEditEventStatus" class="hidden p-3 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-amber-300 whitespace-pre-wrap"></div>
+            </div>
+
+            <div class="p-4 bg-slate-950 border-t border-slate-800 flex justify-end gap-2">
+                <button type="button" id="btnCancelGodEditEvent" onclick="closeGodEditEventModal()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition cursor-pointer">Batal</button>
+                <button type="button" id="btnSaveGodEditEvent" onclick="saveGodEditEvent()" class="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-xl text-xs shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">💾 Simpan Perubahan</button>
             </div>
         </div>
     </div>
