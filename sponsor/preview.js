@@ -1,425 +1,1861 @@
 import { supabaseClient } from '../src/supabase.js';
 
-let reusedLogoUrl = null;
-let allSponsors = [];
-let corporateRowCount = 0;
+let selectedEvent = null;
+let allRegistrations = [];
+let savedHeatsOrder = [];
+let activeSponsors = [];
+let clubLogoMap = new Map();
 
-// --- DAFTAR "DEWA" YANG BOLEH MASUK ---
-const AUTHORIZED_ADMINS = ['FAJAR', 'INDRA', 'AY'];
+let enabledTabs = ['book', 'handbook', 'medal', 'result'];
+let activeViewTab = 'book';
+let lanesMax = 8;
+let shadowResultsMap = new Map();
+let shadowMedals = [];
 
-document.addEventListener('DOMContentLoaded', async () => {
-    // --- VIP GATEKEEPER ---
-    const currentSession = sessionStorage.getItem('pitching_name');
+// State Handbook Klub
+let selectedHandbookClubKey = '';
 
-    if (!currentSession || !AUTHORIZED_ADMINS.includes(currentSession.toUpperCase())) {
-        const isInvestorAdmin = confirm("Masuk investor atau admin? \n(Klik OK untuk Y, Cancel untuk N)");
+// State Medal Tally
+let medalActiveSubTab = 'kontingen';
+let medalIdleSortMode = 'participants';
+let medalRandomSeedMap = new Map();
+let medalKontingenList = [];
+let medalIndividuList = [];
 
-        if (!isInvestorAdmin) {
-            return window.location.replace('/openinvest.html');
-        }
+// State Live Result
+let resultSelectedEventNumber = 'ALL';
+let cachedBuiltEvents = [];
 
-        const namaInput = prompt("Silakan tulis nama Anda:");
+const TIER_RANK = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+const TAB_CONFIG = [
+    { key: 'book', label: '📘 Buku Acara' },
+    { key: 'handbook', label: '📖 Handbook' },
+    { key: 'medal', label: '🏅 Medal Tally' },
+    { key: 'result', label: '⏱️ Live Result' }
+];
 
-        if (!namaInput || namaInput.trim() === '') {
-            return window.location.replace('/openinvest.html');
-        }
+const el = (id) => document.getElementById(id);
+const escapeHtml = (str) =>
+    String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
-        const upperName = namaInput.trim().toUpperCase();
-
-        if (AUTHORIZED_ADMINS.includes(upperName)) {
-            sessionStorage.setItem('pitching_name', upperName);
-            sessionStorage.setItem('pitching_role', 'Super Admin');
-            alert(`Selamat datang Super Admin ${upperName}! Akses Katalog Sponsor Terbuka.`);
-        } else {
-            alert("Akses Ditolak! Hubungi Vanessa 89691219977 untuk mendapat key akses halaman ini.");
-            return window.location.replace('/openinvest.html');
-        }
-    }
-
-    loadGallery();
-    setupModalListeners();
-    setupFilters();
-    setupCorporateFlow();
-});
-
-async function loadGallery() {
-    const grid = document.getElementById('sponsorGrid');
-    const loading = document.getElementById('loadingState');
-
-    try {
-        const { data, error } = await supabaseClient.from('master_sponsors').select('*').order('id', { ascending: false });
-        if (error) throw error;
-
-        allSponsors = data || [];
-        loading.classList.add('hidden');
-        grid.classList.remove('hidden');
-
-        renderCards(allSponsors);
-    } catch (err) {
-        loading.innerHTML = `<span class="text-4xl block mb-4">❌</span><p class="text-red-500 font-bold">Error: ${err.message}</p>`;
-    }
+function isValidHttpUrl(url) {
+    const clean = String(url || '').trim();
+    return /^https?:\/\//i.test(clean);
 }
 
-function renderCards(data) {
-    const grid = document.getElementById('sponsorGrid');
-    if (!data || data.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-10 bg-slate-800 rounded-xl border border-slate-700" style="background-color:#1e293b;"><p class="text-slate-400 font-bold">Katalog kosong.</p></div>`;
-        return;
+function normalizeTier(raw) {
+    const t = String(raw || '').trim().toLowerCase();
+    return TIER_RANK[t] ? t : 'silver';
+}
+
+function normalizeClubKey(name) {
+    return String(name || '').trim().toUpperCase().replace(/\s+/g, ' ');
+}
+
+function formatDateId(rawDate, fallback = 'Jadwal belum dikonfirmasi') {
+    if (!rawDate) return fallback;
+    const d = new Date(rawDate);
+    if (isNaN(d.getTime())) return String(rawDate);
+    return d.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+    });
+}
+
+function getAthleteUniqueKey(row) {
+    const f1Id = String(row.f1_id || '').trim().toUpperCase();
+    if (f1Id && f1Id !== 'ESTAFET-VVIP') return `F1:${f1Id}`;
+    const nama = String(row.nama_peserta || '').trim().toUpperCase();
+    const klub = String(row.klub_asal || 'INDIVIDU').trim().toUpperCase();
+    const ku = String(row.kelompok_umur || '').trim().toUpperCase();
+    const gender = String(row.gender || '').trim().toUpperCase();
+    return `GUEST:${nama}|${klub}|${ku}|${gender}`;
+}
+
+function countNomorLomba(nomorField) {
+    if (Array.isArray(nomorField)) return Math.max(1, nomorField.length);
+    if (typeof nomorField === 'string' && nomorField.trim()) {
+        try {
+            const parsed = JSON.parse(nomorField);
+            if (Array.isArray(parsed)) return Math.max(1, parsed.length);
+        } catch (_) {}
+        return 1;
+    }
+    return 1;
+}
+
+function getClubInitials(label) {
+    const words = String(label || '')
+        .replace(/[^a-zA-Z0-9\s]/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (words.length === 0) return '🏊';
+    if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+    return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+function getClubBadgeTint(label) {
+    const tints = [
+        'bg-blue-100 text-blue-800 border-blue-200',
+        'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'bg-amber-100 text-amber-900 border-amber-200',
+        'bg-indigo-100 text-indigo-800 border-indigo-200',
+        'bg-cyan-100 text-cyan-800 border-cyan-200',
+        'bg-rose-100 text-rose-800 border-rose-200'
+    ];
+    let hash = 0;
+    const str = String(label || '');
+    for (let i = 0; i < str.length; i++) {
+        hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+    }
+    return tints[hash % tints.length];
+}
+
+function renderClubMiniBadge(clubLabel, isIndividuGroup = false, sizeClass = 'w-6 h-6 text-[10px]') {
+    const clean = String(clubLabel || '').trim();
+    const key = clean.toLowerCase().replace(/\s+/g, ' ');
+    const logoUrl = !isIndividuGroup ? (clubLogoMap.get(clean.toLowerCase()) || clubLogoMap.get(key) || '') : '';
+    const initials = isIndividuGroup ? '👤' : getClubInitials(clean);
+    const tint = isIndividuGroup
+        ? 'bg-purple-100 text-purple-700 border-purple-200'
+        : getClubBadgeTint(clean);
+
+    const fallbackInner = `<span class="w-full h-full flex items-center justify-center font-black leading-none ${tint}">${escapeHtml(initials)}</span>`;
+
+    if (logoUrl) {
+        return `<span class="inline-flex items-center justify-center ${sizeClass} rounded-full bg-white border border-slate-200 shadow-xs overflow-hidden shrink-0 select-none" title="${escapeHtml(clean)}">
+            <img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(clean)}" class="w-full h-full object-contain p-0.5" loading="lazy" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';">
+            <span style="display:none" class="w-full h-full items-center justify-center font-black leading-none ${tint}">${escapeHtml(initials)}</span>
+        </span>`;
     }
 
-    let htmlContent = '';
-    data.forEach(sponsor => {
-        let badge = '';
-        if (sponsor.sponsor_type === 'scs_partner') {
-            badge = `<span class="bg-emerald-950 text-emerald-400 text-[9px] px-2 py-1 rounded border border-emerald-500/40 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>🟢</span> OFFICIAL</span>`;
-        } else if (sponsor.sponsor_type === 'corporate') {
-            badge = `<span class="bg-blue-950 text-blue-400 text-[9px] px-2 py-1 rounded border border-blue-500/40 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>🏢</span> CORPORATE</span>`;
-        } else if (sponsor.sponsor_type === 'high_potential') {
-            badge = `<span class="bg-amber-950 text-amber-400 text-[9px] px-2 py-1 rounded border border-amber-500/40 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>💎</span> HIGH POTENTIAL</span>`;
-        } else {
-            badge = `<span class="bg-slate-700 text-slate-200 text-[9px] px-2 py-1 rounded border border-slate-600 uppercase font-black tracking-wider flex items-center gap-1 w-max"><span>⚪</span> REGULAR</span>`;
+    return `<span class="inline-flex items-center justify-center ${sizeClass} rounded-full border shadow-xs overflow-hidden shrink-0 select-none" title="${escapeHtml(clean)}">${fallbackInner}</span>`;
+}
+
+function normalizeKontingenLabel(rawClub) {
+    const cleaned = String(rawClub || '').trim();
+    if (!cleaned || cleaned === '-' || cleaned.toLowerCase() === 'null' || cleaned.toLowerCase() === 'undefined') {
+        return { key: '__INDIVIDU__', label: 'Individu / Non-Klub', isIndividuGroup: true };
+    }
+    const lower = cleaned.toLowerCase();
+    const isIndividu = lower === 'individu' || lower === 'perorangan' || lower === 'non-klub' || lower === 'non klub';
+    return {
+        key: isIndividu ? '__INDIVIDU__' : lower,
+        label: isIndividu ? 'Individu / Non-Klub' : cleaned,
+        isIndividuGroup: isIndividu
+    };
+}
+
+function getMedalIcon(rank) {
+    if (rank === 1) return '🥇';
+    if (rank === 2) return '🥈';
+    if (rank === 3) return '🥉';
+    return `#${rank}`;
+}
+
+// ==================== SHARED STICKY SPONSOR BAR ====================
+function buildStickySponsorBarHtml(sponsors) {
+    if (!Array.isArray(sponsors) || sponsors.length === 0) return '';
+
+    const mains = sponsors.filter((sp) => sp._tier === 'main');
+    const others = sponsors.filter((sp) => sp._tier !== 'main');
+
+    const buildStaticMainItem = (sp) => {
+        const logo = sp.logo_url || '/images/logo.png';
+        const hasValidLink = isValidHttpUrl(sp.link_url);
+        const title = hasValidLink ? `${sp.sponsor_name} (Main Sponsor) - Kunjungi Website` : `${sp.sponsor_name} (Main Sponsor)`;
+        const inner = `
+            <img src="${escapeHtml(logo)}"
+                 alt="${escapeHtml(sp.sponsor_name)}"
+                 class="h-7 sm:h-8 w-auto max-w-[84px] sm:max-w-[104px] object-contain pointer-events-none"
+                 loading="lazy"
+                 onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span style="display:none" class="text-[10px] font-black text-amber-900 uppercase whitespace-nowrap">${escapeHtml(sp.sponsor_name)}</span>
+        `;
+        if (hasValidLink) {
+            return `<a href="${escapeHtml(sp.link_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}"
+                       class="sponsor-item bg-white px-2.5 py-1 rounded-lg border-2 border-amber-400 shadow-2xs flex items-center justify-center shrink-0">${inner}</a>`;
         }
+        return `<div title="${escapeHtml(title)}" class="sponsor-item bg-white px-2.5 py-1 rounded-lg border-2 border-amber-400 shadow-2xs flex items-center justify-center shrink-0">${inner}</div>`;
+    };
 
-        const sponsorDataString = encodeURIComponent(JSON.stringify(sponsor));
+    const buildRunningItem = (sp) => {
+        const logo = sp.logo_url || '/images/logo.png';
+        const hasValidLink = isValidHttpUrl(sp.link_url);
+        const title = hasValidLink ? `${sp.sponsor_name} - Kunjungi Website` : sp.sponsor_name;
+        const borderCls = sp._tier === 'platinum'
+            ? 'border-cyan-400'
+            : (sp._tier === 'gold' ? 'border-yellow-300' : 'border-slate-200/90');
+        const imgSizeCls = sp._tier === 'platinum'
+            ? 'h-7 w-auto max-w-[92px]'
+            : (sp._tier === 'gold' ? 'h-6 w-auto max-w-[82px]' : 'h-6 w-auto max-w-[74px]');
+        const badgeHtml = sp._tier === 'platinum'
+            ? '<span class="text-[7px] font-black bg-cyan-100 text-cyan-800 px-1 py-0.5 rounded uppercase">PLATINUM</span>'
+            : '';
+        const inner = `
+            ${badgeHtml}
+            <img src="${escapeHtml(logo)}"
+                 alt="${escapeHtml(sp.sponsor_name)}"
+                 class="${imgSizeCls} object-contain pointer-events-none"
+                 loading="lazy"
+                 onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span style="display:none" class="text-[10px] font-black text-slate-600 uppercase whitespace-nowrap">${escapeHtml(sp.sponsor_name)}</span>
+        `;
+        if (hasValidLink) {
+            return `<a href="${escapeHtml(sp.link_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}"
+                       class="sponsor-item bg-white px-2.5 py-1 rounded-lg border ${borderCls} flex items-center gap-1.5 justify-center shrink-0">${inner}</a>`;
+        }
+        return `<div title="${escapeHtml(title)}" class="sponsor-item bg-white px-2.5 py-1 rounded-lg border ${borderCls} flex items-center gap-1.5 justify-center shrink-0">${inner}</div>`;
+    };
 
-        htmlContent += `
-            <div onclick="openEditModal('${sponsorDataString}')" style="background-color:#1e293b;" class="bg-slate-800 rounded-2xl p-4 border border-slate-700 shadow-lg hover:border-amber-500 transition-all cursor-pointer flex flex-col justify-between h-full group">
-                <div>
-                    <div class="h-20 md:h-24 w-full bg-white rounded-xl mb-4 flex items-center justify-center p-3 border border-slate-600 group-hover:scale-[1.02] transition-transform">
-                        <img src="${sponsor.logo_url || '/images/logo.png'}" class="max-h-full max-w-full object-contain">
-                    </div>
-                    <h3 class="font-black text-white text-sm truncate leading-tight">${sponsor.sponsor_name}</h3>
-                    <p class="text-[10px] text-slate-400 mt-1 mb-3 truncate">${sponsor.kategori || 'General'}</p>
-                </div>
-                <div class="border-t border-slate-700/70 pt-3 flex flex-col gap-2">
-                    ${badge}
-                    ${(sponsor.sponsor_type === 'corporate' && sponsor.link_url) ? `<p class="text-[9px] text-blue-400 truncate bg-blue-950/60 p-1 rounded border border-blue-800/60">🔗 ${sponsor.link_url}</p>` : ''}
+    let mainSectionHtml = '';
+    if (mains.length > 0) {
+        const fullWidthCls = others.length === 0
+            ? 'w-full justify-center px-4'
+            : 'shrink-0 px-2.5 sm:px-3.5 border-r border-amber-300/90 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.08)]';
+        mainSectionHtml = `
+            <div class="bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-50/70 py-1.5 flex items-center gap-1.5 sm:gap-2 z-10 ${fullWidthCls}">
+                <span class="text-[8px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0">👑 MAIN</span>
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    ${mains.map(buildStaticMainItem).join('')}
                 </div>
             </div>
         `;
-    });
-    grid.innerHTML = htmlContent;
-}
-
-function setupFilters() {
-    const btns = document.querySelectorAll('.filter-btn');
-    btns.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            btns.forEach(b => {
-                b.classList.remove('bg-amber-500', 'text-slate-900');
-                b.classList.add('bg-slate-800', 'text-slate-400');
-            });
-            e.target.classList.remove('bg-slate-800', 'text-slate-400');
-            e.target.classList.add('bg-amber-500', 'text-slate-900');
-
-            const filter = e.target.getAttribute('data-filter');
-            if (filter === 'all') renderCards(allSponsors);
-            else renderCards(allSponsors.filter(s => s.sponsor_type === filter));
-        });
-    });
-}
-
-function setLogoPreviewState(srcUrl = '', labelText = '') {
-    const previewLogo = document.getElementById('editPreviewLogo');
-    const placeholder = document.getElementById('logoPlaceholder');
-    const removeBtn = document.getElementById('btnRemoveLogo');
-    const fileLabel = document.getElementById('editLogoFileName');
-
-    if (srcUrl) {
-        previewLogo.src = srcUrl;
-        previewLogo.classList.remove('hidden');
-        if (placeholder) placeholder.classList.add('hidden');
-        if (removeBtn) removeBtn.classList.remove('hidden');
-        if (fileLabel) fileLabel.innerText = labelText || 'Logo aktif terpasang.';
-    } else {
-        previewLogo.src = '';
-        previewLogo.classList.add('hidden');
-        if (placeholder) placeholder.classList.remove('hidden');
-        if (removeBtn) removeBtn.classList.add('hidden');
-        if (fileLabel) fileLabel.innerText = 'Gunakan logo transparan/putih agar tampil bersih di pitch & banner.';
-    }
-}
-
-window.openEditModal = function(encodedData) {
-    const sponsor = JSON.parse(decodeURIComponent(encodedData));
-    document.getElementById('editSponsorId').value = sponsor.id;
-    document.getElementById('editSponsorName').value = sponsor.sponsor_name || '';
-    document.getElementById('editSponsorUrl').value = sponsor.link_url || '';
-    document.getElementById('editSponsorType').value = sponsor.sponsor_type || 'unofficial';
-    document.getElementById('editSponsorKategori').value = sponsor.kategori || '';
-    document.getElementById('editSponsorBenefit').value = sponsor.jenis_bantuan || '';
-    document.getElementById('editSponsorSyarat').value = sponsor.syarat || '';
-
-    document.getElementById('editTargetGender').value = sponsor.target_gender || 'ALL';
-    document.getElementById('editTargetUmur').value = sponsor.target_umur || 'ALL';
-
-    reusedLogoUrl = sponsor.logo_url || null;
-    document.getElementById('editUploadLogo').value = '';
-    setLogoPreviewState(reusedLogoUrl, reusedLogoUrl ? 'Logo tersimpan di database.' : '');
-
-    document.getElementById('modalTitleText').innerHTML = '<span>✏️</span> DETAIL SPONSOR';
-    document.getElementById('btnDeleteSponsor').classList.remove('hidden');
-    document.getElementById('editStatusMsg').classList.add('hidden');
-    document.getElementById('modalEditSponsor').classList.remove('hidden');
-};
-
-function setupModalListeners() {
-    const modal = document.getElementById('modalEditSponsor');
-    const closeModal = () => modal.classList.add('hidden');
-
-    document.getElementById('btnAddNewSponsor').addEventListener('click', () => {
-        document.getElementById('editSponsorId').value = '';
-        ['editSponsorName', 'editSponsorUrl', 'editSponsorKategori', 'editSponsorBenefit', 'editSponsorSyarat', 'editUploadLogo'].forEach(id => {
-            document.getElementById(id).value = '';
-        });
-        document.getElementById('editSponsorType').value = 'unofficial';
-        document.getElementById('editTargetGender').value = 'ALL';
-        document.getElementById('editTargetUmur').value = 'ALL';
-
-        reusedLogoUrl = null;
-        setLogoPreviewState('');
-
-        document.getElementById('modalTitleText').innerHTML = '<span>➕</span> TAMBAH SPONSOR';
-        document.getElementById('btnDeleteSponsor').classList.add('hidden');
-        document.getElementById('editStatusMsg').classList.add('hidden');
-        modal.classList.remove('hidden');
-    });
-
-    document.getElementById('btnCloseModal').addEventListener('click', closeModal);
-    const btnCancel = document.getElementById('btnCancelModal');
-    if (btnCancel) btnCancel.addEventListener('click', closeModal);
-
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeModal();
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
-    });
-
-    document.getElementById('editUploadLogo').addEventListener('change', function(e) {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                setLogoPreviewState(event.target.result, `File siap upload: ${file.name}`);
-                reusedLogoUrl = null;
-            };
-            reader.readAsDataURL(file);
-        }
-    });
-
-    const btnRemoveLogo = document.getElementById('btnRemoveLogo');
-    if (btnRemoveLogo) {
-        btnRemoveLogo.addEventListener('click', () => {
-            reusedLogoUrl = null;
-            document.getElementById('editUploadLogo').value = '';
-            setLogoPreviewState('');
-        });
     }
 
-    document.getElementById('btnSaveSponsor').addEventListener('click', async () => {
-        const id = document.getElementById('editSponsorId').value;
-        const name = document.getElementById('editSponsorName').value.trim();
-        if (!name) return alert("Nama Sponsor wajib diisi!");
-
-        const btn = document.getElementById('btnSaveSponsor');
-        btn.innerText = "⏳ MENYIMPAN...";
-        btn.disabled = true;
-
-        try {
-            let finalLogoUrl = reusedLogoUrl || '';
-            const fileLogo = document.getElementById('editUploadLogo').files[0];
-
-            if (fileLogo) {
-                const ext = fileLogo.name.split('.').pop();
-                const fileName = `brand_${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
-                const { error: upErr } = await supabaseClient.storage.from('sponsor-ads').upload(fileName, fileLogo);
-                if (upErr) throw upErr;
-                const { data: urlData } = supabaseClient.storage.from('sponsor-ads').getPublicUrl(fileName);
-                finalLogoUrl = urlData.publicUrl;
-            }
-
-            const payloadData = {
-                sponsor_name: name,
-                link_url: document.getElementById('editSponsorUrl').value.trim(),
-                sponsor_type: document.getElementById('editSponsorType').value,
-                kategori: document.getElementById('editSponsorKategori').value.trim(),
-                jenis_bantuan: document.getElementById('editSponsorBenefit').value.trim(),
-                syarat: document.getElementById('editSponsorSyarat').value.trim(),
-                target_gender: document.getElementById('editTargetGender').value,
-                target_umur: document.getElementById('editTargetUmur').value,
-                logo_url: finalLogoUrl
-            };
-
-            if (id) {
-                await supabaseClient.from('master_sponsors').update(payloadData).eq('id', id);
-            } else {
-                await supabaseClient.from('master_sponsors').insert([payloadData]);
-            }
-
-            closeModal();
-            loadGallery();
-        } catch (err) {
-            alert(err.message);
-        } finally {
-            btn.innerText = "💾 SIMPAN SPONSOR";
-            btn.disabled = false;
+    let runningSectionHtml = '';
+    if (others.length > 0) {
+        const repeatTimes = Math.max(1, Math.ceil(8 / others.length));
+        const expandedUnit = [];
+        for (let r = 0; r < repeatTimes; r++) {
+            expandedUnit.push(...others);
         }
-    });
+        const unitHtml = expandedUnit.map(buildRunningItem).join('');
+        const durationSec = Math.max(14, expandedUnit.length * 3.2);
 
-    document.getElementById('btnDeleteSponsor').addEventListener('click', async () => {
-        const id = document.getElementById('editSponsorId').value;
-        if (!confirm("Yakin hapus permanen?")) return;
-        try {
-            await supabaseClient.from('master_sponsors').delete().eq('id', id);
-            closeModal();
-            loadGallery();
-        } catch (err) {
-            alert(err.message);
-        }
-    });
-}
-
-function setupCorporateFlow() {
-    const btnOpen = document.getElementById('btnOpenCorporateModal');
-    const btnClose = document.getElementById('btnCloseCorporate');
-    const btnAddRow = document.getElementById('btnAddCorporateRow');
-    const btnSave = document.getElementById('btnSaveCorporate');
-    const modal = document.getElementById('modalCorporate');
-    const listContainer = document.getElementById('corporateBrandList');
-
-    btnOpen.addEventListener('click', () => {
-        listContainer.innerHTML = '';
-        corporateRowCount = 0;
-        appendCorporateRow();
-        modal.classList.remove('hidden');
-    });
-
-    btnClose.addEventListener('click', () => modal.classList.add('hidden'));
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.classList.add('hidden');
-    });
-    btnAddRow.addEventListener('click', appendCorporateRow);
-
-    btnSave.addEventListener('click', async () => {
-        const rows = document.querySelectorAll('.corp-row-item');
-        let payloadArray = [];
-        let uploadPromises = [];
-
-        let hasData = false;
-        rows.forEach(row => {
-            if (row.querySelector('.corp-name').value.trim() !== '') hasData = true;
-        });
-
-        if (!hasData) return alert("Isi minimal 1 nama brand Corporate!");
-
-        btnSave.innerHTML = `<span class="animate-pulse">⏳ SEDANG MENYUNTIK DATA...</span>`;
-        btnSave.disabled = true;
-
-        try {
-            rows.forEach((row, index) => {
-                const name = row.querySelector('.corp-name').value.trim();
-                if (!name) return;
-
-                const url = row.querySelector('.corp-url').value.trim();
-                const category = row.querySelector('.corp-category').value.trim() || 'Corporate Deal';
-                const fileInput = row.querySelector('.corp-file').files[0];
-
-                let uploadTask = (async () => {
-                    let finalLogo = '';
-                    if (fileInput) {
-                        const ext = fileInput.name.split('.').pop();
-                        const fileName = `corp_${Date.now()}_${index}.${ext}`;
-                        const { error } = await supabaseClient.storage.from('sponsor-ads').upload(fileName, fileInput);
-                        if (!error) {
-                            const { data } = supabaseClient.storage.from('sponsor-ads').getPublicUrl(fileName);
-                            finalLogo = data.publicUrl;
-                        }
-                    }
-
-                    payloadArray.push({
-                        sponsor_name: name,
-                        link_url: url,
-                        sponsor_type: 'corporate',
-                        kategori: category,
-                        jenis_bantuan: 'Corporate Special Deal',
-                        syarat: 'Exclusive Corporate Campaign',
-                        target_gender: 'ALL',
-                        target_umur: 'ALL',
-                        logo_url: finalLogo
-                    });
-                })();
-
-                uploadPromises.push(uploadTask);
-            });
-
-            await Promise.all(uploadPromises);
-
-            const { error: dbErr } = await supabaseClient.from('master_sponsors').insert(payloadArray);
-            if (dbErr) throw dbErr;
-
-            alert(`🚀 BOOM! ${payloadArray.length} Brand berhasil disuntik sebagai entitas independen!`);
-            modal.classList.add('hidden');
-            document.querySelector('[data-filter="corporate"]').click();
-            loadGallery();
-
-        } catch (err) {
-            alert("Gagal Injeksi: " + err.message);
-        } finally {
-            btnSave.innerHTML = `<span>🚀</span> SUNTIK KE DATABASE`;
-            btnSave.disabled = false;
-        }
-    });
-}
-
-function appendCorporateRow() {
-    corporateRowCount++;
-    const container = document.getElementById('corporateBrandList');
-
-    const rowHTML = `
-        <div style="background-color:#1e293b;" class="corp-row-item bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-700 relative transition-colors hover:border-blue-500/60">
-            <button type="button" onclick="this.parentElement.remove()" title="Hapus Baris" class="absolute top-3 right-3 bg-slate-700 hover:bg-red-600 text-slate-200 hover:text-white w-7 h-7 rounded-lg font-bold shadow flex items-center justify-center transition cursor-pointer">&times;</button>
-
-            <div class="flex flex-col sm:flex-row gap-4 sm:gap-5 items-start">
-                <div class="shrink-0 w-28 sm:w-32">
-                    <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1.5">Logo Brand</label>
-                    <div class="w-full h-24 sm:h-28 bg-white rounded-xl border-2 border-dashed border-slate-400 flex flex-col items-center justify-center relative overflow-hidden cursor-pointer hover:border-blue-500" onclick="document.getElementById('corpFile${corporateRowCount}').click()">
-                        <img id="corpPreview${corporateRowCount}" src="" class="w-full h-full object-contain absolute inset-0 z-10 hidden bg-white p-2">
-                        <span class="text-2xl text-slate-400 z-0 font-bold">+</span>
-                    </div>
-                    <input type="file" id="corpFile${corporateRowCount}" class="corp-file hidden" accept="image/*" onchange="
-                        if(this.files[0]){
-                            const reader = new FileReader();
-                            reader.onload = e => {
-                                const img = document.getElementById('corpPreview${corporateRowCount}');
-                                img.src = e.target.result;
-                                img.classList.remove('hidden');
-                            };
-                            reader.readAsDataURL(this.files[0]);
-                        }
-                    ">
+        runningSectionHtml = `
+            <div class="sponsor-marquee-viewport flex-1 min-w-0 overflow-hidden py-1.5 flex items-center">
+                <div class="sponsor-marquee-track" style="animation-duration: ${durationSec}s;">
+                    <div class="sponsor-marquee-group">${unitHtml}</div>
+                    <div class="sponsor-marquee-group" aria-hidden="true">${unitHtml}</div>
                 </div>
+            </div>
+        `;
+    }
 
-                <div class="flex-1 w-full space-y-3.5 pr-6 sm:pr-8">
-                    <div>
-                        <label class="block text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-1">Nama Brand *</label>
-                        <input type="text" class="corp-name sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none" placeholder="Cth: JD Sports / iBox">
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1">URL Target Promo</label>
-                            <input type="text" class="corp-url sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="https://...">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1">Kategori / Divisi</label>
-                            <input type="text" class="corp-category sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="Cth: Retail Fashion">
-                        </div>
-                    </div>
+    return mainSectionHtml + runningSectionHtml;
+}
+
+// ==================== FINA HEATS & SPEARHEAD PATTERN ====================
+function calculateFinaHeats(totalPeserta, jumlahLintasan) {
+    if (totalPeserta === 0) return [];
+    const totalHeats = Math.ceil(totalPeserta / jumlahLintasan);
+    const heats = Array(totalHeats).fill(jumlahLintasan);
+    let shortfall = totalHeats * jumlahLintasan - totalPeserta;
+    const limitBagi = Math.min(totalHeats, 2);
+    let i = 0;
+    while (shortfall > 0) {
+        heats[i % limitBagi]--;
+        shortfall--;
+        i++;
+    }
+    return heats;
+}
+
+function generateSpearheadPattern(lanes) {
+    const pattern = [];
+    const start = Math.floor((lanes + 1) / 2);
+    let toggle = true;
+    let l = start;
+    let r = start + 1;
+
+    pattern.push(start);
+    for (let i = 1; i < lanes; i++) {
+        if (toggle && r <= lanes) {
+            pattern.push(r);
+            r++;
+        } else if (!toggle && l - 1 >= 1) {
+            l--;
+            pattern.push(l);
+        } else {
+            if (r <= lanes) {
+                pattern.push(r);
+                r++;
+            } else {
+                l--;
+                pattern.push(l);
+            }
+        }
+        toggle = !toggle;
+    }
+    return pattern;
+}
+
+// ==================== BUILD SCHEDULE & HEATS IN MEMORY ====================
+function buildPreviewEventsAndHeats() {
+    const flattened = [];
+
+    allRegistrations.forEach((atlet) => {
+        if (!Array.isArray(atlet.nomor_lomba)) return;
+        atlet.nomor_lomba.forEach((nomor) => {
+            const namaLomba = typeof nomor === 'object' && nomor !== null ? nomor.gaya : nomor;
+            const seedTime = typeof nomor === 'object' && nomor !== null ? nomor.seed_time || 'NT' : 'NT';
+            if (!namaLomba) return;
+            flattened.push({
+                f1_id: atlet.f1_id,
+                nama: atlet.nama_peserta,
+                klub: atlet.klub_asal || 'Individu',
+                gender: atlet.gender,
+                ku: atlet.kelompok_umur,
+                nomor_lomba: namaLomba,
+                seed_time: seedTime
+            });
+        });
+    });
+
+    const eventCombos = [];
+    const seenKeys = new Set();
+
+    savedHeatsOrder.forEach((row) => {
+        const key = `${row.nomor_lomba}|${row.kelompok_umur}|${row.gender}`;
+        if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            eventCombos.push({
+                eventNumber: row.event_number,
+                sesi: row.sesi || 'Sesi Pagi',
+                nomor: row.nomor_lomba,
+                ku: row.kelompok_umur,
+                gender: row.gender
+            });
+        }
+    });
+
+    let nextNum = eventCombos.length > 0 ? Math.max(...eventCombos.map((e) => Number(e.eventNumber || 0))) + 1 : 1;
+    flattened.forEach((item) => {
+        const key = `${item.nomor_lomba}|${item.ku}|${item.gender}`;
+        if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            eventCombos.push({
+                eventNumber: nextNum++,
+                sesi: 'Sesi Pagi',
+                nomor: item.nomor_lomba,
+                ku: item.ku,
+                gender: item.gender
+            });
+        }
+    });
+
+    const spearhead = generateSpearheadPattern(lanesMax);
+
+    return eventCombos.map((ev) => {
+        const isEstafet = String(ev.nomor || '').toLowerCase().includes('estafet');
+        const swimmers = flattened.filter((s) => {
+            if (s.nomor_lomba !== ev.nomor || s.ku !== ev.ku) return false;
+            if (s.gender === ev.gender) return true;
+            if (s.gender === 'Regu/Tim' && isEstafet) return true;
+            return false;
+        });
+        swimmers.sort((a, b) => {
+            if (a.seed_time === 'NT' && b.seed_time === 'NT') return a.nama.localeCompare(b.nama);
+            if (a.seed_time === 'NT') return -1;
+            if (b.seed_time === 'NT') return 1;
+            return b.seed_time.localeCompare(a.seed_time);
+        });
+
+        const dist = calculateFinaHeats(swimmers.length, lanesMax);
+        const heats = [];
+        let cursor = 0;
+
+        dist.forEach((countInHeat, hIdx) => {
+            const slice = swimmers.slice(cursor, cursor + countInHeat);
+            cursor += countInHeat;
+            slice.sort((a, b) => {
+                if (a.seed_time === 'NT' && b.seed_time === 'NT') return a.nama.localeCompare(b.nama);
+                if (a.seed_time === 'NT') return 1;
+                if (b.seed_time === 'NT') return -1;
+                return a.seed_time.localeCompare(b.seed_time);
+            });
+
+            const assigned = {};
+            for (let k = 0; k < countInHeat; k++) {
+                assigned[spearhead[k]] = slice[k];
+            }
+
+            const lanes = [];
+            for (let ln = 1; ln <= lanesMax; ln++) {
+                lanes.push({ lane: ln, swimmer: assigned[ln] || null });
+            }
+
+            heats.push({
+                heatNumber: hIdx + 1,
+                totalHeats: dist.length,
+                lanes
+            });
+        });
+
+        return { ...ev, swimmersCount: swimmers.length, heats };
+    });
+}
+
+function buildSimHeatsRows(builtEvents) {
+    const rows = [];
+    builtEvents.forEach((ev) => {
+        ev.heats.forEach((h) => {
+            rows.push({
+                event_number: ev.eventNumber,
+                sesi: ev.sesi || 'Sesi Pagi',
+                nomor_lomba: ev.nomor,
+                kelompok_umur: ev.ku,
+                gender: ev.gender,
+                heat_number: h.heatNumber,
+                total_heats: h.totalHeats,
+                lanes_data: h.lanes.map((l) =>
+                    l.swimmer
+                        ? {
+                              lane: l.lane,
+                              nama: l.swimmer.nama,
+                              klub: l.swimmer.klub,
+                              seed_time: l.swimmer.seed_time,
+                              f1_id: l.swimmer.f1_id
+                          }
+                        : { lane: l.lane, nama: null }
+                )
+            });
+        });
+    });
+    return rows;
+}
+
+// ==================== VIEW 1: BUKU ACARA ====================
+function buildSimBookPageHeaderHtml(eventTitle, mainSponsors, pageNum, totalPages) {
+    const mainBadgeHtml = mainSponsors.length > 0
+        ? `<div class="flex items-center gap-2 border-r border-slate-300 pr-3">
+            <span class="text-[8px] font-black text-amber-700 uppercase tracking-wider">Presented By:</span>
+            ${mainSponsors.map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-8 w-auto max-w-[115px] object-contain" onerror="this.style.display='none'">`).join('')}
+           </div>`
+        : '';
+
+    return `
+        <div class="flex justify-between items-center gap-4 border-b-2 border-black pb-2.5 mb-4 px-1">
+            <div class="text-left flex-1 min-w-0">
+                <h3 class="text-sm sm:text-base font-black uppercase text-black tracking-tight truncate">${escapeHtml(eventTitle)}</h3>
+                <p class="text-[9px] font-bold text-slate-500 mt-0.5 uppercase">Buku Acara Resmi (Official Start List)</p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+                ${mainBadgeHtml}
+                <div class="text-right pr-1">
+                    <p class="text-xs font-black text-slate-900 tracking-wide">Halaman ${pageNum} dari ${totalPages}</p>
+                    <p class="text-[9px] font-mono font-bold text-slate-500">f1swimming.com • SCS</p>
                 </div>
             </div>
         </div>
     `;
-
-    container.insertAdjacentHTML('beforeend', rowHTML);
 }
+
+function renderBookLogoItem(sp, imgCls) {
+    return `
+        <div class="flex items-center justify-center">
+            <img src="${escapeHtml(sp.logo_url)}"
+                 alt="${escapeHtml(sp.sponsor_name)}"
+                 class="${imgCls} transition-transform hover:scale-105"
+                 onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span style="display:none" class="bg-white border border-slate-200 px-2.5 py-1 rounded text-[10px] font-black text-slate-600 uppercase">${escapeHtml(sp.sponsor_name)}</span>
+        </div>`;
+}
+
+function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
+    const eventTitle = selectedEvent.event_name || 'EVENT TANPA NAMA';
+    el('bookCoverTitle').textContent = eventTitle;
+    el('bookCoverDate').textContent = jadwalText;
+    el('bookCoverLocation').textContent = lokasiText;
+    el('bookCoverLanes').textContent = `Dokumen Resmi Turnamen • ${lanesMax} Lintasan`;
+
+    const mainList = sponsors.filter((s) => s._tier === 'main');
+    const specialList = sponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
+    const bronzeList = sponsors.filter((s) => s._tier === 'bronze');
+
+    const mainBox = el('bookCoverMainSponsor');
+    if (mainList.length > 0) {
+        mainBox.classList.remove('hidden');
+        mainBox.innerHTML = `
+            <div class="sponsor-main-banner">
+                <span class="block text-[8px] font-black text-amber-800 uppercase tracking-widest mb-1.5">
+                    👑 PRESENTED BY • MAIN SPONSOR
+                </span>
+                <div class="flex items-center justify-center gap-6 flex-wrap">
+                    ${mainList.map((sp) => renderBookLogoItem(sp, '')).join('')}
+                </div>
+            </div>`;
+    } else {
+        mainBox.classList.add('hidden');
+    }
+
+    const coverSpBox = el('bookCoverSponsors');
+    const specialLabel = el('bookCoverSpecialLabel');
+    if (specialList.length > 0) {
+        specialLabel.classList.remove('hidden');
+        coverSpBox.innerHTML = specialList
+            .map((sp) => {
+                const cls = sp._tier === 'platinum' ? 'sp-tier-platinum' : (sp._tier === 'gold' ? 'sp-tier-gold' : 'sp-tier-silver');
+                return renderBookLogoItem(sp, cls);
+            })
+            .join('');
+    } else {
+        specialLabel.classList.add('hidden');
+        coverSpBox.innerHTML =
+            mainList.length === 0 && bronzeList.length === 0
+                ? '<span class="text-xs italic text-slate-300 font-bold">Tanpa Dukungan Sponsor</span>'
+                : '';
+    }
+
+    const bronzeBox = el('bookCoverBronzeFooter');
+    if (bronzeList.length > 0) {
+        bronzeBox.classList.remove('hidden');
+        bronzeBox.classList.add('flex');
+        bronzeBox.innerHTML = `
+            <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Supporting Partners</p>
+            <div class="sponsor-bronze-footer-logos flex items-center justify-center gap-4 flex-wrap">
+                ${bronzeList.map((sp) => renderBookLogoItem(sp, '')).join('')}
+            </div>`;
+    } else {
+        bronzeBox.classList.add('hidden');
+        bronzeBox.classList.remove('flex');
+    }
+
+    const container = el('bookHeatsContainer');
+    const coverPageNumEl = el('bookCoverPageNum');
+    const populatedEvents = builtEvents.filter((ev) => ev.heats.length > 0);
+
+    if (populatedEvents.length === 0) {
+        if (coverPageNumEl) coverPageNumEl.textContent = 'Halaman 1 dari 2';
+        container.innerHTML = `
+            <div class="a4-sheet">
+                ${buildSimBookPageHeaderHtml(eventTitle, mainList, 2, 2)}
+                <p class="text-center text-xs text-slate-400 py-8 font-bold">Belum ada data peserta pada event ini.</p>
+            </div>`;
+        return;
+    }
+
+    const MAX_MM_PER_PAGE = 248;
+    const pages = [[]];
+    let currentPageChunks = pages[0];
+    let estUsedMm = 18;
+
+    const pushChunk = (htmlChunk, mmNeeded) => {
+        if (currentPageChunks.length > 0 && estUsedMm + mmNeeded > MAX_MM_PER_PAGE) {
+            currentPageChunks = [];
+            pages.push(currentPageChunks);
+            estUsedMm = 18;
+        }
+        currentPageChunks.push(htmlChunk);
+        estUsedMm += mmNeeded;
+    };
+
+    const groupedBySesi = {};
+    populatedEvents.forEach((ev) => {
+        const sName = ev.sesi || 'Sesi Pagi';
+        if (!groupedBySesi[sName]) groupedBySesi[sName] = [];
+        groupedBySesi[sName].push(ev);
+    });
+
+    const topTierSesiSponsors = sponsors.filter((s) => s._tier === 'main' || s._tier === 'platinum');
+    const hasSesiSponsor = topTierSesiSponsors.length > 0;
+    const sesiSponsorStrip = hasSesiSponsor
+        ? `<div class="bg-amber-50/80 border border-amber-200 px-3 py-1.5 mb-3 rounded-b-md flex items-center justify-between gap-2">
+            <span class="text-[8px] font-black text-amber-900 uppercase tracking-widest">👑 Session Presented By:</span>
+            <div class="flex items-center gap-3 flex-wrap">
+                ${topTierSesiSponsors
+                    .map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${sp._tier === 'main' ? 'h-7' : 'h-4'} w-auto object-contain" onerror="this.style.display='none'">`)
+                    .join('')}
+            </div>
+           </div>`
+        : '';
+
+    Object.keys(groupedBySesi).forEach((sesiName) => {
+        const sesiBannerHtml = `
+            <div class="bg-slate-800 text-white p-2 text-center font-black uppercase tracking-widest text-xs sm:text-sm ${hasSesiSponsor ? 'mb-0 rounded-t-md' : 'mb-3 rounded-md'}">
+                --- ${escapeHtml(sesiName)} ---
+            </div>${sesiSponsorStrip}`;
+        const sesiMm = hasSesiSponsor ? 23 : 12;
+        const firstBlockMm = 17 + Math.max(lanesMax, 3) * 7.2;
+
+        if (currentPageChunks.length > 0 && estUsedMm + sesiMm + firstBlockMm > MAX_MM_PER_PAGE) {
+            currentPageChunks = [];
+            pages.push(currentPageChunks);
+            estUsedMm = 18;
+        }
+        currentPageChunks.push(sesiBannerHtml);
+        estUsedMm += sesiMm;
+
+        groupedBySesi[sesiName].forEach((ev) => {
+            ev.heats.forEach((h) => {
+                const rowsHtml = h.lanes
+                    .map(({ lane, swimmer }) => {
+                        if (!swimmer) {
+                            return `<tr class="border-b border-slate-200 text-xs text-slate-300">
+                                <td class="py-1.5 px-2 text-center">${lane}</td>
+                                <td class="py-1.5 px-2 italic truncate max-w-0">--- Kosong ---</td>
+                                <td class="py-1.5 px-2 truncate max-w-0"></td>
+                                <td class="py-1.5 px-2"></td>
+                            </tr>`;
+                        }
+                        return `<tr class="border-b border-slate-200 text-xs text-slate-800">
+                            <td class="py-1.5 px-2 text-center font-bold">${lane}</td>
+                            <td class="py-1.5 px-2 font-bold truncate max-w-0" title="${escapeHtml(String(swimmer.nama).toUpperCase())}">${escapeHtml(String(swimmer.nama).toUpperCase())}</td>
+                            <td class="py-1.5 px-2 font-medium text-slate-600 truncate max-w-0 uppercase" title="${escapeHtml(swimmer.klub)}">${escapeHtml(swimmer.klub)}</td>
+                            <td class="py-1.5 px-2 text-center font-mono text-slate-500">${escapeHtml(swimmer.seed_time || 'NT')}</td>
+                        </tr>`;
+                    })
+                    .join('');
+
+                const blockMm = 17 + Math.max(lanesMax, 3) * 7.2;
+                const heatCardHtml = `
+                    <div class="mb-4">
+                        <div class="flex justify-between items-end border-b-2 border-slate-700 pb-1 mb-1">
+                            <h4 class="font-extrabold text-[11px] uppercase text-slate-900">Event #${ev.eventNumber}: ${escapeHtml(ev.nomor)} - ${escapeHtml(ev.gender)} - ${escapeHtml(ev.ku)}</h4>
+                            <span class="font-bold text-[10px] text-slate-600 uppercase">SERI/HEAT ${h.heatNumber} of ${h.totalHeats}</span>
+                        </div>
+                        <table class="w-full text-left border-collapse table-fixed">
+                            <thead>
+                                <tr class="text-[9px] text-slate-400 uppercase tracking-widest border-b border-slate-200 bg-slate-50/50">
+                                    <th class="py-1.5 px-2 w-10 text-center font-bold">LINT</th>
+                                    <th class="py-1.5 px-2 w-1/2 font-bold">NAMA ATLET</th>
+                                    <th class="py-1.5 px-2 w-1/3 font-bold">KLUB / SEKOLAH</th>
+                                    <th class="py-1.5 px-2 text-center font-bold">SEED TIME</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>`;
+                pushChunk(heatCardHtml, blockMm);
+            });
+        });
+    });
+
+    if (bronzeList.length > 0) {
+        pushChunk(
+            `<div class="mt-6 pt-3 border-t-2 border-slate-300 flex flex-col items-center gap-1.5">
+                <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest">Supporting Partners</span>
+                <div class="flex items-center justify-center gap-4 flex-wrap">
+                    ${bronzeList
+                        .map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-6 w-auto object-contain" onerror="this.style.display='none'">`)
+                        .join('')}
+                </div>
+            </div>`,
+            18
+        );
+    }
+
+    const totalPages = 1 + pages.length;
+    if (coverPageNumEl) {
+        coverPageNumEl.textContent = `Halaman 1 dari ${totalPages}`;
+    }
+
+    container.innerHTML = pages
+        .map((chunks, idx) => {
+            const pageNum = idx + 2;
+            return `
+                <div class="a4-sheet">
+                    ${buildSimBookPageHeaderHtml(eventTitle, mainList, pageNum, totalPages)}
+                    <div>${chunks.join('')}</div>
+                </div>`;
+        })
+        .join('');
+}
+
+// ==================== VIEW 2: HANDBOOK KLUB ====================
+function computeBookPageNumbers(heats, sponsors = []) {
+    const map = new Map();
+    if (!Array.isArray(heats) || heats.length === 0) return map;
+
+    const sorted = [...heats].sort((a, b) => {
+        const evDiff = Number(a.event_number || 0) - Number(b.event_number || 0);
+        if (evDiff !== 0) return evDiff;
+        return Number(a.heat_number || 0) - Number(b.heat_number || 0);
+    });
+
+    const MAX_MM_PER_PAGE = 248;
+    const hasSessionSponsor = Array.isArray(sponsors) && sponsors.some((s) => s._tier === 'main' || s._tier === 'platinum');
+    const sesiMm = hasSessionSponsor ? 23 : 12;
+
+    let currentPage = 2;
+    let usedMm = 18;
+    let lastSesi = '';
+    let hasPageContent = false;
+
+    sorted.forEach((h) => {
+        const sesi = h.sesi || 'Sesi Pagi';
+        const lanesArr = Array.isArray(h.lanes_data) ? h.lanes_data : [];
+        const laneCount = Math.max(lanesArr.length, 3);
+        const blockHeightMm = 17 + laneCount * 7.2;
+
+        if (sesi !== lastSesi) {
+            if (hasPageContent && usedMm + sesiMm + blockHeightMm > MAX_MM_PER_PAGE) {
+                currentPage += 1;
+                usedMm = 18;
+                hasPageContent = false;
+            }
+            usedMm += sesiMm;
+            hasPageContent = true;
+            lastSesi = sesi;
+        }
+
+        if (hasPageContent && usedMm + blockHeightMm > MAX_MM_PER_PAGE) {
+            currentPage += 1;
+            usedMm = 18 + blockHeightMm;
+        } else {
+            usedMm += blockHeightMm;
+        }
+        hasPageContent = true;
+
+        const evNum = Number(h.event_number);
+        if (!map.has(evNum)) {
+            map.set(evNum, currentPage);
+        }
+    });
+
+    return map;
+}
+
+function findHeatInfoForSwimmer(simHeats, eventPageMap, athleteName, nomorLomba, ku, gender) {
+    const targetName = String(athleteName || '').trim().toUpperCase();
+    const targetNomor = String(nomorLomba || '').trim().toUpperCase();
+    const targetKu = String(ku || '').trim().toUpperCase();
+    const targetGender = String(gender || '').trim().toUpperCase();
+
+    for (const h of simHeats) {
+        if (String(h.nomor_lomba || '').trim().toUpperCase() !== targetNomor) continue;
+        if (String(h.kelompok_umur || '').trim().toUpperCase() !== targetKu) continue;
+        const hGender = String(h.gender || '').trim().toUpperCase();
+        if (hGender !== targetGender && targetGender !== 'REGU/TIM') continue;
+
+        const lanes = Array.isArray(h.lanes_data) ? h.lanes_data : [];
+        const laneObj = lanes.find((l) => l && l.nama && String(l.nama).trim().toUpperCase() === targetName);
+        if (laneObj) {
+            const evNum = Number(h.event_number);
+            return {
+                eventNumber: evNum,
+                sesi: h.sesi || 'Sesi Pagi',
+                heatNumber: h.heat_number,
+                totalHeats: h.total_heats,
+                lane: laneObj.lane,
+                pageNumber: eventPageMap.get(evNum) || '-'
+            };
+        }
+    }
+
+    const fallbackHeat = simHeats.find(
+        (h) =>
+            String(h.nomor_lomba || '').trim().toUpperCase() === targetNomor &&
+            String(h.kelompok_umur || '').trim().toUpperCase() === targetKu &&
+            String(h.gender || '').trim().toUpperCase() === targetGender
+    );
+    if (fallbackHeat) {
+        const evNum = Number(fallbackHeat.event_number);
+        return {
+            eventNumber: evNum,
+            sesi: fallbackHeat.sesi || 'Sesi Pagi',
+            heatNumber: '-',
+            totalHeats: fallbackHeat.total_heats || '-',
+            lane: '-',
+            pageNumber: eventPageMap.get(evNum) || '-'
+        };
+    }
+
+    return { eventNumber: '-', sesi: '-', heatNumber: '-', totalHeats: '-', lane: '-', pageNumber: '-' };
+}
+
+function renderHandbookPreview(regs, builtEvents, sponsors) {
+    const badgeEl = el('simHandbookClubBadge');
+    const selEl = el('simHandbookClubSelect');
+    const statusEl = el('simHandbookStatusInfo');
+    const areaEl = el('simHandbookArea');
+
+    const clubMap = new Map();
+    regs.forEach((r) => {
+        const rawClub = (r.klub_asal || 'INDIVIDU').trim();
+        const key = rawClub.toUpperCase();
+        const normKey = normalizeClubKey(rawClub);
+        if (!clubMap.has(key)) {
+            const logoUrl =
+                clubLogoMap.get(rawClub.toLowerCase()) ||
+                clubLogoMap.get(normKey.toLowerCase()) ||
+                r.logo_klub ||
+                r.club_logo ||
+                '';
+            clubMap.set(key, { key, name: rawClub, logoUrl, rows: [] });
+        }
+        clubMap.get(key).rows.push(r);
+    });
+
+    const clubList = Array.from(clubMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    badgeEl.textContent = `${clubList.length} Klub Terdaftar`;
+
+    if (clubList.length === 0) {
+        selEl.innerHTML = '<option value="">Belum ada peserta terdaftar</option>';
+        statusEl.textContent = '';
+        areaEl.innerHTML = '<div class="a4-sheet text-center text-xs text-slate-400 font-bold py-10">Belum ada kontingen untuk ditampilkan pada Handbook Klub.</div>';
+        return;
+    }
+
+    if (!selectedHandbookClubKey || !clubMap.has(selectedHandbookClubKey)) {
+        const richestClub = [...clubList].sort((a, b) => {
+            const ca = new Set(a.rows.map(getAthleteUniqueKey)).size;
+            const cb = new Set(b.rows.map(getAthleteUniqueKey)).size;
+            return cb - ca || a.name.localeCompare(b.name, 'id');
+        })[0];
+        selectedHandbookClubKey = richestClub.key;
+    }
+
+    selEl.innerHTML = clubList
+        .map((c) => {
+            const uniqueCount = new Set(c.rows.map(getAthleteUniqueKey)).size;
+            return `<option value="${escapeHtml(c.key)}" ${c.key === selectedHandbookClubKey ? 'selected' : ''}>${escapeHtml(c.name)} (${uniqueCount} Atlet)</option>`;
+        })
+        .join('');
+
+    const club = clubMap.get(selectedHandbookClubKey);
+    const simHeats = buildSimHeatsRows(builtEvents);
+    const eventPageMap = computeBookPageNumbers(simHeats, sponsors);
+
+    const cfg = selectedEvent.config || {};
+    const formattedDate = formatDateId(selectedEvent.start_date || selectedEvent.event_date || '', 'Jadwal Event');
+    const lokasi = [cfg.nama_kolam, selectedEvent.kota, selectedEvent.provinsi].filter(Boolean).join(', ') || 'Lokasi Kolam';
+
+    const athleteMap = new Map();
+    let totalEntries = 0;
+
+    club.rows.forEach((row) => {
+        const aKey = getAthleteUniqueKey(row);
+        if (!athleteMap.has(aKey)) {
+            athleteMap.set(aKey, {
+                nama: row.nama_peserta || 'ATLET',
+                f1_id: row.f1_id || '-',
+                ku: row.kelompok_umur || '-',
+                gender: row.gender || '-',
+                events: []
+            });
+        }
+        const athlete = athleteMap.get(aKey);
+        const nomorArr = Array.isArray(row.nomor_lomba) ? row.nomor_lomba : [];
+        nomorArr.forEach((item) => {
+            const gaya = typeof item === 'object' && item !== null ? item.gaya : item;
+            const seed = typeof item === 'object' && item !== null ? item.seed_time || 'NT' : 'NT';
+            if (!gaya) return;
+            totalEntries += 1;
+            const heatInfo = findHeatInfoForSwimmer(simHeats, eventPageMap, row.nama_peserta, gaya, row.kelompok_umur, row.gender);
+            athlete.events.push({ nomor: gaya, seed_time: seed, ...heatInfo });
+        });
+    });
+
+    const athletes = Array.from(athleteMap.values()).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    athletes.forEach((at) => {
+        at.events.sort((a, b) => Number(a.eventNumber || 9999) - Number(b.eventNumber || 9999));
+    });
+
+    statusEl.textContent = `Handbook ${club.name}: ${athletes.length} Atlet • ${totalEntries} Nomor Lomba`;
+
+    const logoBlockHtml = club.logoUrl
+        ? `<img src="${escapeHtml(club.logoUrl)}" alt="${escapeHtml(club.name)}" onerror="this.style.display='none'" class="w-28 h-28 object-contain mx-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">`
+        : '';
+
+    const sponsorBlockHtml = (() => {
+        if (!sponsors || sponsors.length === 0) return '';
+        const mains = sponsors.filter((s) => s._tier === 'main');
+        const others = sponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
+        const bronzes = sponsors.filter((s) => s._tier === 'bronze');
+        return `
+            <div class="w-full max-w-lg mx-auto space-y-2.5 pt-2">
+                ${mains.length > 0 ? `
+                    <div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-300">
+                        <span class="text-[8px] font-black text-amber-800 uppercase tracking-widest block mb-1.5">👑 Presented By • Main Sponsor</span>
+                        <div class="flex items-center justify-center gap-5 flex-wrap">
+                            ${mains.map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-14 w-auto max-w-[160px] object-contain" onerror="this.style.display='none'">`).join('')}
+                        </div>
+                    </div>` : ''}
+                ${others.length > 0 ? `
+                    <div>
+                        <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest block mb-1">Official Event Partners</span>
+                        <div class="flex items-center justify-center gap-3 flex-wrap">
+                            ${others.map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${sp._tier === 'platinum' ? 'h-9' : (sp._tier === 'gold' ? 'h-7' : 'h-5')} w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+                        </div>
+                    </div>` : ''}
+                ${bronzes.length > 0 ? `
+                    <div class="pt-2 border-t border-slate-200">
+                        <span class="text-[8px] font-black text-orange-700/80 uppercase tracking-widest block mb-1">🥉 Bronze &amp; Supporting Partners</span>
+                        <div class="flex items-center justify-center gap-3 flex-wrap">
+                            ${bronzes.map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-5 w-auto object-contain" onerror="this.style.display='none'">`).join('')}
+                        </div>
+                    </div>` : ''}
+            </div>`;
+    })();
+
+    const tm = cfg.tm_data || {};
+    const tmLines = String(tm.tm_notes || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+    const tmPointsHtml =
+        tmLines.length > 0
+            ? `<ol class="list-decimal pl-5 space-y-2 text-xs text-slate-700 leading-relaxed">${tmLines
+                  .map((line) => `<li>${escapeHtml(line.replace(/^\d+[\.\)]\s*/, ''))}</li>`)
+                  .join('')}</ol>`
+            : `<div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                <p class="font-bold">Catatan Hasil Technical Meeting belum diisi oleh panitia.</p>
+                <p class="mt-1 text-[11px]">Keputusan dan tata tertib perlombaan akan tampil di sini setelah diperbarui oleh panitia.</p>
+               </div>`;
+
+    const athletesHtml = athletes
+        .map((at, idx) => {
+            const rowsHtml = at.events
+                .map(
+                    (ev) => `
+                    <tr class="border-b border-slate-200 text-[11px]">
+                        <td class="py-1.5 px-2 font-mono font-black text-slate-900 text-center">${ev.eventNumber !== '-' ? `#${ev.eventNumber}` : '-'}</td>
+                        <td class="py-1.5 px-2 text-slate-600">${escapeHtml(ev.sesi)}</td>
+                        <td class="py-1.5 px-2 font-bold text-slate-900">${escapeHtml(ev.nomor)}</td>
+                        <td class="py-1.5 px-2 text-center font-bold">${ev.heatNumber !== '-' ? `Seri ${ev.heatNumber}/${ev.totalHeats}` : '-'}</td>
+                        <td class="py-1.5 px-2 text-center font-black text-blue-700">${ev.lane !== '-' ? `Lint. ${ev.lane}` : '-'}</td>
+                        <td class="py-1.5 px-2 text-center font-mono text-slate-500">${escapeHtml(ev.seed_time)}</td>
+                        <td class="py-1.5 px-2 text-center font-black bg-amber-50 text-amber-900">${ev.pageNumber !== '-' ? `Hal. ${ev.pageNumber}` : '-'}</td>
+                    </tr>`
+                )
+                .join('');
+
+            return `
+            <div class="mb-4 border border-slate-300 rounded-xl overflow-hidden">
+                <div class="bg-slate-900 text-white px-3.5 py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-[10px] font-mono font-black bg-amber-400 text-slate-950 px-2 py-0.5 rounded">${idx + 1}</span>
+                        <h4 class="text-xs font-black uppercase truncate">${escapeHtml(at.nama)}</h4>
+                    </div>
+                    <span class="text-[10px] font-bold text-slate-300 shrink-0">${escapeHtml(at.ku)} • ${escapeHtml(at.gender)} • ID: ${escapeHtml(at.f1_id)}</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[540px]">
+                        <thead>
+                            <tr class="bg-slate-100 text-[9px] font-black uppercase text-slate-600 border-b border-slate-300">
+                                <th class="py-1.5 px-2 text-center w-14">Event</th>
+                                <th class="py-1.5 px-2 w-24">Sesi</th>
+                                <th class="py-1.5 px-2">Nomor Perlombaan</th>
+                                <th class="py-1.5 px-2 text-center w-20">Seri</th>
+                                <th class="py-1.5 px-2 text-center w-16">Lintasan</th>
+                                <th class="py-1.5 px-2 text-center w-16">Seed</th>
+                                <th class="py-1.5 px-2 text-center w-20 bg-amber-100 text-amber-950">Buku Acara</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            </div>`;
+        })
+        .join('');
+
+    areaEl.innerHTML = `
+        <div class="a4-sheet hb-cover space-y-5">
+            <div class="w-full flex justify-between items-center text-[10px] font-mono font-bold text-slate-400">
+                <span>F1SWIMMING.COM</span>
+                <span>OFFICIAL TEAM HANDBOOK</span>
+            </div>
+
+            <div class="space-y-5 my-auto">
+                <div>
+                    <span class="inline-block px-3.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase tracking-widest mb-3">
+                        Dokumen Resmi Kontingen
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 uppercase tracking-tight leading-tight">
+                        ${escapeHtml(selectedEvent.event_name || 'KEJUARAAN RENANG')}
+                    </h2>
+                    <p class="text-xs font-bold text-slate-500 mt-2">📅 ${escapeHtml(formattedDate)} &nbsp;|&nbsp; 📍 ${escapeHtml(lokasi)}</p>
+                </div>
+
+                <div class="py-5 px-6 sm:px-8 rounded-3xl bg-white border-2 border-slate-200 shadow-lg max-w-md mx-auto space-y-4">
+                    ${logoBlockHtml}
+                    <div>
+                        <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Kontingen / Klub</p>
+                        <h3 class="text-xl sm:text-2xl font-black text-slate-900 uppercase mt-0.5">${escapeHtml(club.name)}</h3>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-center">
+                        <div class="bg-slate-50 rounded-xl p-2.5">
+                            <span class="text-lg font-black text-slate-900 block">${athletes.length}</span>
+                            <span class="text-[10px] font-bold text-slate-500 uppercase">Registered</span>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-2.5">
+                            <span class="text-lg font-black text-emerald-700 block">${totalEntries}</span>
+                            <span class="text-[10px] font-bold text-slate-500 uppercase">Nomor Lomba</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            ${sponsorBlockHtml}
+
+            <div class="w-full pt-4 border-t border-slate-200 text-[10px] text-slate-400 flex justify-between gap-2 flex-wrap">
+                <span>Berisi Hasil Technical Meeting &amp; Indeks Halaman Buku Acara</span>
+                <span class="font-bold text-slate-600">Halaman 1</span>
+            </div>
+        </div>
+
+        <div class="a4-sheet hb-page flex flex-col justify-between gap-5">
+            <div class="space-y-4">
+                <div class="flex justify-between items-center border-b-2 border-slate-900 pb-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-slate-900 uppercase">Hasil Technical Meeting (TM)</h3>
+                        <p class="text-[10px] font-bold text-slate-500 uppercase">${escapeHtml(selectedEvent.event_name)} • Kontingen: ${escapeHtml(club.name)}</p>
+                    </div>
+                    <span class="text-xs font-mono font-black text-slate-500">Hal. 2</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <span class="text-[10px] font-black text-slate-400 uppercase block">Pelaksanaan TM</span>
+                        <span class="font-bold text-slate-800">${escapeHtml(tm.tm_date || 'Sesuai jadwal panitia')}</span>
+                    </div>
+                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                        <span class="text-[10px] font-black text-emerald-700 uppercase block">Pemanasan &amp; Mulai Lomba</span>
+                        <span class="font-bold text-emerald-950">${escapeHtml(tm.tm_warmup || 'Sesuai susunan sesi di Buku Acara')}</span>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <h4 class="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
+                        📋 Keputusan &amp; Tata Tertib Perlombaan
+                    </h4>
+                    ${tmPointsHtml}
+                </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-200 flex justify-between text-[10px] text-slate-400">
+                <span>${escapeHtml(club.name)} — Official Event Handbook</span>
+                <span>Halaman 2</span>
+            </div>
+        </div>
+
+        <div class="a4-sheet hb-page">
+            <div class="flex flex-wrap justify-between items-center gap-2 border-b-2 border-slate-900 pb-3 mb-5">
+                <div>
+                    <h3 class="text-sm sm:text-base font-black text-slate-900 uppercase">Daftar Atlet &amp; Indeks Buku Acara</h3>
+                    <p class="text-[10px] font-bold text-slate-500 uppercase">Kontingen: ${escapeHtml(club.name)} (${athletes.length} Atlet • ${totalEntries} Nomor)</p>
+                </div>
+                <span class="text-[10px] font-black bg-amber-100 text-amber-900 px-2.5 py-1 rounded">
+                    ${simHeats.length > 0 ? 'Start List Terkunci ✓' : 'Menunggu Kunci Start List'}
+                </span>
+            </div>
+
+            ${athletesHtml}
+        </div>
+    `;
+}
+
+// ==================== VIEW 3: MEDAL TALLY ====================
+function getMedalRandomWeight(key) {
+    if (!medalRandomSeedMap.has(key)) medalRandomSeedMap.set(key, Math.random());
+    return medalRandomSeedMap.get(key);
+}
+
+function sortMedalStandings(a, b) {
+    if (b.emas !== a.emas) return b.emas - a.emas;
+    if (b.perak !== a.perak) return b.perak - a.perak;
+    if (b.perunggu !== a.perunggu) return b.perunggu - a.perunggu;
+
+    if (medalIdleSortMode === 'random') {
+        return getMedalRandomWeight(a.key) - getMedalRandomWeight(b.key);
+    }
+
+    if ((b.athleteCount || 0) !== (a.athleteCount || 0)) {
+        return (b.athleteCount || 0) - (a.athleteCount || 0);
+    }
+    if ((b.entryCount || 0) !== (a.entryCount || 0)) {
+        return (b.entryCount || 0) - (a.entryCount || 0);
+    }
+    return a.label.localeCompare(b.label, 'id');
+}
+
+function computeOlympicRanks(sortedItems) {
+    let currentRank = 0;
+    return sortedItems.map((item, idx) => {
+        if (item.total === 0) return { ...item, displayRank: '-', isTied: false };
+        if (idx === 0) {
+            currentRank = 1;
+            return { ...item, displayRank: '1', isTied: false };
+        }
+        const prev = sortedItems[idx - 1];
+        const sameMedals = prev.emas === item.emas && prev.perak === item.perak && prev.perunggu === item.perunggu;
+        if (sameMedals) return { ...item, displayRank: `=${currentRank}`, isTied: true };
+        currentRank = idx + 1;
+        return { ...item, displayRank: String(currentRank), isTied: false };
+    });
+}
+
+function buildMedalAggregations(medals, registrations) {
+    const kontingenMap = new Map();
+    const individuMap = new Map();
+    const uniqueGlobalAthletes = new Set();
+
+    registrations.forEach((reg) => {
+        const klubInfo = normalizeKontingenLabel(reg.klub_asal);
+        const nama = String(reg.nama_peserta || 'Tanpa Nama').trim();
+        const athleteUid = `${nama.toLowerCase().replace(/\s+/g, ' ')}__${klubInfo.key}`;
+        const entries = countNomorLomba(reg.nomor_lomba);
+        uniqueGlobalAthletes.add(athleteUid);
+
+        if (!kontingenMap.has(klubInfo.key)) {
+            kontingenMap.set(klubInfo.key, {
+                key: klubInfo.key,
+                label: klubInfo.label,
+                isIndividuGroup: klubInfo.isIndividuGroup,
+                athleteSet: new Set(),
+                athleteNames: new Set(),
+                athleteCount: 0,
+                entryCount: 0,
+                emas: 0,
+                perak: 0,
+                perunggu: 0,
+                total: 0,
+                items: []
+            });
+        }
+        const kEntry = kontingenMap.get(klubInfo.key);
+        kEntry.athleteSet.add(athleteUid);
+        kEntry.athleteNames.add(nama);
+        kEntry.athleteCount = kEntry.athleteSet.size;
+        kEntry.entryCount += entries;
+
+        const indKey = `${nama.toLowerCase()}__${klubInfo.key}`;
+        if (!individuMap.has(indKey)) {
+            individuMap.set(indKey, {
+                key: indKey,
+                label: nama,
+                klubLabel: klubInfo.label,
+                kelompokUmur: reg.kelompok_umur || '',
+                gender: reg.gender || '',
+                athleteCount: 1,
+                entryCount: 0,
+                emas: 0,
+                perak: 0,
+                perunggu: 0,
+                total: 0,
+                items: []
+            });
+        }
+        individuMap.get(indKey).entryCount += entries;
+    });
+
+    medals.forEach((m) => {
+        const klubInfo = normalizeKontingenLabel(m.klub_asal);
+        const nama = String(m.nama_peserta || 'Tanpa Nama').trim();
+
+        if (!kontingenMap.has(klubInfo.key)) {
+            kontingenMap.set(klubInfo.key, {
+                key: klubInfo.key,
+                label: klubInfo.label,
+                isIndividuGroup: klubInfo.isIndividuGroup,
+                athleteSet: new Set([`lb_${nama.toLowerCase()}`]),
+                athleteNames: new Set([nama]),
+                athleteCount: 1,
+                entryCount: 1,
+                emas: 0,
+                perak: 0,
+                perunggu: 0,
+                total: 0,
+                items: []
+            });
+        }
+        const kEntry = kontingenMap.get(klubInfo.key);
+        if (m.peringkat === 1) kEntry.emas++;
+        else if (m.peringkat === 2) kEntry.perak++;
+        else if (m.peringkat === 3) kEntry.perunggu++;
+        kEntry.total++;
+        kEntry.items.push(m);
+
+        const indKey = `${nama.toLowerCase()}__${klubInfo.key}`;
+        if (!individuMap.has(indKey)) {
+            individuMap.set(indKey, {
+                key: indKey,
+                label: nama,
+                klubLabel: klubInfo.label,
+                kelompokUmur: m.kelompok_umur || '',
+                gender: m.gender || '',
+                athleteCount: 1,
+                entryCount: 1,
+                emas: 0,
+                perak: 0,
+                perunggu: 0,
+                total: 0,
+                items: []
+            });
+        }
+        const iEntry = individuMap.get(indKey);
+        if (m.peringkat === 1) iEntry.emas++;
+        else if (m.peringkat === 2) iEntry.perak++;
+        else if (m.peringkat === 3) iEntry.perunggu++;
+        iEntry.total++;
+        iEntry.items.push(m);
+    });
+
+    medalKontingenList = Array.from(kontingenMap.values());
+    medalIndividuList = Array.from(individuMap.values());
+
+    el('medalStatTotalGold').textContent = medals.filter((m) => m.peringkat === 1).length;
+    el('medalStatTotalSilver').textContent = medals.filter((m) => m.peringkat === 2).length;
+    el('medalStatTotalBronze').textContent = medals.filter((m) => m.peringkat === 3).length;
+    el('medalStatTotalKontingen').textContent = medalKontingenList.length;
+    el('medalStatTotalAtlet').textContent = Math.max(uniqueGlobalAthletes.size, medalIndividuList.length);
+    el('medalCountKontingen').textContent = medalKontingenList.length;
+    el('medalCountIndividu').textContent = medalIndividuList.length;
+
+    const idleBanner = el('medalIdleNoticeBanner');
+    const statusPill = el('medalLiveStatusPill');
+    if (medals.length === 0) {
+        idleBanner.classList.remove('hidden');
+        statusPill.textContent = '⏳ Pre-Race / Idle Lineup';
+        statusPill.className = 'inline-flex items-center gap-1.5 bg-blue-500/25 text-blue-100 border border-blue-400/30 text-[10px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wider';
+    } else {
+        idleBanner.classList.add('hidden');
+        statusPill.textContent = `🟢 Live Standings • ${medals.length} Medali`;
+        statusPill.className = 'inline-flex items-center gap-1.5 bg-emerald-500/25 text-emerald-200 border border-emerald-400/30 text-[10px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wider';
+    }
+}
+
+function renderMedalViews() {
+    const query = (el('medalSearchInput')?.value || '').trim().toLowerCase();
+
+    el('medalBtnSortToolbar').textContent =
+        medalIdleSortMode === 'random' ? '🎲 Urut: Posisi Acak' : '👥 Urut: Peserta Terbanyak';
+    el('medalBtnToggleIdleSort').textContent =
+        medalIdleSortMode === 'random' ? '👥 Urut Peserta Terbanyak' : '🎲 Acak Posisi';
+
+    const tbodyKontingen = el('medalTbodyKontingen');
+    const sortedKontingen = computeOlympicRanks([...medalKontingenList].sort(sortMedalStandings));
+    const filteredKontingen = sortedKontingen.filter((k) => {
+        if (!query) return true;
+        if (k.label.toLowerCase().includes(query)) return true;
+        if (Array.from(k.athleteNames || []).some((nm) => nm.toLowerCase().includes(query))) return true;
+        return k.items.some(
+            (it) =>
+                String(it.nama_peserta || '').toLowerCase().includes(query) ||
+                String(it.nomor_lomba || '').toLowerCase().includes(query)
+        );
+    });
+
+    if (filteredKontingen.length === 0) {
+        tbodyKontingen.innerHTML = '<tr><td colspan="7" class="py-10 px-4 text-center text-slate-400 font-bold">Belum ada data kontingen yang terdaftar pada event ini.</td></tr>';
+    } else {
+        tbodyKontingen.innerHTML = filteredKontingen
+            .map((k, idx) => {
+                const detailId = `prev_detail_kontingen_${idx}`;
+                const hasMedals = k.total > 0;
+                const isTop1 = hasMedals && (k.displayRank === '1' || k.displayRank === '=1');
+
+                let rankBadgeHtml = '<span class="font-black text-slate-400">-</span>';
+                if (hasMedals) {
+                    if (k.displayRank === '1' || k.displayRank === '=1') {
+                        rankBadgeHtml = `<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-xs shadow-xs">${k.displayRank}</span>`;
+                    } else if (k.displayRank === '2' || k.displayRank === '=2') {
+                        rankBadgeHtml = `<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-slate-200 text-slate-900 font-black text-xs">${k.displayRank}</span>`;
+                    } else if (k.displayRank === '3' || k.displayRank === '=3') {
+                        rankBadgeHtml = `<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-orange-200 text-orange-950 font-black text-xs">${k.displayRank}</span>`;
+                    } else {
+                        rankBadgeHtml = `<span class="font-black text-slate-700">${k.displayRank}</span>`;
+                    }
+                }
+
+                let detailContentHtml = '';
+                if (k.items.length > 0) {
+                    detailContentHtml = k.items
+                        .sort((a, b) => a.peringkat - b.peringkat)
+                        .map(
+                            (it) => `
+                            <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 px-3 bg-white rounded-lg border border-slate-200/80 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-base">${getMedalIcon(it.peringkat)}</span>
+                                    <span class="font-extrabold text-slate-800 uppercase">${escapeHtml(it.nama_peserta)}</span>
+                                    <span class="text-slate-500 font-semibold">• ${escapeHtml(it.nomor_lomba)} (${escapeHtml(it.kelompok_umur || '')} ${escapeHtml(it.gender || '')})</span>
+                                </div>
+                                <span class="font-mono font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">⏱️ ${escapeHtml(it.catatan_waktu || '-')}</span>
+                            </div>`
+                        )
+                        .join('');
+                } else {
+                    const namesList = Array.from(k.athleteNames || []).sort((a, b) => a.localeCompare(b, 'id'));
+                    detailContentHtml = `
+                        <div class="bg-white rounded-lg border border-slate-200/80 p-3 text-xs">
+                            <p class="font-bold text-slate-500 mb-1.5">🏊‍♂️ Daftar Atlet Terdaftar (${namesList.length} Atlet • ${k.entryCount} Nomor):</p>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${namesList.map((nm) => `<span class="bg-slate-100 text-slate-700 font-bold px-2.5 py-1 rounded-md uppercase text-[11px]">${escapeHtml(nm)}</span>`).join('')}
+                            </div>
+                        </div>`;
+                }
+
+                return `
+                    <tr class="hover:bg-blue-50/40 transition cursor-pointer ${isTop1 ? 'bg-amber-50/50' : ''}" onclick="document.getElementById('${detailId}').classList.toggle('hidden')">
+                        <td class="py-3.5 px-3 text-center">${rankBadgeHtml}</td>
+                        <td class="py-3.5 px-3">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${renderClubMiniBadge(k.label, k.isIndividuGroup, 'w-6 h-6 text-[10px]')}
+                                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                                    <span class="font-black text-slate-900 uppercase">${escapeHtml(k.label)}</span>
+                                    ${k.isIndividuGroup ? '<span class="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded uppercase">Individu</span>' : ''}
+                                    <span class="text-[10px] text-blue-600 font-bold">▾</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-2 text-center font-bold text-slate-500">${k.athleteCount}</td>
+                        <td class="py-3.5 px-2 text-center font-black ${k.emas > 0 ? 'text-amber-600' : 'text-slate-300'}">${k.emas}</td>
+                        <td class="py-3.5 px-2 text-center font-black ${k.perak > 0 ? 'text-slate-700' : 'text-slate-300'}">${k.perak}</td>
+                        <td class="py-3.5 px-2 text-center font-black ${k.perunggu > 0 ? 'text-orange-700' : 'text-slate-300'}">${k.perunggu}</td>
+                        <td class="py-3.5 px-3 text-center font-black ${hasMedals ? 'text-blue-950 bg-slate-100/80' : 'text-slate-400 bg-slate-50'}">${k.total}</td>
+                    </tr>
+                    <tr id="${detailId}" class="hidden bg-slate-50">
+                        <td colspan="7" class="p-3"><div class="space-y-1.5">${detailContentHtml}</div></td>
+                    </tr>`;
+            })
+            .join('');
+    }
+
+    const tbodyIndividu = el('medalTbodyIndividu');
+    const sortedIndividu = computeOlympicRanks([...medalIndividuList].sort(sortMedalStandings));
+    const filteredIndividu = sortedIndividu.filter((ind) => {
+        if (!query) return true;
+        return (
+            ind.label.toLowerCase().includes(query) ||
+            ind.klubLabel.toLowerCase().includes(query) ||
+            ind.items.some((it) => String(it.nomor_lomba || '').toLowerCase().includes(query))
+        );
+    });
+
+    if (filteredIndividu.length === 0) {
+        tbodyIndividu.innerHTML = '<tr><td colspan="7" class="py-10 px-4 text-center text-slate-400 font-bold">Belum ada data atlet terdaftar yang sesuai filter.</td></tr>';
+    } else {
+        tbodyIndividu.innerHTML = filteredIndividu
+            .map((ind) => {
+                const hasMedals = ind.total > 0;
+                const isTop1 = hasMedals && (ind.displayRank === '1' || ind.displayRank === '=1');
+                const badgesNomor = ind.items.length > 0
+                    ? ind.items
+                          .sort((a, b) => a.peringkat - b.peringkat)
+                          .map((it) => `<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-50 border border-amber-200 text-slate-800 px-2 py-0.5 rounded-md mr-1 mt-1">${getMedalIcon(it.peringkat)} ${escapeHtml(it.nomor_lomba)} (${escapeHtml(it.catatan_waktu || '-')})</span>`)
+                          .join('')
+                    : `<span class="inline-block text-[10px] font-semibold text-slate-400 mt-0.5">${escapeHtml([ind.kelompokUmur, ind.gender].filter(Boolean).join(' • ') || 'Terdaftar')}</span>`;
+
+                return `
+                    <tr class="hover:bg-blue-50/40 transition ${isTop1 ? 'bg-amber-50/50' : ''}">
+                        <td class="py-3.5 px-3 text-center font-black ${hasMedals ? 'text-amber-600' : 'text-slate-400'}">${ind.displayRank}</td>
+                        <td class="py-3.5 px-3">
+                            <p class="font-black text-slate-900 uppercase">${escapeHtml(ind.label)}</p>
+                            <div class="flex items-center gap-1.5 mt-0.5">
+                                ${renderClubMiniBadge(ind.klubLabel, ind.klubLabel === 'Individu / Non-Klub', 'w-4 h-4 text-[8px]')}
+                                <p class="text-[11px] font-bold text-slate-500 truncate">${escapeHtml(ind.klubLabel)}</p>
+                            </div>
+                            <div>${badgesNomor}</div>
+                        </td>
+                        <td class="py-3.5 px-2 text-center font-bold text-slate-500">${ind.entryCount}</td>
+                        <td class="py-3.5 px-2 text-center font-black ${ind.emas > 0 ? 'text-amber-600' : 'text-slate-300'}">${ind.emas}</td>
+                        <td class="py-3.5 px-2 text-center font-black ${ind.perak > 0 ? 'text-slate-700' : 'text-slate-300'}">${ind.perak}</td>
+                        <td class="py-3.5 px-2 text-center font-black ${ind.perunggu > 0 ? 'text-orange-700' : 'text-slate-300'}">${ind.perunggu}</td>
+                        <td class="py-3.5 px-3 text-center font-black ${hasMedals ? 'text-blue-950 bg-slate-100/80' : 'text-slate-400 bg-slate-50'}">${ind.total}</td>
+                    </tr>`;
+            })
+            .join('');
+    }
+
+    const panelRincian = el('medalPanelRincian');
+    const filteredRincian = shadowMedals.filter((m) => {
+        if (!query) return true;
+        return (
+            String(m.nama_peserta || '').toLowerCase().includes(query) ||
+            String(m.klub_asal || '').toLowerCase().includes(query) ||
+            String(m.nomor_lomba || '').toLowerCase().includes(query)
+        );
+    });
+
+    if (filteredRincian.length === 0) {
+        panelRincian.innerHTML = `
+            <div class="bg-white rounded-2xl p-8 border border-slate-200 text-center">
+                <span class="text-4xl block mb-2">⏱️</span>
+                <p class="text-slate-700 font-black text-sm">Belum Ada Nomor Lomba yang Selesai</p>
+                <p class="text-xs text-slate-400 mt-1">Rincian pemenang tiap nomor perlombaan akan tampil di sini setelah hasil lomba dipublish.</p>
+            </div>`;
+    } else {
+        const groupedByNomor = filteredRincian.reduce((acc, cur) => {
+            const key = `${cur.nomor_lomba} ${cur.gender || ''} ${cur.kelompok_umur || ''}`.trim();
+            if (!acc[key]) acc[key] = [];
+            acc[key].push(cur);
+            return acc;
+        }, {});
+
+        panelRincian.innerHTML = Object.entries(groupedByNomor)
+            .map(([nomorTitle, list]) => {
+                list.sort((a, b) => a.peringkat - b.peringkat);
+                const rows = list
+                    .map((item) => {
+                        const klInfo = normalizeKontingenLabel(item.klub_asal);
+                        return `
+                            <div class="p-3.5 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="text-2xl shrink-0">${getMedalIcon(item.peringkat)}</span>
+                                    <div class="min-w-0">
+                                        <p class="font-black text-slate-800 text-xs md:text-sm uppercase truncate">${escapeHtml(item.nama_peserta)}</p>
+                                        <div class="flex items-center gap-1.5 mt-0.5">
+                                            ${renderClubMiniBadge(klInfo.label, klInfo.isIndividuGroup, 'w-4 h-4 text-[8px]')}
+                                            <p class="text-[11px] font-bold text-slate-500 truncate">${escapeHtml(klInfo.label)}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="font-mono text-xs font-black bg-sky-100 text-sky-800 px-2.5 py-1 rounded-lg shrink-0">⏱️ ${escapeHtml(item.catatan_waktu || '-')}</span>
+                            </div>`;
+                    })
+                    .join('');
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="bg-slate-900 px-4 py-2.5 text-xs font-black text-amber-400 uppercase tracking-wide">
+                            🏊‍♂️ ${escapeHtml(nomorTitle)}
+                        </div>
+                        <div class="divide-y divide-slate-100">${rows}</div>
+                    </div>`;
+            })
+            .join('');
+    }
+}
+
+function switchMedalTab(tabName) {
+    medalActiveSubTab = tabName;
+    const tabs = {
+        kontingen: { btn: el('medalTabKontingen'), panel: el('medalPanelKontingen') },
+        individu: { btn: el('medalTabIndividu'), panel: el('medalPanelIndividu') },
+        rincian: { btn: el('medalTabRincian'), panel: el('medalPanelRincian') }
+    };
+    Object.entries(tabs).forEach(([key, obj]) => {
+        if (!obj.btn || !obj.panel) return;
+        if (key === tabName) {
+            obj.btn.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-black bg-white text-blue-950 shadow-sm transition cursor-pointer';
+            obj.panel.classList.remove('hidden');
+        } else {
+            obj.btn.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer';
+            obj.panel.classList.add('hidden');
+        }
+    });
+}
+
+function renderMedalPreview(regs, sponsors) {
+    el('medalEventName').textContent = selectedEvent.event_name || 'EVENT';
+    const lokasi = [selectedEvent.kota, selectedEvent.provinsi].filter(Boolean).join(', ');
+    const tgl = selectedEvent.event_date
+        ? (selectedEvent.end_date && selectedEvent.end_date !== selectedEvent.event_date ? `${selectedEvent.event_date} s/d ${selectedEvent.end_date}` : selectedEvent.event_date)
+        : (selectedEvent.start_date || '');
+    el('medalEventMeta').textContent = [lokasi, tgl].filter(Boolean).join(' • ') || 'Klasemen Medali Resmi';
+
+    const navBtn = el('medalNavToResult');
+    if (navBtn) {
+        navBtn.classList.toggle('hidden', !enabledTabs.includes('result'));
+    }
+
+    const stickyBar = el('medalStickySponsorBar');
+    const stickyContent = el('medalStickySponsorContent');
+    if (sponsors.length > 0) {
+        stickyContent.innerHTML = buildStickySponsorBarHtml(sponsors);
+        stickyBar.classList.remove('hidden');
+    } else {
+        stickyContent.innerHTML = '';
+        stickyBar.classList.add('hidden');
+    }
+
+    buildMedalAggregations(shadowMedals, regs);
+    switchMedalTab(medalActiveSubTab);
+    renderMedalViews();
+}
+
+// ==================== VIEW 4: LIVE RESULT ====================
+function buildHeatSponsorHeaderHtml(ev, sponsors) {
+    if (!sponsors || sponsors.length === 0) return '';
+
+    const heatGender = String(ev.gender || '').toUpperCase();
+    const heatKU = String(ev.ku || '').toUpperCase();
+
+    let matchedSponsors = sponsors.filter((sp) => {
+        let matchGender = false;
+        let matchUmur = false;
+
+        if (!sp.target_gender || sp.target_gender === 'ALL') {
+            matchGender = true;
+        } else {
+            matchGender = heatGender.includes(String(sp.target_gender).toUpperCase());
+        }
+
+        if (!sp.target_umur || sp.target_umur === 'ALL') {
+            matchUmur = true;
+        } else if (sp.target_umur === 'KIDS') {
+            const kidsKeywords = ['PEMULA', 'TAHUN', 'THN', 'SD', 'TK', 'GRUP', 'GROUP', 'KIDS', 'UMUR', 'YOUTH'];
+            matchUmur = kidsKeywords.some((kw) => heatKU.includes(kw));
+        } else if (sp.target_umur === 'ADULT') {
+            const adultKeywords = ['OPEN', 'SENIOR', 'DEWASA', 'MAHASISWA', 'MASTER', 'BEBAS'];
+            matchUmur = adultKeywords.some((kw) => heatKU.includes(kw));
+        }
+
+        return matchGender && matchUmur;
+    });
+
+    if (matchedSponsors.length === 0) {
+        matchedSponsors = sponsors.filter(
+            (sp) => (!sp.target_gender || sp.target_gender === 'ALL') && (!sp.target_umur || sp.target_umur === 'ALL')
+        );
+    }
+    if (matchedSponsors.length === 0) matchedSponsors = sponsors;
+
+    const nonBronze = matchedSponsors.filter((s) => s._tier !== 'bronze');
+    const poolBase = nonBronze.length > 0 ? nonBronze : matchedSponsors;
+    const weightedPool = [];
+    poolBase.forEach((s) => {
+        const w = s._tier === 'main' ? 3 : (s._tier === 'platinum' ? 2 : 1);
+        for (let i = 0; i < w; i++) weightedPool.push(s);
+    });
+
+    const evNum = parseInt(ev.eventNumber, 10) || 1;
+    const spIndex = Math.abs(evNum - 1) % weightedPool.length;
+    const sp = weightedPool[spIndex];
+
+    const logo = sp.logo_url || '/images/logo.png';
+    const tagline = sp.tagline || sp.description || '';
+    const hasValidLink = isValidHttpUrl(sp.link_url);
+    const title = hasValidLink ? `${sp.sponsor_name} - Kunjungi Website` : sp.sponsor_name;
+
+    const inner = `
+        <div class="flex-1 min-w-0 text-left">
+            <p class="text-xs md:text-sm font-extrabold text-slate-800 group-hover:text-blue-800 leading-snug break-words transition-colors">
+                ${escapeHtml(sp.sponsor_name)}
+            </p>
+            ${tagline ? `<p class="text-[11px] font-medium text-slate-600 leading-relaxed break-words mt-1">${escapeHtml(tagline)}</p>` : ''}
+            ${hasValidLink ? '<span class="inline-flex items-center gap-0.5 text-[9px] font-bold text-blue-600 bg-blue-100/80 px-2 py-0.5 rounded-full mt-1.5">Kunjungi ↗</span>' : ''}
+        </div>
+        <div class="relative bg-white p-1.5 rounded-lg border border-blue-200/80 shadow-sm flex items-center justify-center shrink-0 mt-0.5"
+             style="aspect-ratio: 16/9; width: 74px;">
+            <img src="${escapeHtml(logo)}"
+                 alt="${escapeHtml(sp.sponsor_name)}"
+                 class="w-full h-full object-contain pointer-events-none"
+                 loading="lazy"
+                 onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span style="display:none" class="text-[8px] font-bold text-slate-500 text-center leading-tight uppercase">${escapeHtml(sp.sponsor_name)}</span>
+        </div>`;
+
+    if (hasValidLink) {
+        return `<a href="${escapeHtml(sp.link_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}"
+                   class="w-full cursor-pointer flex items-start justify-between gap-3 bg-gradient-to-r from-slate-50 to-blue-50/30 hover:from-blue-50/70 hover:to-blue-50/40 transition-colors border-b border-slate-200/80 px-4 py-3 -mx-3 -mt-3 md:-mx-4 md:-mt-4 mb-3 rounded-t-xl group">${inner}</a>`;
+    }
+    return `<div title="${escapeHtml(title)}"
+                 class="w-full flex items-start justify-between gap-3 bg-gradient-to-r from-slate-50 to-blue-50/30 border-b border-slate-200/80 px-4 py-3 -mx-3 -mt-3 md:-mx-4 md:-mt-4 mb-3 rounded-t-xl group">${inner}</div>`;
+}
+
+function populateResultEventDropdown(populatedEvents) {
+    const sel = el('resultSelectEvent');
+    if (!sel) return;
+
+    sel.innerHTML =
+        '<option value="ALL">-- Semua Nomor Lomba --</option>' +
+        populatedEvents
+            .map(
+                (ev) => `<option value="${escapeHtml(ev.eventNumber)}">Event #${escapeHtml(ev.eventNumber)}: ${escapeHtml(ev.nomor)} - ${escapeHtml(ev.gender)} - ${escapeHtml(ev.ku)}</option>`
+            )
+            .join('');
+
+    const exists = resultSelectedEventNumber === 'ALL' || populatedEvents.some((e) => String(e.eventNumber) === String(resultSelectedEventNumber));
+    if (!exists) resultSelectedEventNumber = 'ALL';
+    sel.value = resultSelectedEventNumber;
+}
+
+function renderResultHeats(builtEvents, sponsors) {
+    const container = el('resultContainer');
+    const populated = builtEvents.filter((ev) => ev.heats.length > 0);
+    const filtered =
+        resultSelectedEventNumber === 'ALL'
+            ? populated
+            : populated.filter((ev) => String(ev.eventNumber) === String(resultSelectedEventNumber));
+
+    if (filtered.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-10 bg-white rounded-2xl border border-slate-200">
+                <div class="text-3xl mb-2">🏊‍♂️</div>
+                <h3 class="text-sm font-bold text-slate-600">Belum ada data Seri/Heat untuk nomor lomba ini.</h3>
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = filtered
+        .map((ev) => {
+            const sponsorHeader = buildHeatSponsorHeaderHtml(ev, sponsors);
+
+            const heatsHtml = ev.heats
+                .map((h) => {
+                    const activeLanes = h.lanes.filter((l) => l.swimmer);
+                    let lanesHtml = `
+                        <div class="flex items-center text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-2 mb-2 px-1">
+                            <div class="w-8 text-center">LN</div>
+                            <div class="flex-1 pl-2">ATLET &amp; KLUB</div>
+                            <div class="w-20 text-right pr-1">WAKTU</div>
+                        </div>`;
+
+                    if (activeLanes.length === 0) {
+                        lanesHtml += '<p class="text-[10px] text-slate-400 italic text-center py-3">Tidak ada data atlet di Seri/Heat ini.</p>';
+                    } else {
+                        lanesHtml += activeLanes
+                            .map(({ lane, swimmer }) => {
+                                const shadow = shadowResultsMap.get(`${ev.eventNumber}|${lane}|${swimmer.nama}`);
+                                const timeDisplay = shadow ? shadow.timeStr : 'NT';
+                                const timeColorClass = timeDisplay !== 'NT' && timeDisplay !== 'DQ'
+                                    ? 'text-emerald-600'
+                                    : (timeDisplay === 'DQ' ? 'text-red-500' : 'text-slate-400');
+
+                                return `
+                                    <div class="flex items-center py-2 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors px-1">
+                                        <div class="w-8 flex justify-center shrink-0">
+                                            <div class="w-5 h-5 rounded bg-slate-200 text-slate-600 text-[10px] font-black flex items-center justify-center">${lane}</div>
+                                        </div>
+                                        <div class="flex-1 pl-2 flex flex-col sm:flex-row sm:items-center min-w-0">
+                                            <p class="text-xs font-black text-slate-800 uppercase truncate mr-2">${escapeHtml(swimmer.nama)}</p>
+                                            <p class="text-[9px] font-bold text-slate-400 uppercase truncate sm:border-l sm:border-slate-300 sm:pl-2 mt-0.5 sm:mt-0">${escapeHtml(swimmer.klub || 'Individu')}</p>
+                                        </div>
+                                        <div class="w-20 shrink-0 text-right pr-1">
+                                            <span class="font-mono text-xs font-black tracking-wider ${timeColorClass}">${escapeHtml(timeDisplay)}</span>
+                                        </div>
+                                    </div>`;
+                            })
+                            .join('');
+                    }
+
+                    return `
+                        <div class="bg-white p-3 md:p-4 rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
+                            <div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 z-10"></div>
+                            ${sponsorHeader}
+                            <div class="pl-2 mb-2.5 flex items-center justify-between">
+                                <span class="text-[11px] font-black text-slate-800 uppercase tracking-wider">SERI / HEAT ${h.heatNumber}</span>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase">Dari ${h.totalHeats} Seri</span>
+                            </div>
+                            <div class="bg-slate-50/50 rounded-lg p-2 border border-slate-100">
+                                ${lanesHtml}
+                            </div>
+                        </div>`;
+                })
+                .join('');
+
+            return `
+                <section class="space-y-3">
+                    <div class="bg-slate-900 text-white px-4 py-3.5 rounded-xl shadow-md flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-black text-emerald-400 uppercase tracking-widest block">EVENT #${escapeHtml(ev.eventNumber)}</span>
+                            <h3 class="text-sm md:text-base font-black uppercase leading-snug">${escapeHtml(ev.nomor)} - ${escapeHtml(ev.gender)}</h3>
+                            <p class="text-[11px] font-bold text-slate-300 uppercase mt-0.5">${escapeHtml(ev.ku)}</p>
+                        </div>
+                        <span class="text-[10px] font-black bg-slate-800 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 shrink-0">
+                            ${ev.heats.length} Seri
+                        </span>
+                    </div>
+                    <div class="space-y-3">${heatsHtml}</div>
+                </section>`;
+        })
+        .join('');
+}
+
+function renderResultPreview(builtEvents, sponsors) {
+    el('resultHeaderEventName').textContent = selectedEvent.event_name || 'EVENT';
+
+    const navBtn = el('resultNavToMedal');
+    if (navBtn) {
+        navBtn.classList.toggle('hidden', !enabledTabs.includes('medal'));
+    }
+
+    const stickyBar = el('resultStickySponsorBar');
+    const stickyContent = el('resultStickySponsorContent');
+    if (sponsors.length > 0) {
+        stickyContent.innerHTML = buildStickySponsorBarHtml(sponsors);
+        stickyBar.classList.remove('hidden');
+    } else {
+        stickyContent.innerHTML = '';
+        stickyBar.classList.add('hidden');
+    }
+
+    const populated = builtEvents.filter((ev) => ev.heats.length > 0);
+    populateResultEventDropdown(populated);
+    renderResultHeats(builtEvents, sponsors);
+}
+
+// ==================== SWITCH TAB & INIT ====================
+function renderPreviewTabsBar() {
+    const bar = el('previewTabsBar');
+    const allowedConfigs = TAB_CONFIG.filter((t) => enabledTabs.includes(t.key));
+    bar.innerHTML = allowedConfigs
+        .map(
+            (t) => `<button type="button" data-prev-tab="${t.key}" class="prev-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-slate-600 cursor-pointer">
+                ${t.label}
+            </button>`
+        )
+        .join('');
+
+    bar.querySelectorAll('.prev-view-tab').forEach((btn) => {
+        btn.onclick = () => switchPreviewTab(btn.getAttribute('data-prev-tab'));
+    });
+}
+
+function switchPreviewTab(tabName) {
+    if (!enabledTabs.includes(tabName)) {
+        tabName = enabledTabs[0] || 'book';
+    }
+    activeViewTab = tabName;
+
+    document.querySelectorAll('.prev-view-tab').forEach((b) => {
+        const active = b.getAttribute('data-prev-tab') === activeViewTab;
+        b.className = active
+            ? 'prev-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs cursor-pointer'
+            : 'prev-view-tab px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer';
+    });
+
+    el('previewPanelBook').classList.toggle('hidden', activeViewTab !== 'book');
+    el('previewPanelHandbook').classList.toggle('hidden', activeViewTab !== 'handbook');
+    el('previewPanelMedal').classList.toggle('hidden', activeViewTab !== 'medal');
+    el('previewPanelResult').classList.toggle('hidden', activeViewTab !== 'result');
+}
+
+function showPreviewError(title, desc) {
+    el('previewLoadingState').classList.add('hidden');
+    el('previewMainContent').classList.add('hidden');
+    el('previewErrorTitle').textContent = title;
+    el('previewErrorDesc').textContent = desc;
+    el('previewErrorState').classList.remove('hidden');
+}
+
+function bindPreviewUIEvents() {
+    el('simHandbookClubSelect').onchange = (e) => {
+        selectedHandbookClubKey = e.target.value;
+        renderHandbookPreview(allRegistrations, cachedBuiltEvents, activeSponsors);
+    };
+
+    el('medalTabKontingen').onclick = () => switchMedalTab('kontingen');
+    el('medalTabIndividu').onclick = () => switchMedalTab('individu');
+    el('medalTabRincian').onclick = () => switchMedalTab('rincian');
+    el('medalSearchInput').oninput = () => renderMedalViews();
+
+    const toggleMedalSort = () => {
+        if (medalIdleSortMode === 'participants') {
+            medalIdleSortMode = 'random';
+            medalRandomSeedMap.clear();
+            medalKontingenList.forEach((k) => medalRandomSeedMap.set(k.key, Math.random()));
+            medalIndividuList.forEach((i) => medalRandomSeedMap.set(i.key, Math.random()));
+        } else {
+            medalIdleSortMode = 'participants';
+        }
+        renderMedalViews();
+    };
+    el('medalBtnSortToolbar').onclick = toggleMedalSort;
+    el('medalBtnToggleIdleSort').onclick = toggleMedalSort;
+    el('medalNavToResult').onclick = () => switchPreviewTab('result');
+
+    el('resultSelectEvent').onchange = (e) => {
+        resultSelectedEventNumber = e.target.value || 'ALL';
+        renderResultHeats(cachedBuiltEvents, activeSponsors);
+    };
+    el('resultNavToMedal').onclick = () => switchPreviewTab('medal');
+}
+
+async function initPreview() {
+    const params = new URLSearchParams(window.location.search);
+    const token = (params.get('s') || params.get('token') || '').trim();
+
+    if (!token || token.length < 6) {
+        showPreviewError(
+            'Link Preview Tidak Valid',
+            'Parameter tautan preview tidak ditemukan atau tidak lengkap. Pastikan Anda membuka tautan lengkap yang dikirimkan oleh tim F1Swimming.'
+        );
+        return;
+    }
+
+    const { data, error } = await supabaseClient.rpc('get_sponsor_simulation', { p_token: token });
+
+    if (error || !data || !data.payload) {
+        showPreviewError(
+            'Link Preview Tidak Tersedia',
+            'Tautan preview ini mungkin sudah kedaluwarsa, dinonaktifkan, atau dihapus. Silakan hubungi tim F1Swimming untuk mendapatkan tautan terbaru.'
+        );
+        return;
+    }
+
+    const payload = data.payload;
+    selectedEvent = payload.event || {};
+    allRegistrations = Array.isArray(payload.registrations) ? payload.registrations : [];
+    savedHeatsOrder = Array.isArray(payload.heats_order) ? payload.heats_order : [];
+    lanesMax = Number(payload.lanes_max) || 8;
+    selectedHandbookClubKey = String(payload.handbook_default_club || '').trim().toUpperCase();
+
+    clubLogoMap.clear();
+    if (payload.club_logos && typeof payload.club_logos === 'object') {
+        Object.entries(payload.club_logos).forEach(([k, v]) => {
+            if (k && v) clubLogoMap.set(String(k).toLowerCase(), String(v));
+        });
+    }
+
+    activeSponsors = (Array.isArray(payload.sponsors) ? payload.sponsors : [])
+        .map((sp) => ({
+            ...sp,
+            _tier: normalizeTier(sp._tier || 'silver')
+        }))
+        .sort((a, b) => (TIER_RANK[a._tier] ?? 4) - (TIER_RANK[b._tier] ?? 4));
+
+    shadowResultsMap.clear();
+    shadowMedals = [];
+    const shadow = payload.shadow || {};
+    if (data.include_shadow && shadow.enabled) {
+        if (shadow.results && typeof shadow.results === 'object') {
+            Object.entries(shadow.results).forEach(([k, val]) => {
+                shadowResultsMap.set(k, val);
+            });
+        }
+        if (Array.isArray(shadow.medals)) {
+            shadowMedals = shadow.medals;
+        }
+    }
+
+    const rawTabs = Array.isArray(data.enabled_tabs)
+        ? data.enabled_tabs.filter((t) => TAB_CONFIG.some((c) => c.key === t))
+        : [];
+    enabledTabs = rawTabs.length > 0 ? rawTabs : ['book', 'handbook', 'medal', 'result'];
+    const initialTab = enabledTabs.includes(data.default_tab) ? data.default_tab : enabledTabs[0];
+
+    const headerTitle = data.title || selectedEvent.event_name || 'Event Preview';
+    document.title = `${headerTitle} | F1Swimming Preview`;
+    el('previewTitle').textContent = headerTitle;
+
+    if (data.client_name) {
+        const badge = el('previewClientBadge');
+        badge.textContent = `Prepared for ${data.client_name}`;
+        badge.classList.remove('hidden');
+    }
+
+    const cfg = selectedEvent.config || {};
+    const lokasiFull = [cfg.nama_kolam || '', [selectedEvent.kota, selectedEvent.provinsi].filter(Boolean).join(', ')]
+        .filter(Boolean)
+        .join(' - ') || 'Lokasi belum dikonfirmasi';
+    const jadwalBook = formatDateId(selectedEvent.start_date || selectedEvent.event_date || '');
+    el('previewEventSub').textContent = [selectedEvent.kota, selectedEvent.start_date || selectedEvent.event_date].filter(Boolean).join(' • ');
+
+    cachedBuiltEvents = buildPreviewEventsAndHeats();
+
+    bindPreviewUIEvents();
+    renderPreviewTabsBar();
+
+    renderBookPreview(cachedBuiltEvents, activeSponsors, jadwalBook, lokasiFull);
+    renderHandbookPreview(allRegistrations, cachedBuiltEvents, activeSponsors);
+    renderMedalPreview(allRegistrations, activeSponsors);
+    renderResultPreview(cachedBuiltEvents, activeSponsors);
+
+    el('previewLoadingState').classList.add('hidden');
+    el('previewMainContent').classList.remove('hidden');
+    switchPreviewTab(initialTab);
+}
+
+initPreview();

@@ -1,5 +1,6 @@
 import { supabaseClient } from '../src/supabase.js';
 
+let currentAdminEmail = '';
 let eventsList = [];
 let selectedEvent = null;
 let allRegistrations = [];
@@ -7,30 +8,34 @@ let savedHeatsOrder = [];
 let masterSponsors = [];
 let customSponsors = [];
 let activeSponsorIds = new Set();
-let simulatedSponsorTiers = {}; // sponsorId -> 'main' | 'platinum' | 'gold' | 'silver' | 'bronze'
+let simulatedSponsorTiers = {};
 let clubLogoMap = new Map();
 
 let activeViewTab = 'book';
 let lanesMax = 8;
-let regScope = 'ALL'; // 'ALL' | 'LUNAS'
+let regScope = 'ALL';
 let shadowModeEnabled = false;
-let shadowResultsMap = new Map(); // key: `${eventNum}|${lane}|${nama}` -> { ms, timeStr }
+let shadowResultsMap = new Map();
 let shadowMedals = [];
 
 // State Handbook Klub
 let selectedHandbookClubKey = '';
 
-// State Medal Tally (sinkron dengan event-medal.js)
+// State Medal Tally
 let medalActiveSubTab = 'kontingen';
-let medalIdleSortMode = 'participants'; // 'participants' | 'random'
+let medalIdleSortMode = 'participants';
 let medalRandomSeedMap = new Map();
 let medalKontingenList = [];
 let medalIndividuList = [];
 
-// State Live Result (sinkron dengan result.js)
+// State Live Result
 let resultSelectedEventNumber = 'ALL';
 let cachedBuiltEvents = [];
 let cachedActiveSponsors = [];
+
+// State Saved Simulations
+let savedSimulations = [];
+let lastSavedPreview = null;
 
 const TIER_RANK = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
 const TIER_LABELS = {
@@ -39,6 +44,12 @@ const TIER_LABELS = {
     gold: '🥇 Gold',
     silver: '🥈 Silver',
     bronze: '🥉 Bronze'
+};
+const TAB_LABELS = {
+    book: 'Buku',
+    handbook: 'Handbook',
+    medal: 'Medal',
+    result: 'Result'
 };
 
 const el = (id) => document.getElementById(id);
@@ -74,6 +85,76 @@ function formatDateId(rawDate, fallback = 'Jadwal belum dikonfirmasi') {
         month: 'long',
         year: 'numeric'
     });
+}
+
+function formatShortDateTime(rawDate) {
+    if (!rawDate) return '-';
+    const d = new Date(rawDate);
+    if (isNaN(d.getTime())) return '-';
+    return d.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+    });
+}
+
+function buildPreviewUrl(token) {
+    return `${window.location.origin}/sponsor/preview.html?s=${encodeURIComponent(token)}`;
+}
+
+function generateShareToken() {
+    const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+    let out = '';
+    if (window.crypto?.getRandomValues) {
+        const arr = new Uint8Array(12);
+        window.crypto.getRandomValues(arr);
+        for (let i = 0; i < arr.length; i++) {
+            out += chars[arr[i] % chars.length];
+        }
+        return out;
+    }
+    for (let i = 0; i < 12; i++) {
+        out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+}
+
+function showShareFeedback(msg, type = 'info') {
+    const box = el('savedShareFeedback');
+    if (!box) return;
+    const cls = type === 'error'
+        ? 'rounded-lg px-3 py-2 text-[11px] font-bold bg-rose-500/20 border border-rose-400/40 text-rose-200'
+        : type === 'success'
+            ? 'rounded-lg px-3 py-2 text-[11px] font-bold bg-emerald-500/20 border border-emerald-400/40 text-emerald-200'
+            : 'rounded-lg px-3 py-2 text-[11px] font-bold bg-blue-500/20 border border-blue-400/40 text-blue-200';
+    box.className = cls;
+    box.textContent = msg;
+}
+
+async function copyTextSafe(text, successMsg) {
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            showShareFeedback(successMsg, 'success');
+            return true;
+        }
+    } catch (_) {}
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showShareFeedback(successMsg, 'success');
+        return true;
+    } catch (_) {
+        showShareFeedback('Gagal menyalin otomatis. Salin manual dari kolom URL.', 'error');
+        return false;
+    }
 }
 
 function getAthleteUniqueKey(row) {
@@ -168,7 +249,7 @@ function getMedalIcon(rank) {
     return `#${rank}`;
 }
 
-// ==================== SHARED STICKY SPONSOR BAR (MAIN STATIS + MARQUEE) ====================
+// ==================== SHARED STICKY SPONSOR BAR ====================
 function buildStickySponsorBarHtml(sponsors) {
     if (!Array.isArray(sponsors) || sponsors.length === 0) return '';
 
@@ -344,10 +425,11 @@ async function verifySuperAdminSession() {
         window.location.replace('/auth.html');
         return false;
     }
-    if (!ALLOWED_ADMINS.includes(user.email)) {
+    if (!ALLOWED_ADMINS.includes(String(user.email || '').toLowerCase())) {
         tendangUserAsing(user.email);
         return false;
     }
+    currentAdminEmail = String(user.email || '').toLowerCase();
     return true;
 }
 
@@ -384,26 +466,27 @@ async function initSimulation() {
     if (eventsList.length === 0) {
         const msg = evRes.error ? 'Error: ' + evRes.error.message : 'Tidak ada event ditemukan';
         sel.innerHTML = `<option value="">${escapeHtml(msg)}</option>`;
-        return;
+    } else {
+        sel.innerHTML =
+            '<option value="">-- Pilih Event yang Sedang Berjalan / Terdaftar --</option>' +
+            eventsList
+                .map((ev) => {
+                    const dt = ev.start_date || ev.event_date || '';
+                    return `<option value="${escapeHtml(ev.id)}">${escapeHtml(ev.event_name)} ${dt ? `(${escapeHtml(dt)})` : ''}</option>`;
+                })
+                .join('');
+
+        const urlId = new URLSearchParams(window.location.search).get('id');
+        if (urlId && eventsList.some((e) => String(e.id) === String(urlId))) {
+            sel.value = urlId;
+            await loadSelectedEventData(urlId);
+        } else if (eventsList[0]) {
+            sel.value = eventsList[0].id;
+            await loadSelectedEventData(eventsList[0].id);
+        }
     }
 
-    sel.innerHTML =
-        '<option value="">-- Pilih Event yang Sedang Berjalan / Terdaftar --</option>' +
-        eventsList
-            .map((ev) => {
-                const dt = ev.start_date || ev.event_date || '';
-                return `<option value="${escapeHtml(ev.id)}">${escapeHtml(ev.event_name)} ${dt ? `(${escapeHtml(dt)})` : ''}</option>`;
-            })
-            .join('');
-
-    const urlId = new URLSearchParams(window.location.search).get('id');
-    if (urlId && eventsList.some((e) => String(e.id) === String(urlId))) {
-        sel.value = urlId;
-        await loadSelectedEventData(urlId);
-    } else if (eventsList[0]) {
-        sel.value = eventsList[0].id;
-        await loadSelectedEventData(eventsList[0].id);
-    }
+    await loadSavedSimulations();
 }
 
 async function loadSelectedEventData(eventId) {
@@ -416,6 +499,8 @@ async function loadSelectedEventData(eventId) {
     selectedHandbookClubKey = '';
     resultSelectedEventNumber = 'ALL';
     el('btnResetShadowMedals').classList.add('hidden');
+    if (el('chkShareIncludeShadow')) el('chkShareIncludeShadow').checked = false;
+    if (el('inpShareTitle')) el('inpShareTitle').value = selectedEvent.event_name || '';
 
     const [regRes, heatsRes, evSpRes] = await Promise.all([
         supabaseClient.from('event_registrations').select('*').eq('event_id', eventId),
@@ -538,6 +623,268 @@ function getScopedRegistrations() {
         return allRegistrations.filter((r) => String(r.status_pembayaran || '').toLowerCase() === 'lunas');
     }
     return allRegistrations;
+}
+
+// ==================== BUILD SNAPSHOT PAYLOAD & SAVE SHARE LINK ====================
+function getSelectedShareTabs() {
+    const tabs = [];
+    if (el('chkShareTabBook')?.checked) tabs.push('book');
+    if (el('chkShareTabHandbook')?.checked) tabs.push('handbook');
+    if (el('chkShareTabMedal')?.checked) tabs.push('medal');
+    if (el('chkShareTabResult')?.checked) tabs.push('result');
+    return tabs;
+}
+
+function buildSharePayload(includeShadow) {
+    const scopedRegs = getScopedRegistrations();
+    const activeSponsors = getActiveSponsors();
+
+    const usedClubLogos = {};
+    scopedRegs.forEach((r) => {
+        const rawClub = String(r.klub_asal || '').trim();
+        if (!rawClub) return;
+        const lower = rawClub.toLowerCase();
+        const norm = normalizeClubKey(rawClub).toLowerCase();
+        const found = clubLogoMap.get(lower) || clubLogoMap.get(norm) || '';
+        if (found) {
+            usedClubLogos[lower] = found;
+            usedClubLogos[norm] = found;
+        }
+    });
+
+    const cfg = selectedEvent.config || {};
+    return {
+        version: 1,
+        saved_at: new Date().toISOString(),
+        lanes_max: lanesMax,
+        reg_scope: regScope,
+        handbook_default_club: selectedHandbookClubKey || '',
+        event: {
+            event_name: selectedEvent.event_name || 'EVENT TANPA NAMA',
+            start_date: selectedEvent.start_date || selectedEvent.event_date || selectedEvent.tanggal || '',
+            event_date: selectedEvent.event_date || '',
+            end_date: selectedEvent.end_date || '',
+            kota: selectedEvent.kota || '',
+            provinsi: selectedEvent.provinsi || '',
+            config: {
+                nama_kolam: cfg.nama_kolam || '',
+                tm_data: {
+                    tm_date: cfg.tm_data?.tm_date || '',
+                    tm_warmup: cfg.tm_data?.tm_warmup || '',
+                    tm_notes: cfg.tm_data?.tm_notes || ''
+                }
+            }
+        },
+        sponsors: activeSponsors.map((sp) => ({
+            id: String(sp.id),
+            sponsor_name: sp.sponsor_name || '',
+            tagline: sp.tagline || sp.description || '',
+            _tier: normalizeTier(sp._tier || 'silver'),
+            logo_url: sp.logo_url || '',
+            link_url: isValidHttpUrl(sp.link_url) ? sp.link_url : '',
+            target_gender: sp.target_gender || 'ALL',
+            target_umur: sp.target_umur || 'ALL'
+        })),
+        club_logos: usedClubLogos,
+        // Tanpa no. HP, email, total biaya, atau status pembayaran
+        registrations: scopedRegs.map((r) => ({
+            f1_id: r.f1_id || '',
+            nama_peserta: r.nama_peserta || '',
+            klub_asal: r.klub_asal || 'Individu',
+            gender: r.gender || '',
+            kelompok_umur: r.kelompok_umur || '',
+            nomor_lomba: r.nomor_lomba || [],
+            logo_klub: r.logo_klub || r.club_logo || ''
+        })),
+        heats_order: savedHeatsOrder.map((h) => ({
+            sesi: h.sesi || 'Sesi Pagi',
+            event_number: h.event_number,
+            nomor_lomba: h.nomor_lomba,
+            kelompok_umur: h.kelompok_umur,
+            gender: h.gender
+        })),
+        shadow: includeShadow && shadowResultsMap.size > 0
+            ? {
+                enabled: true,
+                results: Object.fromEntries(shadowResultsMap.entries()),
+                medals: shadowMedals
+            }
+            : { enabled: false, results: {}, medals: [] }
+    };
+}
+
+async function handleSaveSimulation() {
+    if (!selectedEvent) {
+        showShareFeedback('Pilih event target simulasi terlebih dahulu.', 'error');
+        return;
+    }
+
+    const activeSponsors = getActiveSponsors();
+    if (activeSponsors.length === 0) {
+        const proceed = confirm('Belum ada brand sponsor yang dicentang. Tetap simpan link preview tanpa sponsor?');
+        if (!proceed) return;
+    }
+
+    const enabledTabs = getSelectedShareTabs();
+    if (enabledTabs.length === 0) {
+        showShareFeedback('Minimal 1 tampilan preview (Buku / Handbook / Medal / Result) harus dicentang.', 'error');
+        return;
+    }
+
+    let defaultTab = el('selShareDefaultTab').value || 'book';
+    if (!enabledTabs.includes(defaultTab)) {
+        defaultTab = enabledTabs[0];
+        el('selShareDefaultTab').value = defaultTab;
+    }
+
+    const includeShadow = Boolean(el('chkShareIncludeShadow').checked);
+    if (includeShadow && shadowResultsMap.size === 0) {
+        showShareFeedback('Klik "Simulasi Podium & Waktu Acak" dulu atau hapus centang "Sertakan Podium & Waktu Acak".', 'error');
+        return;
+    }
+
+    const title = el('inpShareTitle').value.trim() || selectedEvent.event_name || 'Preview Sponsor F1Swimming';
+    const clientName = el('inpShareClient').value.trim();
+    const expiryDays = parseInt(el('selShareExpiry').value, 10) || 0;
+    const expiresAt = expiryDays > 0 ? new Date(Date.now() + expiryDays * 86400000).toISOString() : null;
+    const payload = buildSharePayload(includeShadow);
+    const shareToken = generateShareToken();
+    const sizeKb = Math.max(1, Math.round(JSON.stringify(payload).length / 1024));
+
+    const btn = el('btnSaveSimulation');
+    btn.disabled = true;
+    btn.textContent = '⏳ Menyimpan...';
+
+    const { data, error } = await supabaseClient
+        .from('sponsor_simulations')
+        .insert({
+            share_token: shareToken,
+            event_id: String(selectedEvent.id),
+            title,
+            client_name: clientName,
+            default_tab: defaultTab,
+            enabled_tabs: enabledTabs,
+            include_shadow: includeShadow,
+            payload,
+            is_active: true,
+            expires_at: expiresAt,
+            created_by: currentAdminEmail || null
+        })
+        .select('id, share_token, event_id, title, client_name, default_tab, enabled_tabs, include_shadow, is_active, expires_at, view_count, last_viewed_at, created_at')
+        .single();
+
+    btn.disabled = false;
+    btn.textContent = '💾 Simpan & Buat Link Preview';
+
+    if (error) {
+        showShareFeedback('Gagal menyimpan simulasi: ' + error.message, 'error');
+        return;
+    }
+
+    const url = buildPreviewUrl(data.share_token);
+    lastSavedPreview = {
+        url,
+        title: data.title,
+        client_name: data.client_name || ''
+    };
+    el('inpGeneratedPreviewUrl').value = url;
+    el('btnOpenPreviewUrl').href = url;
+    el('savedShareResultBox').classList.remove('hidden');
+    showShareFeedback(`✅ Link preview tersimpan (${sizeKb} KB snapshot). Siap dikirim ke calon client!`, 'success');
+
+    await loadSavedSimulations();
+}
+
+async function loadSavedSimulations() {
+    const listBox = el('savedSimulationsList');
+    const countEl = el('savedSimulationsCount');
+    if (!listBox) return;
+
+    const { data, error } = await supabaseClient
+        .from('sponsor_simulations')
+        .select('id, share_token, event_id, title, client_name, default_tab, enabled_tabs, include_shadow, is_active, expires_at, view_count, last_viewed_at, created_at')
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+    if (error) {
+        listBox.innerHTML = `<p class="text-[11px] text-rose-300">Gagal memuat riwayat: ${escapeHtml(error.message)}</p>`;
+        return;
+    }
+
+    savedSimulations = Array.isArray(data) ? data : [];
+    if (countEl) countEl.textContent = savedSimulations.length;
+
+    if (savedSimulations.length === 0) {
+        listBox.innerHTML = '<p class="text-[11px] text-slate-500 italic">Belum ada link preview yang disimpan.</p>';
+        return;
+    }
+
+    const nowMs = Date.now();
+    listBox.innerHTML = savedSimulations
+        .map((row) => {
+            const url = buildPreviewUrl(row.share_token);
+            const isExpired = row.expires_at ? new Date(row.expires_at).getTime() <= nowMs : false;
+            const statusHtml = !row.is_active
+                ? '<span class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 text-[9px] font-black uppercase">Nonaktif</span>'
+                : isExpired
+                    ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-black uppercase">Expired</span>'
+                    : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-black uppercase">Aktif</span>';
+            const tabsText = Array.isArray(row.enabled_tabs)
+                ? row.enabled_tabs.map((t) => TAB_LABELS[t] || t).join(', ')
+                : '-';
+            const expText = row.expires_at ? `s/d ${formatShortDateTime(row.expires_at)}` : 'Tanpa batas';
+
+            return `<div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        ${statusHtml}
+                        <span class="font-black text-white truncate">${escapeHtml(row.title)}</span>
+                        ${row.client_name ? `<span class="text-amber-300 font-bold">• ${escapeHtml(row.client_name)}</span>` : ''}
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-0.5">
+                        👁 ${Number(row.view_count || 0)}x dilihat • Tab: ${escapeHtml(tabsText)} • ${escapeHtml(expText)}
+                    </p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-copy-sim-url="${escapeHtml(url)}" class="px-2 py-1 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer">📋 Salin</button>
+                    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-black">↗ Buka</a>
+                    <button type="button" data-toggle-sim-id="${escapeHtml(row.id)}" data-next-active="${row.is_active ? '0' : '1'}" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] font-bold cursor-pointer">${row.is_active ? 'Matikan' : 'Aktifkan'}</button>
+                    <button type="button" data-delete-sim-id="${escapeHtml(row.id)}" data-sim-title="${escapeHtml(row.title)}" class="px-2 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white text-[10px] font-bold cursor-pointer">🗑</button>
+                </div>
+            </div>`;
+        })
+        .join('');
+
+    listBox.querySelectorAll('[data-copy-sim-url]').forEach((btn) => {
+        btn.onclick = () => copyTextSafe(btn.getAttribute('data-copy-sim-url'), 'Link preview disalin ke clipboard!');
+    });
+    listBox.querySelectorAll('[data-toggle-sim-id]').forEach((btn) => {
+        btn.onclick = async () => {
+            const id = btn.getAttribute('data-toggle-sim-id');
+            const nextActive = btn.getAttribute('data-next-active') === '1';
+            const { error } = await supabaseClient
+                .from('sponsor_simulations')
+                .update({ is_active: nextActive })
+                .eq('id', id);
+            if (error) return showShareFeedback('Gagal mengubah status: ' + error.message, 'error');
+            showShareFeedback(nextActive ? 'Link diaktifkan kembali.' : 'Link dinonaktifkan.', 'info');
+            await loadSavedSimulations();
+        };
+    });
+    listBox.querySelectorAll('[data-delete-sim-id]').forEach((btn) => {
+        btn.onclick = async () => {
+            const id = btn.getAttribute('data-delete-sim-id');
+            const title = btn.getAttribute('data-sim-title');
+            if (!confirm(`Hapus permanen link preview "${title}"?`)) return;
+            const { error } = await supabaseClient
+                .from('sponsor_simulations')
+                .delete()
+                .eq('id', id);
+            if (error) return showShareFeedback('Gagal menghapus link: ' + error.message, 'error');
+            showShareFeedback('Link preview dihapus.', 'info');
+            await loadSavedSimulations();
+        };
+    });
 }
 
 // ==================== BUILD SCHEDULE & HEATS IN MEMORY ====================
@@ -718,7 +1065,7 @@ function renderAllSimulationViews() {
     renderResultSimulation(builtEvents, activeSponsors);
 }
 
-// ==================== VIEW 1: BUKU ACARA (sinkron dengan book.js & print-startlist.js) ====================
+// ==================== VIEW 1: BUKU ACARA ====================
 function buildSimBookPageHeaderHtml(eventTitle, mainSponsors, pageNum, totalPages) {
     const mainBadgeHtml = mainSponsors.length > 0
         ? `<div class="flex items-center gap-2 border-r border-slate-300 pr-3">
@@ -955,7 +1302,7 @@ function renderBookSimulation(builtEvents, activeSponsors, jadwalText, lokasiTex
         .join('');
 }
 
-// ==================== VIEW 2: HANDBOOK KLUB (sinkron dengan event-handbook.js) ====================
+// ==================== VIEW 2: HANDBOOK KLUB ====================
 function computeBookPageNumbers(heats, sponsors = []) {
     const map = new Map();
     if (!Array.isArray(heats) || heats.length === 0) return map;
@@ -1091,7 +1438,6 @@ function renderHandbookSimulation(scopedRegs, builtEvents, activeSponsors) {
         return;
     }
 
-    // Pilih otomatis klub dengan jumlah atlet terbanyak agar preview langsung penuh saat disodorkan ke sponsor
     if (!selectedHandbookClubKey || !clubMap.has(selectedHandbookClubKey)) {
         const richestClub = [...clubList].sort((a, b) => {
             const ca = new Set(a.rows.map(getAthleteUniqueKey)).size;
@@ -1246,7 +1592,6 @@ function renderHandbookSimulation(scopedRegs, builtEvents, activeSponsors) {
         .join('');
 
     areaEl.innerHTML = `
-        <!-- HALAMAN 1: COVER EVENT HANDBOOK KLUB -->
         <div class="a4-sheet hb-cover space-y-5">
             <div class="w-full flex justify-between items-center text-[10px] font-mono font-bold text-slate-400">
                 <span>F1SWIMMING.COM</span>
@@ -1291,7 +1636,6 @@ function renderHandbookSimulation(scopedRegs, builtEvents, activeSponsors) {
             </div>
         </div>
 
-        <!-- HALAMAN 2: HASIL TECHNICAL MEETING (TM) -->
         <div class="a4-sheet hb-page flex flex-col justify-between gap-5">
             <div class="space-y-4">
                 <div class="flex justify-between items-center border-b-2 border-slate-900 pb-3">
@@ -1327,7 +1671,6 @@ function renderHandbookSimulation(scopedRegs, builtEvents, activeSponsors) {
             </div>
         </div>
 
-        <!-- HALAMAN 3+: DAFTAR ATLET TERDAFTAR & HALAMAN BUKU ACARA -->
         <div class="a4-sheet hb-page">
             <div class="flex flex-wrap justify-between items-center gap-2 border-b-2 border-slate-900 pb-3 mb-5">
                 <div>
@@ -1344,7 +1687,7 @@ function renderHandbookSimulation(scopedRegs, builtEvents, activeSponsors) {
     `;
 }
 
-// ==================== VIEW 3: MEDAL TALLY (sinkron dengan event-medal.js) ====================
+// ==================== VIEW 3: MEDAL TALLY ====================
 function getMedalRandomWeight(key) {
     if (!medalRandomSeedMap.has(key)) medalRandomSeedMap.set(key, Math.random());
     return medalRandomSeedMap.get(key);
@@ -1522,7 +1865,6 @@ function renderMedalViews() {
     el('medalBtnToggleIdleSort').textContent =
         medalIdleSortMode === 'random' ? '👥 Urut Peserta Terbanyak' : '🎲 Acak Posisi';
 
-    // Tab 1: Kontingen
     const tbodyKontingen = el('medalTbodyKontingen');
     const sortedKontingen = computeOlympicRanks([...medalKontingenList].sort(sortMedalStandings));
     const filteredKontingen = sortedKontingen.filter((k) => {
@@ -1611,7 +1953,6 @@ function renderMedalViews() {
             .join('');
     }
 
-    // Tab 2: Individu
     const tbodyIndividu = el('medalTbodyIndividu');
     const sortedIndividu = computeOlympicRanks([...medalIndividuList].sort(sortMedalStandings));
     const filteredIndividu = sortedIndividu.filter((ind) => {
@@ -1658,7 +1999,6 @@ function renderMedalViews() {
             .join('');
     }
 
-    // Tab 3: Rincian Per Nomor
     const panelRincian = el('medalPanelRincian');
     const filteredRincian = shadowMedals.filter((m) => {
         if (!query) return true;
@@ -1761,7 +2101,7 @@ function renderMedalSimulation(scopedRegs, activeSponsors) {
     renderMedalViews();
 }
 
-// ==================== VIEW 4: LIVE RESULT (sinkron dengan result.js) ====================
+// ==================== VIEW 4: LIVE RESULT ====================
 function buildHeatSponsorHeaderHtml(ev, activeSponsors) {
     if (!activeSponsors || activeSponsors.length === 0) return '';
 
@@ -1997,6 +2337,20 @@ function bindUIEvents() {
         renderAllSimulationViews();
     };
 
+    // Save & Share Preview
+    el('btnSaveSimulation').onclick = handleSaveSimulation;
+    el('btnRefreshSavedSims').onclick = loadSavedSimulations;
+    el('btnCopyPreviewUrl').onclick = () => {
+        const url = el('inpGeneratedPreviewUrl').value;
+        if (url) copyTextSafe(url, 'Link preview disalin!');
+    };
+    el('btnCopyPreviewWa').onclick = () => {
+        if (!lastSavedPreview?.url) return;
+        const clientPart = lastSavedPreview.client_name ? ` ${lastSavedPreview.client_name}` : '';
+        const msg = `Halo tim${clientPart}, berikut link preview penempatan brand di platform F1Swimming (${lastSavedPreview.title}):\n${lastSavedPreview.url}`;
+        copyTextSafe(msg, 'Pesan WhatsApp + link preview disalin!');
+    };
+
     // Handbook controls
     el('simHandbookClubSelect').onchange = (e) => {
         selectedHandbookClubKey = e.target.value;
@@ -2110,6 +2464,7 @@ function bindUIEvents() {
 
         shadowModeEnabled = true;
         el('btnResetShadowMedals').classList.remove('hidden');
+        if (el('chkShareIncludeShadow')) el('chkShareIncludeShadow').checked = true;
         renderAllSimulationViews();
     };
 
@@ -2118,6 +2473,7 @@ function bindUIEvents() {
         shadowResultsMap.clear();
         shadowMedals = [];
         el('btnResetShadowMedals').classList.add('hidden');
+        if (el('chkShareIncludeShadow')) el('chkShareIncludeShadow').checked = false;
         renderAllSimulationViews();
     };
 }

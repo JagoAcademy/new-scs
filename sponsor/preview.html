@@ -3,229 +3,369 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sponsor Bank SCS | Admin Dashboard</title>
+    <title>Event &amp; Brand Placement Preview | F1Swimming</title>
     <link rel="stylesheet" href="/src/style.css">
     <style>
-        body { background-color: #0f172a; color: #e2e8f0; }
-        .hide-scrollbar::-webkit-scrollbar { display: none; }
-        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .sb-card { background-color: #1e293b; }
-        .sb-modal { background-color: #0f172a; }
-        .sb-surface { background-color: #1e293b; }
-        .sb-input {
-            background-color: #020617 !important;
-            color: #f8fafc !important;
-            border-color: #334155 !important;
+        /* Marquee Sponsor Bar */
+        .sponsor-marquee-viewport {
+            overflow: hidden;
+            position: relative;
         }
-        .sb-input:focus {
-            border-color: #f59e0b !important;
-            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+        .sponsor-marquee-track {
+            display: flex;
+            width: max-content;
+            animation: f1PrevSponsorMarquee 22s linear infinite;
+            will-change: transform;
         }
-        .sb-input::placeholder { color: #64748b !important; }
+        .sponsor-marquee-viewport:hover .sponsor-marquee-track {
+            animation-play-state: paused;
+        }
+        .sponsor-marquee-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding-right: 0.5rem;
+            flex-shrink: 0;
+        }
+        @keyframes f1PrevSponsorMarquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* Tier Logo Buku Acara */
+        .sponsor-main-banner {
+            border: 2px solid #fbbf24;
+            background: linear-gradient(135deg, #fffbeb 0%, #ffffff 50%, #fef3c7 100%);
+            border-radius: 1rem;
+            padding: 0.85rem 1.25rem;
+            box-shadow: 0 2px 8px rgba(245, 158, 11, 0.14);
+        }
+        .sponsor-main-banner img {
+            max-height: 76px;
+            max-width: 210px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+        .sp-tier-platinum {
+            max-height: 44px;
+            max-width: 135px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+        .sp-tier-gold {
+            max-height: 32px;
+            max-width: 110px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+        .sp-tier-silver {
+            max-height: 24px;
+            max-width: 85px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+        .sponsor-bronze-footer-logos img {
+            max-height: 22px;
+            max-width: 78px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+
+        /* A4 Sheet Preview */
+        .a4-sheet {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+            padding: 1.5rem;
+        }
+        @media (min-width: 640px) {
+            .a4-sheet {
+                padding: 2.5rem;
+            }
+        }
+        .hb-cover {
+            min-height: 640px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-align: center;
+            background: linear-gradient(180deg, #ffffff 0%, #ffffff 78%, #f8fafc 100%);
+        }
+        .hb-page {
+            min-height: 420px;
+        }
     </style>
 </head>
-<body class="bg-slate-900 font-sans text-slate-200 pb-20 min-h-screen">
+<body class="bg-slate-100 font-sans text-slate-800 pb-20">
 
-    <!-- Topbar -->
-    <nav class="bg-slate-950 border-b border-slate-800 px-4 sm:px-6 py-3 flex justify-between items-center sticky top-0 z-40" style="background-color:#0b1120;">
-        <div class="flex items-center gap-2">
-            <span class="text-blue-500 text-xl">💎</span>
-            <span class="text-xs font-black tracking-widest text-amber-500 uppercase">SPONSOR BANK SCS</span>
-        </div>
-        <a href="/admin.html" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-1.5 rounded-lg text-xs font-bold transition">Kembali ke Admin</a>
-    </nav>
-
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
-
-        <!-- Header & Buttons -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 sm:mb-8">
-            <div>
-                <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Katalog Brand Sponsor</h1>
-                <p class="text-slate-400 text-sm mt-1">Katalog brand untuk kebutuhan event &amp; pitching proposal.</p>
+    <!-- Top Bar Client Preview -->
+    <header class="bg-slate-950 text-white sticky top-0 z-40 border-b border-slate-800 shadow-md">
+        <div class="max-w-5xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">
+                    F1
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-amber-400">F1SWIMMING.COM &bull; OFFICIAL PREVIEW</span>
+                        <span id="previewClientBadge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[10px] font-black"></span>
+                    </div>
+                    <h1 id="previewTitle" class="text-sm sm:text-base font-black text-white truncate">Memuat Preview...</h1>
+                </div>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
-                <button id="btnAddNewSponsor" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-5 py-2.5 rounded-xl font-black text-xs sm:text-sm transition shadow-lg flex items-center gap-2 cursor-pointer">
-                    <span>+</span> TAMBAH SPONSOR
-                </button>
-                <button id="btnOpenCorporateModal" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl font-black text-xs sm:text-sm transition shadow-lg flex items-center gap-2 cursor-pointer">
-                    <span>🏢</span> TAMBAH CORPORATE
-                </button>
-            </div>
+            <span id="previewEventSub" class="text-[11px] font-semibold text-slate-400 truncate max-w-full sm:max-w-xs"></span>
         </div>
+    </header>
 
-        <!-- Filter Tabs -->
-        <div class="flex overflow-x-auto hide-scrollbar gap-2 mb-6 sm:mb-8 pb-2">
-            <button data-filter="all" class="filter-btn shrink-0 bg-amber-500 text-slate-900 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">SEMUA</button>
-            <button data-filter="scs_partner" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">PARTNER SCS</button>
-            <button data-filter="high_potential" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">HIGH POTENTIAL</button>
-            <button data-filter="corporate" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">CORPORATE LINK</button>
-            <button data-filter="unofficial" class="filter-btn shrink-0 bg-slate-800 text-slate-400 hover:text-slate-200 px-4 py-2 rounded-lg text-[10px] font-black tracking-widest uppercase transition cursor-pointer">REGULAR CATALOG</button>
-        </div>
-
-        <!-- Loading State -->
-        <div id="loadingState" class="text-center py-20">
-            <div class="w-10 h-10 border-4 border-slate-700 border-t-amber-500 rounded-full animate-spin mx-auto mb-4"></div>
-            <p class="text-slate-400 font-bold animate-pulse">Memuat database sponsor...</p>
-        </div>
-
-        <!-- Sponsor Grid -->
-        <div id="sponsorGrid" class="hidden grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            <!-- Di-inject JS -->
-        </div>
-
+    <!-- LOADING STATE -->
+    <div id="previewLoadingState" class="max-w-xl mx-auto px-4 mt-16 text-center space-y-3">
+        <div class="w-10 h-10 border-4 border-slate-300 border-t-slate-900 rounded-full animate-spin mx-auto"></div>
+        <p class="text-sm font-black text-slate-800">Menyiapkan Tampilan Preview...</p>
+        <p class="text-xs text-slate-500">Mohon tunggu sebentar, sedang memuat dokumen &amp; halaman perlombaan.</p>
     </div>
 
-    <!-- MODAL 1: SINGLE EDIT/ADD (TABLET & MOBILE OPTIMIZED) -->
-    <div id="modalEditSponsor" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md" style="background-color:rgba(2,6,23,0.88);">
-        <div class="sb-modal bg-slate-900 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl border border-slate-700 overflow-hidden">
+    <!-- ERROR / EXPIRED STATE -->
+    <div id="previewErrorState" class="hidden max-w-lg mx-auto px-4 mt-16">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center space-y-3">
+            <span class="text-4xl block">🔒</span>
+            <h2 id="previewErrorTitle" class="text-base sm:text-lg font-black text-slate-900">Link Preview Tidak Tersedia</h2>
+            <p id="previewErrorDesc" class="text-xs text-slate-500 leading-relaxed">
+                Tautan preview ini mungkin sudah kedaluwarsa, dinonaktifkan, atau alamat tautan kurang lengkap. Silakan hubungi tim F1Swimming untuk mendapatkan tautan terbaru.
+            </p>
+        </div>
+    </div>
 
-            <!-- Sticky Header -->
-            <div class="sb-surface bg-slate-800 px-5 py-4 border-b border-slate-700 flex justify-between items-center shrink-0">
-                <div>
-                    <h3 id="modalTitleText" class="font-black text-amber-400 text-sm sm:text-base tracking-widest uppercase flex items-center gap-2">
-                        <span>✏️</span> DETAIL SPONSOR
-                    </h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Kelola profil brand, status kemitraan &amp; smart-targeting iklan</p>
+    <!-- MAIN PREVIEW CONTENT -->
+    <main id="previewMainContent" class="hidden max-w-5xl mx-auto px-3 sm:px-5 mt-4 space-y-5">
+
+        <!-- Navigasi Tampilan -->
+        <div id="previewTabsWrapper" class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div id="previewTabsBar" class="flex flex-wrap items-center gap-1.5 bg-slate-200/80 p-1 rounded-xl w-full sm:w-auto"></div>
+            <span class="text-[10px] font-bold text-slate-400 px-2 hidden sm:inline">
+                Pilih tampilan untuk melihat penempatan brand di setiap halaman
+            </span>
+        </div>
+
+        <!-- ==================== VIEW 1: BUKU ACARA (START LIST) ==================== -->
+        <section id="previewPanelBook" class="hidden space-y-5 max-w-4xl mx-auto">
+            <div class="a4-sheet hb-cover space-y-6">
+                <div class="w-full flex justify-between items-center px-1">
+                    <span class="text-xs font-mono font-black tracking-wider text-slate-800 opacity-70">f1swimming.com</span>
+                    <span id="bookCoverPageNum" class="text-xs font-black tracking-wide text-slate-900">Halaman 1 dari 2</span>
                 </div>
-                <button id="btnCloseModal" type="button" class="w-9 h-9 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-slate-200 hover:text-white text-xl font-bold flex items-center justify-center transition cursor-pointer">&times;</button>
-            </div>
 
-            <!-- Scrollable Form Content -->
-            <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
-                <input type="hidden" id="editSponsorId">
-                <div id="editStatusMsg" class="hidden bg-emerald-950 text-emerald-300 p-3 rounded-xl text-xs font-bold border border-emerald-700"></div>
+                <div class="space-y-4 my-auto py-4">
+                    <span class="inline-block px-3.5 py-1 rounded-full bg-slate-900 text-amber-400 text-[10px] font-black uppercase tracking-widest">
+                        BUKU ACARA RESMI (OFFICIAL START LIST)
+                    </span>
+                    <h2 id="bookCoverTitle" class="text-2xl sm:text-4xl font-black text-slate-900 uppercase tracking-tight leading-tight">NAMA EVENT</h2>
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 max-w-md mx-auto shadow-sm relative overflow-hidden space-y-1.5">
+                        <div class="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
+                        <p id="bookCoverDate" class="text-xs font-black text-slate-800">Jadwal belum dikonfirmasi</p>
+                        <p id="bookCoverLocation" class="text-[11px] font-bold text-slate-500">Lokasi belum dikonfirmasi</p>
+                        <p id="bookCoverLanes" class="text-[10px] font-black text-slate-400 uppercase tracking-widest pt-1.5 border-t border-slate-100">Dokumen Resmi Turnamen</p>
+                    </div>
+                </div>
 
-                <!-- Section 1: Identitas & Logo Brand -->
-                <div class="sb-surface bg-slate-800/90 p-4 rounded-2xl border border-slate-700/80 flex flex-col sm:flex-row items-center gap-4">
-                    <div class="h-24 w-36 bg-white rounded-xl border-2 border-slate-600 flex items-center justify-center p-2.5 relative shrink-0 shadow-inner">
-                        <img id="editPreviewLogo" src="" class="max-h-full max-w-full object-contain hidden z-10">
-                        <span id="logoPlaceholder" class="text-slate-400 text-[11px] font-black uppercase tracking-wider text-center">Belum Ada Logo</span>
+                <div class="w-full flex flex-col items-center gap-3.5 pt-2">
+                    <div id="bookCoverMainSponsor" class="w-full max-w-lg mx-auto hidden"></div>
+
+                    <div class="w-full flex flex-col items-center gap-1.5">
+                        <p id="bookCoverSpecialLabel" class="text-[9px] font-black uppercase tracking-widest text-slate-400 hidden">Special Event Partners</p>
+                        <div id="bookCoverSponsors" class="flex items-center justify-center gap-4 flex-wrap"></div>
                     </div>
 
-                    <div class="flex-1 w-full space-y-2 text-center sm:text-left">
-                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest">Logo Brand (PNG / JPG / WebP)</label>
-                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                            <label for="editUploadLogo" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-black cursor-pointer transition">
-                                📁 Pilih / Ganti Logo
-                            </label>
-                            <button type="button" id="btnRemoveLogo" class="hidden px-3 py-2 rounded-xl bg-red-950/80 hover:bg-red-700 border border-red-700/60 text-red-200 text-xs font-bold cursor-pointer transition">
-                                Hapus Logo
+                    <div id="bookCoverBronzeFooter" class="hidden w-full max-w-lg pt-2.5 border-t border-slate-200/80 flex-col items-center gap-1.5"></div>
+
+                    <div class="w-full pt-3 mt-1 border-t border-slate-200">
+                        <p class="text-[9px] text-slate-500 font-bold uppercase tracking-wider">Hak Cipta &copy; Swimming Competition System &bull; f1swimming.com</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="bookHeatsContainer" class="space-y-5"></div>
+        </section>
+
+        <!-- ==================== VIEW 2: HANDBOOK KLUB ==================== -->
+        <section id="previewPanelHandbook" class="hidden space-y-5 max-w-4xl mx-auto">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 flex-wrap flex-1 min-w-[220px]">
+                    <span id="simHandbookClubBadge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black uppercase">0 Klub Terdaftar</span>
+                    <select id="simHandbookClubSelect" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-900 outline-none focus:border-blue-500">
+                        <option value="">-- Pilih Klub / Sekolah Kontingen --</option>
+                    </select>
+                </div>
+                <p id="simHandbookStatusInfo" class="text-[11px] font-bold text-slate-500"></p>
+            </div>
+
+            <div id="simHandbookArea" class="space-y-5"></div>
+        </section>
+
+        <!-- ==================== VIEW 3: MEDAL TALLY ==================== -->
+        <section id="previewPanelMedal" class="hidden max-w-4xl mx-auto">
+            <div class="rounded-2xl overflow-hidden border border-slate-300 shadow-md bg-slate-100">
+                <div class="bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 text-white px-4 sm:px-5 py-4 flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap mb-1.5">
+                            <span id="medalLiveStatusPill" class="inline-flex items-center gap-1.5 bg-blue-500/25 text-blue-100 border border-blue-400/30 text-[10px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wider">
+                                ⏳ Pre-Race / Idle Lineup
+                            </span>
+                        </div>
+                        <h2 id="medalEventName" class="text-lg sm:text-xl font-black uppercase leading-tight">NAMA EVENT</h2>
+                        <p id="medalEventMeta" class="text-[11px] text-blue-200/90 font-semibold mt-0.5">Lokasi &amp; Tanggal</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" id="medalNavToResult" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-white cursor-pointer">Live Result</button>
+                        <span class="px-2.5 py-1.5 rounded-lg bg-amber-400/20 border border-amber-300/30 text-[10px] font-black text-amber-200">Medal Tally</span>
+                    </div>
+                </div>
+
+                <div id="medalStickySponsorBar" class="hidden bg-white border-b border-slate-200 shadow-xs">
+                    <div id="medalStickySponsorContent" class="flex items-center w-full overflow-hidden"></div>
+                </div>
+
+                <div class="p-3 sm:p-5 space-y-4">
+                    <div class="grid grid-cols-5 gap-2 text-center">
+                        <div class="bg-white rounded-xl border border-amber-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-amber-600 block leading-none" id="medalStatTotalGold">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">🥇 Emas</span>
+                        </div>
+                        <div class="bg-white rounded-xl border border-slate-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-slate-700 block leading-none" id="medalStatTotalSilver">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">🥈 Perak</span>
+                        </div>
+                        <div class="bg-white rounded-xl border border-orange-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-orange-700 block leading-none" id="medalStatTotalBronze">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">🥉 Perunggu</span>
+                        </div>
+                        <div class="bg-white rounded-xl border border-blue-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-blue-900 block leading-none" id="medalStatTotalKontingen">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">Klub</span>
+                        </div>
+                        <div class="bg-white rounded-xl border border-emerald-200 py-2.5 px-1 shadow-2xs">
+                            <span class="text-sm sm:text-lg font-black text-emerald-700 block leading-none" id="medalStatTotalAtlet">0</span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase mt-1 block">Atlet</span>
+                        </div>
+                    </div>
+
+                    <div id="medalIdleNoticeBanner" class="bg-blue-50 border border-blue-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <p class="text-blue-900 font-semibold text-[11px]">
+                            ⏳ <strong>Pre-Race Lineup:</strong> Menampilkan daftar kontingen &amp; atlet terdaftar sebelum hasil medali dipublish wasit.
+                        </p>
+                        <button type="button" id="medalBtnToggleIdleSort" class="px-2.5 py-1 rounded-lg bg-white border border-blue-300 text-blue-800 text-[10px] font-black cursor-pointer shrink-0">
+                            🎲 Acak Posisi
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-1 bg-slate-200/80 p-1 rounded-xl w-full sm:w-auto">
+                            <button type="button" id="medalTabKontingen" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-black bg-white text-blue-950 shadow-sm transition cursor-pointer">
+                                Kontingen (<span id="medalCountKontingen">0</span>)
+                            </button>
+                            <button type="button" id="medalTabIndividu" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer">
+                                Individu (<span id="medalCountIndividu">0</span>)
+                            </button>
+                            <button type="button" id="medalTabRincian" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer">
+                                Rincian
                             </button>
                         </div>
-                        <p id="editLogoFileName" class="text-[11px] text-slate-400 truncate">Gunakan logo transparan/putih agar tampil bersih di pitch &amp; banner.</p>
-                        <input type="file" id="editUploadLogo" accept="image/*" class="hidden">
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="medalSearchInput" placeholder="Cari klub / atlet / nomor..." class="flex-1 sm:w-48 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none focus:border-blue-500">
+                            <button type="button" id="medalBtnSortToolbar" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-black text-slate-700 cursor-pointer shrink-0">
+                                👥 Urut: Peserta Terbanyak
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="medalPanelKontingen" class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase">
+                                        <th class="py-2.5 px-3 text-center w-12">Pos</th>
+                                        <th class="py-2.5 px-3">Kontingen / Sekolah</th>
+                                        <th class="py-2.5 px-2 text-center">Atlet</th>
+                                        <th class="py-2.5 px-2 text-center">🥇</th>
+                                        <th class="py-2.5 px-2 text-center">🥈</th>
+                                        <th class="py-2.5 px-2 text-center">🥉</th>
+                                        <th class="py-2.5 px-3 text-center">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="medalTbodyKontingen" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="medalPanelIndividu" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase">
+                                        <th class="py-2.5 px-3 text-center w-12">Pos</th>
+                                        <th class="py-2.5 px-3">Nama Atlet &amp; Klub</th>
+                                        <th class="py-2.5 px-2 text-center">No.</th>
+                                        <th class="py-2.5 px-2 text-center">🥇</th>
+                                        <th class="py-2.5 px-2 text-center">🥈</th>
+                                        <th class="py-2.5 px-2 text-center">🥉</th>
+                                        <th class="py-2.5 px-3 text-center">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="medalTbodyIndividu" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="medalPanelRincian" class="hidden space-y-3"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 4: LIVE RESULT ==================== -->
+        <section id="previewPanelResult" class="hidden max-w-4xl mx-auto">
+            <div class="rounded-2xl overflow-hidden border border-slate-300 shadow-md bg-slate-100">
+                <div class="bg-slate-900 text-white px-4 sm:px-5 py-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-black text-emerald-400 uppercase tracking-widest">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                LIVE RESULT
+                            </span>
+                            <h2 id="resultHeaderEventName" class="text-sm sm:text-base font-black uppercase truncate">NAMA EVENT</h2>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" id="resultNavToMedal" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-amber-300 border border-slate-700 cursor-pointer">🏅 Medal</button>
+                            <span class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-[10px] font-mono font-black text-emerald-300 border border-slate-700">Live Board</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-2.5">
+                        <div class="h-full bg-emerald-400 w-3/4"></div>
                     </div>
                 </div>
 
-                <!-- Section 2: Informasi Utama (Grid 2 Kolom di Tablet) -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1.5">Nama Sponsor *</label>
-                        <input type="text" id="editSponsorName" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none" placeholder="Contoh: Decathlon / Bank Jatim">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1.5">Status Partner (Kasta)</label>
-                        <select id="editSponsorType" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none">
-                            <option value="unofficial">⚪ REGULAR / DUMMY CATALOG</option>
-                            <option value="high_potential">💎 HIGH POTENTIAL TARGET</option>
-                            <option value="corporate">🏢 CORPORATE (Direct Link Promo)</option>
-                            <option value="scs_partner">🟢 OFFICIAL SCS PARTNER</option>
+                <div id="resultStickySponsorBar" class="hidden bg-white border-b border-slate-200 shadow-xs">
+                    <div id="resultStickySponsorContent" class="flex items-center w-full overflow-hidden"></div>
+                </div>
+
+                <div class="p-3 sm:p-5 space-y-4">
+                    <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center gap-2 shadow-2xs">
+                        <label for="resultSelectEvent" class="text-[10px] font-black text-slate-500 uppercase tracking-wider shrink-0">Filter Nomor Lomba:</label>
+                        <select id="resultSelectEvent" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 outline-none focus:border-blue-500">
+                            <option value="ALL">-- Semua Nomor Lomba --</option>
                         </select>
                     </div>
-                    <div>
-                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1.5">Kategori Industri</label>
-                        <input type="text" id="editSponsorKategori" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="Contoh: Sportswear / FnB / Banking">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1.5">URL Promo / Website</label>
-                        <input type="text" id="editSponsorUrl" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="https://...">
-                    </div>
-                </div>
 
-                <!-- Section 3: Dynamic Smart-Targeting -->
-                <div class="sb-surface bg-slate-800/90 p-4 rounded-2xl border border-blue-500/40">
-                    <label class="block text-[10px] font-black text-blue-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                        <span>🎯</span> Dynamic Smart-Targeting (Ad-Tech)
-                    </label>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1.5">Target Gender</label>
-                            <select id="editTargetGender" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none">
-                                <option value="ALL">Semua Gender</option>
-                                <option value="Putra">Khusus Putra</option>
-                                <option value="Putri">Khusus Putri</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-1.5">Target Umur</label>
-                            <select id="editTargetUmur" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none">
-                                <option value="ALL">Semua Umur</option>
-                                <option value="KIDS">Anak-anak (Pemula / Kids)</option>
-                                <option value="ADULT">Dewasa (Open / Senior)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <p class="text-[10px] text-slate-400 mt-2">KIDS otomatis tampil jika KU mengandung "Pemula" atau "Tahun". ADULT jika "Open".</p>
-                </div>
-
-                <!-- Section 4: Benefit & Syarat -->
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-[10px] font-black text-amber-400 uppercase tracking-widest mb-1.5">🎁 Benefit Yang Ditawarkan</label>
-                        <input type="text" id="editSponsorBenefit" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="Contoh: Product Support, Booth, Branding">
-                    </div>
-
-                    <div>
-                        <label class="block text-[10px] font-black text-amber-400 uppercase tracking-widest mb-1.5">⚠️ Syarat Umum / Catatan Pitch</label>
-                        <textarea id="editSponsorSyarat" rows="3" class="sb-input w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" placeholder="Isi syarat umum atau catatan pendekatan brand..."></textarea>
-                    </div>
+                    <div id="resultContainer" class="space-y-5"></div>
                 </div>
             </div>
+        </section>
 
-            <!-- Sticky Footer -->
-            <div class="sb-surface bg-slate-800 px-5 py-3.5 border-t border-slate-700 flex items-center justify-between gap-3 shrink-0">
-                <button id="btnDeleteSponsor" type="button" class="bg-red-950 hover:bg-red-600 text-red-200 hover:text-white border border-red-800 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition hidden cursor-pointer">
-                    🗑️ Hapus
-                </button>
-                <div class="flex items-center gap-2.5 ml-auto w-full sm:w-auto justify-end">
-                    <button id="btnCancelModal" type="button" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-xs sm:text-sm transition cursor-pointer">
-                        Batal
-                    </button>
-                    <button id="btnSaveSponsor" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm transition shadow-lg flex-1 sm:flex-initial cursor-pointer">
-                        💾 SIMPAN SPONSOR
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL 2: BULK CORPORATE INJECTION -->
-    <div id="modalCorporate" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md" style="background-color:rgba(2,6,23,0.88);">
-        <div class="sb-modal bg-slate-900 rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden border border-blue-500/40 max-h-[90vh] flex flex-col">
-            <div class="sb-surface bg-slate-800 px-5 py-4 border-b border-slate-700 flex justify-between items-center shrink-0">
-                <div>
-                    <h3 class="font-black text-blue-400 text-sm sm:text-base tracking-widest uppercase flex items-center gap-2 mb-0.5">
-                        <span>🏢</span> INJEKSI CORPORATE SPONSOR
-                    </h3>
-                    <p class="text-[11px] text-slate-400">Tambahkan banyak brand sekaligus sebagai entitas independen.</p>
-                </div>
-                <button id="btnCloseCorporate" type="button" class="w-9 h-9 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-slate-200 hover:text-white text-xl font-bold flex items-center justify-center transition cursor-pointer">&times;</button>
-            </div>
-
-            <div class="p-4 sm:p-6 overflow-y-auto hide-scrollbar flex-1 bg-slate-950" style="background-color:#020617;">
-                <div id="corporateBrandList" class="space-y-4"></div>
-                <button id="btnAddCorporateRow" type="button" class="mt-5 w-full border-2 border-dashed border-slate-700 text-slate-300 hover:text-blue-400 hover:border-blue-500 hover:bg-blue-950/30 py-3.5 rounded-xl font-black text-xs tracking-widest uppercase transition flex items-center justify-center gap-2 cursor-pointer">
-                    <span>+</span> TAMBAH BRAND LAINNYA
-                </button>
-            </div>
-
-            <div class="sb-surface bg-slate-800 px-5 py-3.5 border-t border-slate-700 flex justify-end gap-3 shrink-0">
-                <button id="btnSaveCorporate" type="button" class="w-full bg-blue-600 hover:bg-blue-500 text-white px-6 py-3.5 rounded-xl font-black text-xs sm:text-sm transition shadow-lg uppercase tracking-widest flex justify-center items-center gap-2 cursor-pointer">
-                    <span>🚀</span> SUNTIK KE DATABASE
-                </button>
-            </div>
-        </div>
-    </div>
+    </main>
 
     <script type="module" src="./preview.js"></script>
 </body>
