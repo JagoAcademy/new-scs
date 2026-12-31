@@ -488,16 +488,9 @@ function renderHeatsDOM(heats) {
         });
     });
 
-    const bronzeFooterSponsors = loadedPrintSponsors.filter(s => s._tier === 'bronze');
-    if (bronzeFooterSponsors.length > 0) {
-        pushChunk(`
-            <div class="avoid-break mt-6 pt-3 border-t-2 border-slate-300 flex flex-col items-center gap-1.5">
-                <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest">Supporting Partners</span>
-                <div class="flex items-center justify-center gap-4 flex-wrap">
-                    ${bronzeFooterSponsors.map(sp => `<img src="${sp.offline_data_url || sp.logo_url}" alt="${sp.sponsor_name}" class="h-6 w-auto object-contain" onerror="this.style.display='none'">`).join('')}
-                </div>
-            </div>
-        `, 18);
+    const closingFooter = buildBookClosingFooterChunk(loadedPrintSponsors, true);
+    if (closingFooter) {
+        pushChunk(closingFooter.html, closingFooter.mm);
     }
 
     const totalPages = 1 + pages.length;
@@ -595,4 +588,65 @@ async function imageUrlToBase64(url) {
     } catch (e) {
         return url;
     }
+}
+
+function escapeFooterAttr(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function buildBookClosingFooterChunk(sponsors, useOfflineSrc) {
+    if (!Array.isArray(sponsors) || sponsors.length === 0) return null;
+    const rankMap = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+    const sizeMap = {
+        main: 'max-height:36px;max-width:140px;',
+        platinum: 'max-height:28px;max-width:108px;',
+        gold: 'max-height:23px;max-width:92px;',
+        silver: 'max-height:19px;max-width:80px;',
+        bronze: 'max-height:17px;max-width:72px;'
+    };
+    const sorted = [...sponsors].sort(
+        (a, b) => (rankMap[a._tier] || 4) - (rankMap[b._tier] || 4)
+    );
+    const mains = sorted.filter((s) => s._tier === 'main');
+    const others = sorted.filter((s) => s._tier !== 'main');
+
+    const renderImg = (sp, tierKey) => {
+        const src = escapeFooterAttr(useOfflineSrc ? (sp.offline_data_url || sp.logo_url) : sp.logo_url);
+        const name = escapeFooterAttr(sp.sponsor_name || 'Sponsor');
+        const sizeStyle = sizeMap[tierKey] || sizeMap.silver;
+        return '<img src="' + src + '" alt="' + name + '" style="' + sizeStyle + 'width:auto;height:auto;object-fit:contain;" onerror="this.style.display=\'none\'">';
+    };
+
+    const heading = mains.length > 0 || others.some((s) => s._tier !== 'bronze')
+        ? 'Official Event Sponsors &amp; Partners'
+        : 'Supporting Partners';
+
+    const mainRowHtml = mains.length > 0
+        ? '<div class="flex items-center justify-center gap-4 flex-wrap' + (others.length > 0 ? ' pb-2 border-b border-slate-200 w-full' : '') + '">' +
+          mains.map((sp) => renderImg(sp, 'main')).join('') +
+          '</div>'
+        : '';
+
+    const otherRowHtml = others.length > 0
+        ? '<div class="flex items-center justify-center gap-3 flex-wrap">' +
+          others.map((sp) => renderImg(sp, sp._tier)).join('') +
+          '</div>'
+        : '';
+
+    const html = '<div class="avoid-break mt-6 pt-3 border-t-2 border-slate-300 flex flex-col items-center gap-2">' +
+        '<span class="text-[8px] font-black text-slate-500 uppercase tracking-widest">' + heading + '</span>' +
+        mainRowHtml +
+        otherRowHtml +
+        '</div>';
+
+    const mainRows = mains.length > 0 ? Math.ceil(mains.length / 3) : 0;
+    const otherRows = others.length > 0 ? Math.ceil(others.length / 5) : 0;
+    const mm = 14 + (mainRows * 14) + (otherRows * 11) + (mains.length > 0 && others.length > 0 ? 4 : 0);
+
+    return { html, mm };
 }

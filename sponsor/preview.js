@@ -453,7 +453,10 @@ function buildSimHeatsRows(builtEvents) {
 function buildSimBookPageHeaderHtml(eventTitle, mainSponsors, pageNum, totalPages) {
     const mainBadgeHtml = mainSponsors.length > 0
         ? `<div class="book-main-badge">
-            <span class="text-[8px] font-black text-amber-700 uppercase tracking-wider shrink-0">Presented By:</span>
+            <div class="flex flex-col items-start gap-0.5 shrink-0">
+                <span class="text-[8px] font-black text-amber-700 uppercase tracking-wider">Presented By:</span>
+                <span class="book-pinpoint-meta book-pinpoint-mini book-pinpoint-main">1 Main</span>
+            </div>
             <div class="flex items-center gap-1.5 flex-wrap">
                 ${mainSponsors.map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" onerror="this.style.display='none'">`).join('')}
             </div>
@@ -511,6 +514,10 @@ function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
                 <div class="flex items-center justify-center gap-6 flex-wrap">
                     ${mainList.map((sp) => renderBookLogoItem(sp, '')).join('')}
                 </div>
+                <div class="book-pinpoint-meta mt-2.5 pt-2 border-t border-amber-300/70 flex flex-wrap items-center justify-center gap-1.5 text-amber-900">
+                    <span class="book-pinpoint-pill book-pinpoint-main"><span class="book-pinpoint-num">1</span> 👑 Main Sponsor</span>
+                    <span class="text-[8.5px] font-extrabold">Cover Utama &bull; Header Tiap Halaman &bull; Strip Sesi &bull; Footer Akhir</span>
+                </div>
             </div>`;
     } else {
         mainBox.classList.add('hidden');
@@ -520,12 +527,7 @@ function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
     const specialLabel = el('bookCoverSpecialLabel');
     if (specialList.length > 0) {
         specialLabel.classList.remove('hidden');
-        coverSpBox.innerHTML = specialList
-            .map((sp) => {
-                const cls = sp._tier === 'platinum' ? 'sp-tier-platinum' : (sp._tier === 'gold' ? 'sp-tier-gold' : 'sp-tier-silver');
-                return renderBookLogoItem(sp, cls);
-            })
-            .join('');
+        coverSpBox.innerHTML = buildBookCoverSpecialGroupsHtml(specialList);
     } else {
         specialLabel.classList.add('hidden');
         coverSpBox.innerHTML =
@@ -539,9 +541,15 @@ function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
         bronzeBox.classList.remove('hidden');
         bronzeBox.classList.add('flex');
         bronzeBox.innerHTML = `
-            <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Supporting Partners</p>
-            <div class="sponsor-bronze-footer-logos flex items-center justify-center gap-4 flex-wrap">
-                ${bronzeList.map((sp) => renderBookLogoItem(sp, '')).join('')}
+            <div class="book-bronze-card">
+                <div class="flex flex-wrap items-center justify-center gap-1.5">
+                    <span class="book-pinpoint-meta book-pinpoint-pill book-pinpoint-bronze"><span class="book-pinpoint-num">5</span> 🥉 Bronze</span>
+                    <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Supporting Partners</p>
+                </div>
+                <div class="sponsor-bronze-footer-logos flex items-center justify-center gap-4 flex-wrap">
+                    ${bronzeList.map((sp) => renderBookLogoItem(sp, '')).join('')}
+                </div>
+                <span class="book-pinpoint-meta book-tier-slot-note text-orange-800">22px &bull; Footer Cover &amp; Footer Akhir Buku</span>
             </div>`;
     } else {
         bronzeBox.classList.add('hidden');
@@ -588,10 +596,25 @@ function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
     const hasSesiSponsor = topTierSesiSponsors.length > 0;
     const sesiSponsorStrip = hasSesiSponsor
         ? `<div class="bg-amber-50/80 border border-amber-200 px-2.5 sm:px-3 py-1.5 mb-3 rounded-b-md flex flex-wrap items-center justify-between gap-2">
-            <span class="text-[8px] font-black text-amber-900 uppercase tracking-wider shrink-0">👑 Session Presented By:</span>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <span class="text-[8px] font-black text-amber-900 uppercase tracking-wider">👑 Session Presented By:</span>
+                <span class="book-pinpoint-meta text-[7px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-white/80 text-amber-800 border border-amber-300">Slot Sesi: Main + Platinum</span>
+            </div>
             <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
                 ${topTierSesiSponsors
-                    .map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${sp._tier === 'main' ? 'h-6 sm:h-7 max-w-[96px] sm:max-w-[130px]' : 'h-4 max-w-[78px] sm:max-w-[110px]'} w-auto object-contain" onerror="this.style.display='none'">`)
+                    .map((sp) => {
+                        const isMain = sp._tier === 'main';
+                        const badge = isMain
+                            ? '<span class="book-pinpoint-meta book-pinpoint-mini book-pinpoint-main">1 Main</span>'
+                            : '<span class="book-pinpoint-meta book-pinpoint-mini book-pinpoint-platinum">2 Plat</span>';
+                        const imgCls = isMain
+                            ? 'h-6 sm:h-7 max-w-[96px] sm:max-w-[130px]'
+                            : 'h-4 max-w-[78px] sm:max-w-[110px]';
+                        return `<div class="flex flex-col items-center gap-0.5">
+                            <img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${imgCls} w-auto object-contain" onerror="this.style.display='none'">
+                            ${badge}
+                        </div>`;
+                    })
                     .join('')}
             </div>
            </div>`
@@ -660,18 +683,9 @@ function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
         });
     });
 
-    if (bronzeList.length > 0) {
-        pushChunk(
-            `<div class="mt-6 pt-3 border-t-2 border-slate-300 flex flex-col items-center gap-1.5">
-                <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest">Supporting Partners</span>
-                <div class="flex items-center justify-center gap-4 flex-wrap">
-                    ${bronzeList
-                        .map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-6 w-auto object-contain" onerror="this.style.display='none'">`)
-                        .join('')}
-                </div>
-            </div>`,
-            18
-        );
+    const closingFooter = buildSimBookClosingFooterChunk(expandedSponsors);
+    if (closingFooter) {
+        pushChunk(closingFooter.html, closingFooter.mm);
     }
 
     const totalPages = 1 + pages.length;
@@ -1881,3 +1895,143 @@ async function initPreview() {
 }
 
 initPreview();
+
+function buildBookCoverSpecialGroupsHtml(specialList) {
+    const groups = [
+        {
+            tier: 'platinum',
+            num: '2',
+            label: '💎 Platinum',
+            size: '44px',
+            note: 'Cover + Strip Sesi + Footer Akhir',
+            pillCls: 'book-pinpoint-platinum',
+            cardCls: 'book-tier-group-platinum',
+            noteCls: 'text-cyan-800',
+            logoCls: 'sp-tier-platinum'
+        },
+        {
+            tier: 'gold',
+            num: '3',
+            label: '🥇 Gold',
+            size: '32px',
+            note: 'Cover + Footer Akhir',
+            pillCls: 'book-pinpoint-gold',
+            cardCls: 'book-tier-group-gold',
+            noteCls: 'text-amber-800',
+            logoCls: 'sp-tier-gold'
+        },
+        {
+            tier: 'silver',
+            num: '4',
+            label: '🥈 Silver',
+            size: '24px',
+            note: 'Cover + Footer Akhir',
+            pillCls: 'book-pinpoint-silver',
+            cardCls: 'book-tier-group-silver',
+            noteCls: 'text-slate-600',
+            logoCls: 'sp-tier-silver'
+        }
+    ];
+
+    return groups
+        .map((g) => {
+            const items = specialList.filter((sp) => sp._tier === g.tier);
+            if (items.length === 0) return '';
+            const logosHtml = items.map((sp) => renderBookLogoItem(sp, g.logoCls)).join('');
+            return `<div class="book-tier-group ${g.cardCls}">
+                <span class="book-pinpoint-meta book-pinpoint-pill ${g.pillCls}"><span class="book-pinpoint-num">${g.num}</span> ${g.label}</span>
+                <div class="book-tier-logos">${logosHtml}</div>
+                <span class="book-pinpoint-meta book-tier-slot-note ${g.noteCls}">${g.size} &bull; ${g.note}</span>
+            </div>`;
+        })
+        .join('');
+}
+
+function initBookPinPointToggle() {
+    const mount = () => {
+        const mainAnchor = el('bookCoverMainSponsor');
+        if (!mainAnchor || el('bookPinPointToggleBar')) return;
+        const coverSheet = mainAnchor.closest('.a4-sheet');
+        if (!coverSheet || !coverSheet.parentNode) return;
+
+        const bar = document.createElement('div');
+        bar.id = 'bookPinPointToggleBar';
+        bar.className = 'no-print book-pinpoint-toggle-bar';
+        bar.innerHTML = `
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" id="chkShowBookPinPoints" class="w-4 h-4 accent-amber-600 cursor-pointer" checked>
+                <span class="text-[11px] font-black text-slate-800">Tampilkan Pin Point Tier (1&ndash;5)</span>
+            </label>
+            <span class="text-[10px] font-bold text-slate-500">Matikan centang untuk tampilan / cetak Buku Acara resmi polos</span>
+        `;
+        coverSheet.parentNode.insertBefore(bar, coverSheet);
+
+        const chk = bar.querySelector('#chkShowBookPinPoints');
+        const sync = () => {
+            document.body.classList.toggle('hide-book-pinpoints', !chk.checked);
+        };
+        chk.addEventListener('change', sync);
+        sync();
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', mount);
+    } else {
+        mount();
+    }
+}
+initBookPinPointToggle();
+
+function buildSimBookClosingFooterChunk(sponsors) {
+    if (!Array.isArray(sponsors) || sponsors.length === 0) return null;
+    const rankMap = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+    const metaMap = {
+        main: { size: 'max-height:36px;max-width:140px;', badge: '1 Main', cls: 'book-pinpoint-main' },
+        platinum: { size: 'max-height:28px;max-width:108px;', badge: '2 Plat', cls: 'book-pinpoint-platinum' },
+        gold: { size: 'max-height:23px;max-width:92px;', badge: '3 Gold', cls: 'book-pinpoint-gold' },
+        silver: { size: 'max-height:19px;max-width:80px;', badge: '4 Silv', cls: 'book-pinpoint-silver' },
+        bronze: { size: 'max-height:17px;max-width:72px;', badge: '5 Bronze', cls: 'book-pinpoint-bronze' }
+    };
+    const sorted = [...sponsors].sort(
+        (a, b) => (rankMap[a._tier] || 4) - (rankMap[b._tier] || 4)
+    );
+    const mains = sorted.filter((s) => s._tier === 'main');
+    const others = sorted.filter((s) => s._tier !== 'main');
+
+    const renderItem = (sp) => {
+        const meta = metaMap[sp._tier] || metaMap.silver;
+        const src = escapeHtml(sp.logo_url);
+        const name = escapeHtml(sp.sponsor_name || 'Sponsor');
+        return '<div class="flex flex-col items-center gap-0.5">' +
+            '<img src="' + src + '" alt="' + name + '" style="' + meta.size + 'width:auto;height:auto;object-fit:contain;" onerror="this.style.display=\'none\'">' +
+            '<span class="book-pinpoint-meta book-pinpoint-mini ' + meta.cls + '">' + meta.badge + '</span>' +
+            '</div>';
+    };
+
+    const heading = mains.length > 0 || others.some((s) => s._tier !== 'bronze')
+        ? 'Official Event Sponsors &amp; Partners'
+        : 'Supporting Partners';
+
+    const mainRowHtml = mains.length > 0
+        ? '<div class="flex items-center justify-center gap-4 flex-wrap' + (others.length > 0 ? ' pb-2 border-b border-slate-200 w-full' : '') + '">' +
+          mains.map(renderItem).join('') +
+          '</div>'
+        : '';
+
+    const otherRowHtml = others.length > 0
+        ? '<div class="flex items-center justify-center gap-3 flex-wrap">' +
+          others.map(renderItem).join('') +
+          '</div>'
+        : '';
+
+    const html = '<div class="avoid-break mt-6 pt-3 border-t-2 border-slate-300 flex flex-col items-center gap-2" style="break-inside:avoid;page-break-inside:avoid;">' +
+        '<span class="text-[8px] font-black text-slate-500 uppercase tracking-widest">' + heading + '</span>' +
+        mainRowHtml +
+        otherRowHtml +
+        '</div>';
+
+    const mainRows = mains.length > 0 ? Math.ceil(mains.length / 3) : 0;
+    const otherRows = others.length > 0 ? Math.ceil(others.length / 5) : 0;
+    const mm = 18 + (mainRows * 16) + (otherRows * 13) + (mains.length > 0 && others.length > 0 ? 4 : 0);
+
+    return { html, mm };
+}
