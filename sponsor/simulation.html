@@ -100,12 +100,270 @@
         .hb-page {
             min-height: 420px;
         }
+
+        /* Responsive Buku Acara (mobile-safe, desktop & print tetap penuh) */
+        .a4-sheet {
+            max-width: 100%;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+        .book-page-header {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            border-bottom: 2px solid #000000;
+            padding: 0 0.125rem 0.625rem;
+            margin-bottom: 1rem;
+        }
+        .book-page-header-right {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            width: 100%;
+            padding-top: 0.45rem;
+            border-top: 1px solid #e2e8f0;
+        }
+        .book-main-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            min-width: 0;
+        }
+        .book-main-badge img {
+            max-height: 1.65rem;
+            max-width: 92px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+        .book-heat-header {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            border-bottom: 2px solid #334155;
+            padding-bottom: 0.35rem;
+            margin-bottom: 0.35rem;
+        }
+        .book-heat-badge {
+            align-self: flex-start;
+            background: #f1f5f9;
+            padding: 0.125rem 0.45rem;
+            border-radius: 0.25rem;
+            white-space: nowrap;
+        }
+        .book-heat-table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+        }
+        .book-heat-table th,
+        .book-heat-table td {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            box-sizing: border-box;
+        }
+        .book-col-lint { width: 12%; }
+        .book-col-nama { width: 39%; }
+        .book-col-klub { width: 29%; }
+        .book-col-seed { width: 20%; }
+        .book-label-short { display: inline; }
+        .book-label-full { display: none; }
+
+        @media (max-width: 639px) {
+            .a4-sheet {
+                padding: 0.875rem;
+            }
+            .hb-cover {
+                min-height: 520px;
+            }
+            .sponsor-main-banner {
+                padding: 0.7rem 0.75rem;
+            }
+            .sponsor-main-banner img {
+                max-height: 60px;
+                max-width: min(190px, 100%);
+            }
+        }
+        @media (min-width: 640px), print {
+            .book-page-header {
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+                gap: 1rem;
+            }
+            .book-page-header-right {
+                width: auto;
+                flex-wrap: nowrap;
+                justify-content: flex-end;
+                flex-shrink: 0;
+                gap: 0.75rem;
+                padding-top: 0;
+                border-top: none;
+            }
+            .book-main-badge {
+                border-right: 1px solid #cbd5e1;
+                padding-right: 0.75rem;
+            }
+            .book-main-badge img {
+                max-height: 2rem;
+                max-width: 115px;
+            }
+            .book-heat-header {
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: flex-end;
+                gap: 0.75rem;
+            }
+            .book-heat-badge {
+                align-self: auto;
+                background: transparent;
+                padding: 0;
+            }
+            .book-col-lint { width: 8%; }
+            .book-col-nama { width: 44%; }
+            .book-col-klub { width: 32%; }
+            .book-col-seed { width: 16%; }
+            .book-label-short { display: none; }
+            .book-label-full { display: inline; }
+        }
+
+        .print-only { display: none; }
+
+        /* ==================== PRINT PER TAB ==================== */
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            body {
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            main {
+                max-width: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print,
+            header,
+            #simControlPanel,
+            #btnFloatingPrintActiveTab {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+
+            #simPanelBook,
+            #simPanelHandbook,
+            #simPanelMedal,
+            #simPanelResult {
+                display: none !important;
+                max-width: none !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            body[data-printing-tab="book"] #simPanelBook,
+            body[data-printing-tab="handbook"] #simPanelHandbook,
+            body[data-printing-tab="medal"] #simPanelMedal,
+            body[data-printing-tab="result"] #simPanelResult {
+                display: block !important;
+            }
+            body:not([data-printing-tab]) #simPanelBook:not(.hidden),
+            body:not([data-printing-tab]) #simPanelHandbook:not(.hidden),
+            body:not([data-printing-tab]) #simPanelMedal:not(.hidden),
+            body:not([data-printing-tab]) #simPanelResult:not(.hidden) {
+                display: block !important;
+            }
+
+            #simPanelBook > *,
+            #bookHeatsContainer > *,
+            #simHandbookArea > * {
+                margin-top: 0 !important;
+                margin-bottom: 0 !important;
+            }
+            .a4-sheet {
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                padding: 4mm 5mm !important;
+                margin: 0 !important;
+                max-width: none !important;
+                width: 100% !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+                page-break-after: always;
+                break-after: page;
+            }
+            #bookHeatsContainer > .a4-sheet:last-child,
+            #simHandbookArea > .a4-sheet:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+            .hb-cover {
+                min-height: 252mm !important;
+                padding: 8mm 10mm !important;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            body[data-print-orient="landscape"] .hb-cover {
+                min-height: 174mm !important;
+            }
+            .hb-page {
+                min-height: auto !important;
+            }
+            .book-heat-card,
+            .hb-athlete-card,
+            .result-heat-card {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            .hb-athlete-card {
+                overflow: visible !important;
+            }
+            .hb-athlete-card table {
+                min-width: 0 !important;
+                width: 100% !important;
+            }
+            #simPanelMedal > div,
+            #simPanelResult > div {
+                overflow: visible !important;
+                box-shadow: none !important;
+                border-radius: 0.5rem !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+            .overflow-x-auto {
+                overflow: visible !important;
+            }
+            .sponsor-marquee-viewport {
+                overflow: visible !important;
+            }
+            .sponsor-marquee-track {
+                animation: none !important;
+                transform: none !important;
+                width: 100% !important;
+                flex-wrap: wrap !important;
+            }
+            .sponsor-marquee-group {
+                flex-wrap: wrap !important;
+                gap: 0.35rem !important;
+                padding-right: 0 !important;
+            }
+            .sponsor-marquee-group[aria-hidden="true"] {
+                display: none !important;
+            }
+        }
     </style>
+    <style id="dynamicPrintPageStyle">@page { size: A4 portrait; margin: 8mm; }</style>
 </head>
 <body class="bg-slate-100 font-sans text-slate-800 pb-20">
 
     <!-- Top Bar -->
-    <header class="bg-slate-950 text-white sticky top-0 z-40 border-b border-slate-800 shadow-md">
+    <header class="no-print bg-slate-950 text-white sticky top-0 z-40 border-b border-slate-800 shadow-md">
         <div class="max-w-6xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
                 <a href="/admin.html" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 shrink-0">← Super Admin</a>
@@ -123,7 +381,7 @@
     <main class="max-w-6xl mx-auto px-3 sm:px-5 mt-4 space-y-5">
 
         <!-- PANEL KONTROL SIMULASI -->
-        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+        <section id="simControlPanel" class="no-print bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
                 <!-- 1. Pilih Event & Jumlah Lintasan -->
@@ -325,25 +583,50 @@
                     </button>
                 </div>
             </div>
+
+            <!-- 4. Cetak / Export PDF Per Tab -->
+            <div class="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[10px] font-black uppercase tracking-wider text-slate-600">🖨️ Cetak Per Tab:</span>
+                    <select id="selPrintOrientation" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-[11px] font-black text-slate-800 outline-none focus:border-blue-500 cursor-pointer" title="Orientasi Kertas A4">
+                        <option value="portrait" selected>A4 Portrait</option>
+                        <option value="landscape">A4 Landscape</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    <button type="button" data-print-tab="book" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black cursor-pointer transition">
+                        🖨️ Buku Acara
+                    </button>
+                    <button type="button" data-print-tab="handbook" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black cursor-pointer transition">
+                        🖨️ Handbook
+                    </button>
+                    <button type="button" data-print-tab="medal" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black cursor-pointer transition">
+                        🖨️ Medal Tally
+                    </button>
+                    <button type="button" data-print-tab="result" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black cursor-pointer transition">
+                        🖨️ Live Result
+                    </button>
+                </div>
+            </div>
         </section>
 
         <!-- ==================== VIEW 1: BUKU ACARA (START LIST) ==================== -->
         <section id="simPanelBook" class="space-y-5 max-w-4xl mx-auto">
             <div class="a4-sheet hb-cover space-y-6">
-                <div class="w-full flex justify-between items-center px-1">
-                    <span class="text-xs font-mono font-black tracking-wider text-slate-800 opacity-70">f1swimming.com</span>
-                    <span id="bookCoverPageNum" class="text-xs font-black tracking-wide text-slate-900">Halaman 1 dari 2</span>
+                <div class="w-full flex justify-between items-center gap-2 flex-wrap px-0.5">
+                    <span class="text-[11px] sm:text-xs font-mono font-black tracking-wider text-slate-800 opacity-70">f1swimming.com</span>
+                    <span id="bookCoverPageNum" class="text-[11px] sm:text-xs font-black tracking-wide text-slate-900 whitespace-nowrap">Halaman 1 dari 2</span>
                 </div>
 
                 <div class="space-y-4 my-auto py-4">
                     <span class="inline-block px-3.5 py-1 rounded-full bg-slate-900 text-amber-400 text-[10px] font-black uppercase tracking-widest">
                         BUKU ACARA RESMI (OFFICIAL START LIST)
                     </span>
-                    <h2 id="bookCoverTitle" class="text-2xl sm:text-4xl font-black text-slate-900 uppercase tracking-tight leading-tight">NAMA EVENT</h2>
+                    <h2 id="bookCoverTitle" class="text-2xl sm:text-4xl font-black text-slate-900 uppercase tracking-tight leading-tight break-words">NAMA EVENT</h2>
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 max-w-md mx-auto shadow-sm relative overflow-hidden space-y-1.5">
                         <div class="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
-                        <p id="bookCoverDate" class="text-xs font-black text-slate-800">Jadwal belum dikonfirmasi</p>
-                        <p id="bookCoverLocation" class="text-[11px] font-bold text-slate-500">Lokasi belum dikonfirmasi</p>
+                        <p id="bookCoverDate" class="text-xs font-black text-slate-800 break-words">Jadwal belum dikonfirmasi</p>
+                        <p id="bookCoverLocation" class="text-[11px] font-bold text-slate-500 break-words">Lokasi belum dikonfirmasi</p>
                         <p id="bookCoverLanes" class="text-[10px] font-black text-slate-400 uppercase tracking-widest pt-1.5 border-t border-slate-100">Dokumen Resmi Turnamen</p>
                     </div>
                 </div>
@@ -369,7 +652,7 @@
 
         <!-- ==================== VIEW 2: HANDBOOK KLUB ==================== -->
         <section id="simPanelHandbook" class="hidden space-y-5 max-w-4xl mx-auto">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="no-print bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 flex-wrap flex-1 min-w-[220px]">
                     <span id="simHandbookClubBadge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black uppercase">0 Klub Terdaftar</span>
                     <select id="simHandbookClubSelect" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-900 outline-none focus:border-blue-500">
@@ -381,7 +664,7 @@
                     <span>Sembunyikan logo sponsor</span>
                 </label>
             </div>
-            <p id="simHandbookStatusInfo" class="text-[11px] font-bold text-slate-500 px-1"></p>
+            <p id="simHandbookStatusInfo" class="no-print text-[11px] font-bold text-slate-500 px-1"></p>
 
             <div id="simHandbookArea" class="space-y-5"></div>
         </section>
@@ -400,7 +683,7 @@
                         <p id="medalEventMeta" class="text-[11px] text-blue-200/90 font-semibold mt-0.5">Lokasi &amp; Tanggal</p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" id="medalNavToResult" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-white cursor-pointer">Live Result</button>
+                        <button type="button" id="medalNavToResult" class="no-print px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-white cursor-pointer">Live Result</button>
                         <span class="px-2.5 py-1.5 rounded-lg bg-amber-400/20 border border-amber-300/30 text-[10px] font-black text-amber-200">Medal Tally</span>
                     </div>
                 </div>
@@ -437,12 +720,15 @@
                         <p class="text-blue-900 font-semibold text-[11px]">
                             ⏳ <strong>Pre-Race Lineup:</strong> Menampilkan daftar kontingen &amp; atlet terdaftar sebelum hasil medali dipublish wasit.
                         </p>
-                        <button type="button" id="medalBtnToggleIdleSort" class="px-2.5 py-1 rounded-lg bg-white border border-blue-300 text-blue-800 text-[10px] font-black cursor-pointer shrink-0">
+                        <button type="button" id="medalBtnToggleIdleSort" class="no-print px-2.5 py-1 rounded-lg bg-white border border-blue-300 text-blue-800 text-[10px] font-black cursor-pointer shrink-0">
                             🎲 Acak Posisi
                         </button>
                     </div>
 
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <p id="medalPrintSubTabLabel" class="print-only text-[10px] font-black uppercase tracking-wider text-slate-600 border-b border-slate-300 pb-1">
+                        Klasemen Medali — Kontingen
+                    </p>
+                    <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div class="flex items-center gap-1 bg-slate-200/80 p-1 rounded-xl w-full sm:w-auto">
                             <button type="button" id="medalTabKontingen" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-black bg-white text-blue-950 shadow-sm transition cursor-pointer">
                                 Kontingen (<span id="medalCountKontingen">0</span>)
@@ -518,7 +804,7 @@
                             <h2 id="resultHeaderEventName" class="text-sm sm:text-base font-black uppercase truncate">NAMA EVENT</h2>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <button type="button" id="resultNavToMedal" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-amber-300 border border-slate-700 cursor-pointer">🏅 Medal</button>
+                            <button type="button" id="resultNavToMedal" class="no-print px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-amber-300 border border-slate-700 cursor-pointer">🏅 Medal</button>
                             <span class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-[10px] font-mono font-black text-emerald-300 border border-slate-700">Auto 30s</span>
                         </div>
                     </div>
@@ -532,7 +818,10 @@
                 </div>
 
                 <div class="p-3 sm:p-5 space-y-4">
-                    <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center gap-2 shadow-2xs">
+                    <p id="resultPrintFilterLabel" class="print-only text-[10px] font-black uppercase tracking-wider text-slate-600 border-b border-slate-300 pb-1">
+                        Filter: Semua Nomor Lomba
+                    </p>
+                    <div class="no-print bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center gap-2 shadow-2xs">
                         <label for="resultSelectEvent" class="text-[10px] font-black text-slate-500 uppercase tracking-wider shrink-0">Filter Nomor Lomba:</label>
                         <select id="resultSelectEvent" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 outline-none focus:border-blue-500">
                             <option value="ALL">-- Semua Nomor Lomba --</option>
@@ -545,6 +834,12 @@
         </section>
 
     </main>
+
+        <!-- Tombol Cetak Cepat Sesuai Tab Aktif -->
+    <button type="button" id="btnFloatingPrintActiveTab" class="no-print fixed bottom-4 right-4 z-40 px-4 py-2.5 rounded-full bg-slate-950 hover:bg-slate-800 text-amber-300 border border-amber-400/50 shadow-lg text-xs font-black flex items-center gap-1.5 cursor-pointer">
+        <span>🖨️</span>
+        <span id="lblFloatingPrintTab">Cetak Buku Acara</span>
+    </button>
 
     <script type="module" src="./simulation.js"></script>
 </body>

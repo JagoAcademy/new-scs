@@ -437,23 +437,25 @@ function buildSimHeatsRows(builtEvents) {
 // ==================== VIEW 1: BUKU ACARA ====================
 function buildSimBookPageHeaderHtml(eventTitle, mainSponsors, pageNum, totalPages) {
     const mainBadgeHtml = mainSponsors.length > 0
-        ? `<div class="flex items-center gap-2 border-r border-slate-300 pr-3">
-            <span class="text-[8px] font-black text-amber-700 uppercase tracking-wider">Presented By:</span>
-            ${mainSponsors.map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="h-8 w-auto max-w-[115px] object-contain" onerror="this.style.display='none'">`).join('')}
+        ? `<div class="book-main-badge">
+            <span class="text-[8px] font-black text-amber-700 uppercase tracking-wider shrink-0">Presented By:</span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+                ${mainSponsors.map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" onerror="this.style.display='none'">`).join('')}
+            </div>
            </div>`
         : '';
 
     return `
-        <div class="flex justify-between items-center gap-4 border-b-2 border-black pb-2.5 mb-4 px-1">
+        <div class="book-page-header">
             <div class="text-left flex-1 min-w-0">
-                <h3 class="text-sm sm:text-base font-black uppercase text-black tracking-tight truncate">${escapeHtml(eventTitle)}</h3>
+                <h3 class="text-xs sm:text-base font-black uppercase text-black tracking-tight leading-snug break-words">${escapeHtml(eventTitle)}</h3>
                 <p class="text-[9px] font-bold text-slate-500 mt-0.5 uppercase">Buku Acara Resmi (Official Start List)</p>
             </div>
-            <div class="flex items-center gap-3 shrink-0">
+            <div class="book-page-header-right">
                 ${mainBadgeHtml}
-                <div class="text-right pr-1">
-                    <p class="text-xs font-black text-slate-900 tracking-wide">Halaman ${pageNum} dari ${totalPages}</p>
-                    <p class="text-[9px] font-mono font-bold text-slate-500">f1swimming.com • SCS</p>
+                <div class="text-right shrink-0">
+                    <p class="text-[11px] sm:text-xs font-black text-slate-900 tracking-wide whitespace-nowrap">Halaman ${pageNum} dari ${totalPages}</p>
+                    <p class="text-[8px] sm:text-[9px] font-mono font-bold text-slate-500 whitespace-nowrap">f1swimming.com • SCS</p>
                 </div>
             </div>
         </div>
@@ -569,11 +571,11 @@ function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
     const topTierSesiSponsors = sponsors.filter((s) => s._tier === 'main' || s._tier === 'platinum');
     const hasSesiSponsor = topTierSesiSponsors.length > 0;
     const sesiSponsorStrip = hasSesiSponsor
-        ? `<div class="bg-amber-50/80 border border-amber-200 px-3 py-1.5 mb-3 rounded-b-md flex items-center justify-between gap-2">
-            <span class="text-[8px] font-black text-amber-900 uppercase tracking-widest">👑 Session Presented By:</span>
-            <div class="flex items-center gap-3 flex-wrap">
+        ? `<div class="bg-amber-50/80 border border-amber-200 px-2.5 sm:px-3 py-1.5 mb-3 rounded-b-md flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[8px] font-black text-amber-900 uppercase tracking-wider shrink-0">👑 Session Presented By:</span>
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
                 ${topTierSesiSponsors
-                    .map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${sp._tier === 'main' ? 'h-7' : 'h-4'} w-auto object-contain" onerror="this.style.display='none'">`)
+                    .map((sp) => `<img src="${escapeHtml(sp.logo_url)}" alt="${escapeHtml(sp.sponsor_name)}" class="${sp._tier === 'main' ? 'h-6 sm:h-7 max-w-[96px] sm:max-w-[130px]' : 'h-4 max-w-[78px] sm:max-w-[110px]'} w-auto object-contain" onerror="this.style.display='none'">`)
                     .join('')}
             </div>
            </div>`
@@ -600,40 +602,42 @@ function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
                 const rowsHtml = h.lanes
                     .map(({ lane, swimmer }) => {
                         if (!swimmer) {
-                            return `<tr class="border-b border-slate-200 text-xs text-slate-300">
-                                <td class="py-1.5 px-2 text-center">${lane}</td>
-                                <td class="py-1.5 px-2 italic truncate max-w-0">--- Kosong ---</td>
-                                <td class="py-1.5 px-2 truncate max-w-0"></td>
-                                <td class="py-1.5 px-2"></td>
+                            return `<tr class="border-b border-slate-200 text-[10.5px] sm:text-xs text-slate-300">
+                                <td class="py-1.5 px-1 sm:px-2 text-center">${lane}</td>
+                                <td class="py-1.5 px-1 sm:px-2 italic whitespace-nowrap">--- Kosong ---</td>
+                                <td class="py-1.5 px-1 sm:px-2"></td>
+                                <td class="py-1.5 px-1 sm:px-2"></td>
                             </tr>`;
                         }
-                        return `<tr class="border-b border-slate-200 text-xs text-slate-800">
-                            <td class="py-1.5 px-2 text-center font-bold">${lane}</td>
-                            <td class="py-1.5 px-2 font-bold truncate max-w-0" title="${escapeHtml(String(swimmer.nama).toUpperCase())}">${escapeHtml(String(swimmer.nama).toUpperCase())}</td>
-                            <td class="py-1.5 px-2 font-medium text-slate-600 truncate max-w-0 uppercase" title="${escapeHtml(swimmer.klub)}">${escapeHtml(swimmer.klub)}</td>
-                            <td class="py-1.5 px-2 text-center font-mono text-slate-500">${escapeHtml(swimmer.seed_time || 'NT')}</td>
+                        return `<tr class="border-b border-slate-200 text-[10.5px] sm:text-xs text-slate-800">
+                            <td class="py-1.5 px-1 sm:px-2 text-center font-bold">${lane}</td>
+                            <td class="py-1.5 px-1 sm:px-2 font-bold whitespace-nowrap" title="${escapeHtml(String(swimmer.nama).toUpperCase())}">${escapeHtml(String(swimmer.nama).toUpperCase())}</td>
+                            <td class="py-1.5 px-1 sm:px-2 font-medium text-slate-600 whitespace-nowrap uppercase" title="${escapeHtml(swimmer.klub)}">${escapeHtml(swimmer.klub)}</td>
+                            <td class="py-1.5 px-1 sm:px-2 text-center font-mono text-[10px] sm:text-xs text-slate-500 whitespace-nowrap">${escapeHtml(swimmer.seed_time || 'NT')}</td>
                         </tr>`;
                     })
                     .join('');
 
                 const blockMm = 17 + Math.max(lanesMax, 3) * 7.2;
                 const heatCardHtml = `
-                    <div class="mb-4">
-                        <div class="flex justify-between items-end border-b-2 border-slate-700 pb-1 mb-1">
-                            <h4 class="font-extrabold text-[11px] uppercase text-slate-900">Event #${ev.eventNumber}: ${escapeHtml(ev.nomor)} - ${escapeHtml(ev.gender)} - ${escapeHtml(ev.ku)}</h4>
-                            <span class="font-bold text-[10px] text-slate-600 uppercase">SERI/HEAT ${h.heatNumber} of ${h.totalHeats}</span>
+                    <div class="book-heat-card mb-4">
+                        <div class="book-heat-header">
+                            <h4 class="font-extrabold text-[10.5px] sm:text-[11px] uppercase text-slate-900 leading-snug break-words min-w-0 flex-1">Event #${ev.eventNumber}: ${escapeHtml(ev.nomor)} - ${escapeHtml(ev.gender)} - ${escapeHtml(ev.ku)}</h4>
+                            <span class="book-heat-badge font-bold text-[9.5px] sm:text-[10px] text-slate-700 uppercase shrink-0">SERI/HEAT ${h.heatNumber} of ${h.totalHeats}</span>
                         </div>
-                        <table class="w-full text-left border-collapse table-fixed">
-                            <thead>
-                                <tr class="text-[9px] text-slate-400 uppercase tracking-widest border-b border-slate-200 bg-slate-50/50">
-                                    <th class="py-1.5 px-2 w-10 text-center font-bold">LINT</th>
-                                    <th class="py-1.5 px-2 w-1/2 font-bold">NAMA ATLET</th>
-                                    <th class="py-1.5 px-2 w-1/3 font-bold">KLUB / SEKOLAH</th>
-                                    <th class="py-1.5 px-2 text-center font-bold">SEED TIME</th>
-                                </tr>
-                            </thead>
-                            <tbody>${rowsHtml}</tbody>
-                        </table>
+                        <div class="w-full overflow-x-auto">
+                            <table class="book-heat-table text-left">
+                                <thead>
+                                    <tr class="text-[8.5px] sm:text-[9px] text-slate-400 uppercase tracking-normal sm:tracking-wider border-b border-slate-200 bg-slate-50/50">
+                                        <th class="book-col-lint py-1.5 px-1 sm:px-2 text-center font-bold">LINT</th>
+                                        <th class="book-col-nama py-1.5 px-1 sm:px-2 font-bold">NAMA ATLET</th>
+                                        <th class="book-col-klub py-1.5 px-1 sm:px-2 font-bold"><span class="book-label-short">KLUB</span><span class="book-label-full">KLUB / SEKOLAH</span></th>
+                                        <th class="book-col-seed py-1.5 px-1 sm:px-2 text-center font-bold"><span class="book-label-short">SEED</span><span class="book-label-full">SEED TIME</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rowsHtml}</tbody>
+                            </table>
+                        </div>
                     </div>`;
                 pushChunk(heatCardHtml, blockMm);
             });

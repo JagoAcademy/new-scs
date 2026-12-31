@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Formulir Kebutuhan Tenant F&B | SCS</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script type="module" crossorigin src="/assets/tenant-form-391534a8.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-3cfb730f.js">
+  <link rel="modulepreload" crossorigin href="/assets/supabase-d7f51e06.js">
+  <link rel="stylesheet" href="/assets/style-de9185c4.css">
+</head>
+<body class="bg-slate-100 font-sans text-slate-800 pb-16">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md">
+        <div class="max-w-3xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+                <span class="text-[10px] font-black tracking-widest text-cyan-400 uppercase block">📋 FORMULIR &amp; KUESIONER TENANT</span>
+                <h1 id="tfHeaderEventName" class="text-sm sm:text-base font-black text-white uppercase truncate">MEMUAT EVENT...</h1>
+                <p id="tfHeaderMeta" class="text-[11px] text-slate-300 truncate">Mohon tunggu...</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btnDownloadBlankPdfHeader" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black transition cursor-pointer">
+                    🖨️ PDF Kosong
+                </button>
+                <a id="btnBackToStore" href="/event-store.html" class="hidden px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold">
+                    Store
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-3 sm:px-4 mt-4 space-y-4">
+        <div id="tfAlertBox" class="hidden p-3.5 rounded-2xl text-xs font-bold border"></div>
+
+        <!-- MODE 1: FORMULIR KOSONG PREVIEW (?blank=1) -->
+        <section id="tfBlankModeSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <h2 class="text-base font-black text-slate-900">Formulir Kebutuhan Tenant (Versi Cetak A4)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Siap diunduh ke PDF 2 halaman untuk dikirim via WA atau dicetak &amp; ditandatangani manual.</p>
+                </div>
+                <div class="flex gap-2 shrink-0">
+                    <button type="button" id="btnDownloadBlankPdfMain" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer">
+                        📄 Download PDF (A4)
+                    </button>
+                    <button type="button" id="btnSwitchToOnlineForm" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-black cursor-pointer">
+                        ✍️ Isi Online
+                    </button>
+                </div>
+            </div>
+            <div id="tfBlankPreviewWrap" class="overflow-x-auto border border-slate-200 rounded-xl bg-slate-50 p-2"></div>
+        </section>
+
+        <!-- MODE 2: KUESIONER ONLINE (PUBLIK / TENANT) -->
+        <section id="tfPublicFormSection" class="hidden space-y-4">
+            <div id="tfStallBanner" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-3.5 text-xs font-bold"></div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 text-xs text-slate-600 leading-relaxed space-y-1">
+                <p class="font-black text-slate-900 text-sm">Petunjuk Pengisian</p>
+                <p>Formulir ini digunakan untuk mengunci kesepakatan booth, kebutuhan daya listrik, barang yang dibawa, serta izin akses kendaraan loading H-1 dan Hari H. Setelah mengirim, Anda akan langsung mendapatkan tombol <strong>Download Bukti PDF (A4)</strong>.</p>
+            </div>
+
+            <form id="formTenantKuesioner" class="space-y-4">
+                <input type="hidden" id="tfStallId" value="">
+
+                <!-- A. IDENTITAS BRAND & NARAHUBUNG -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-cyan-700 border-b border-slate-100 pb-2">A. Identitas Brand &amp; Narahubung</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Nama Brand / Usaha &amp; Cabang *</label>
+                            <input type="text" id="tfBrandName" required placeholder="Contoh: Ayam Guling Enakko - Taman" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Kategori Usaha *</label>
+                            <select id="tfBrandCategory" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500">
+                                <option value="F&B - Makanan Berat">F&amp;B - Makanan Berat</option>
+                                <option value="F&B - Snack / Jajanan">F&amp;B - Snack / Jajanan</option>
+                                <option value="F&B - Minuman">F&amp;B - Minuman</option>
+                                <option value="Swimwear & Gear">Swimwear &amp; Gear</option>
+                                <option value="Sponsor / Brand Activation">Sponsor / Brand Activation</option>
+                                <option value="Lainnya">Lainnya</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Nama PIC *</label>
+                            <input type="text" id="tfPicName" required placeholder="Nama penanggung jawab" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp Aktif (Hari H) *</label>
+                            <input type="tel" id="tfPicWa" required placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Akun Instagram / Medsos</label>
+                            <input type="text" id="tfSocialMedia" placeholder="@namabrand" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Jumlah Kru di Lokasi (orang) *</label>
+                            <input type="number" id="tfCrewCount" min="1" max="30" required value="2" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Daftar Menu Utama + Kisaran Harga *</label>
+                        <textarea id="tfMenuSummary" rows="2" required placeholder="Contoh: Paket Nasi Ayam Guling (Rp25.000), Es Teh (Rp5.000) — ramah keluarga/atlet usia 4–17 tahun" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-cyan-500"></textarea>
+                    </div>
+                </div>
+
+                <!-- B. PENAWARAN HARGA, KOMPLEMEN & SPONSORSHIP -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-cyan-700 border-b border-slate-100 pb-2">B. Penawaran Harga, Komplemen &amp; Sponsorship</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Skema Kerja Sama</label>
+                            <select id="tfDealScheme" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500">
+                                <option value="Tenant FnB Reguler (3x3m, Non-Gold)">Tenant F&amp;B Reguler (3×3 m, Non-Gold)</option>
+                                <option value="Tenant + Barter Komplemen">Tenant + Barter Komplemen</option>
+                                <option value="Paket Gold Sponsorship">Paket Gold Sponsorship</option>
+                                <option value="Cross-Promo / Barter Penuh">Cross-Promo / Barter Penuh</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Penawaran Sewa Booth 3×3 m (Rp)</label>
+                            <input type="number" id="tfOfferPrice" min="0" step="50000" placeholder="Contoh: 1500000 (isi 0 jika barter)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-800">Komplemen untuk Panitia?</span>
+                            <div class="flex gap-4 text-xs font-bold">
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfHasComp" value="Tidak" checked class="w-4 h-4"> Tidak</label>
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfHasComp" value="Ya" class="w-4 h-4"> Ya</label>
+                            </div>
+                        </div>
+                        <div id="wrapCompDetails" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-200">
+                            <input type="text" id="tfCompType" placeholder="Jenis (nasi box/snack/voucher)" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+                            <input type="number" id="tfCompQty" min="1" placeholder="Jumlah porsi/pcs" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+                            <input type="text" id="tfCompTime" placeholder="Jam ambil (mis. 11.30 WIB)" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Dukungan Tambahan Lain (Opsional)</label>
+                        <input type="text" id="tfExtraSupport" placeholder="Misal: area parkir singgah, voucher / goodie bag peserta, diskon tim" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-cyan-500">
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-800">Penempatan Logo di Materi Acara?</span>
+                            <div class="flex gap-4 text-xs font-bold">
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfWantLogo" value="Tidak" checked class="w-4 h-4"> Tidak</label>
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfWantLogo" value="Ya" class="w-4 h-4"> Ya</label>
+                            </div>
+                        </div>
+                        <div id="wrapLogoInput" class="hidden space-y-2 pt-2 border-t border-slate-200">
+                            <input type="url" id="tfLogoUrl" placeholder="Link Google Drive / URL logo (PNG transparan / SVG)" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 mb-1">Atau upload file logo langsung (opsional):</label>
+                                <input type="file" id="tfLogoFile" accept="image/*" class="w-full text-xs file:bg-slate-900 file:text-white file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:font-bold file:mr-2 bg-white border border-slate-300 rounded-lg p-1">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- C. DAFTAR BARANG YANG DIBAWA -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-cyan-700 border-b border-slate-100 pb-2">C. Daftar Barang yang Dibawa (&ldquo;Naruh Apa Saja&rdquo;)</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Kompor Gas / Listrik</label>
+                            <input type="text" id="tfEquipStove" placeholder="Jumlah tungku &amp; ukuran tabung (kosongkan jika tidak bawa)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                            <p class="text-[10px] text-amber-700 mt-0.5">Penggunaan api terbuka / gas wajib persetujuan panitia.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Mesin Warmer / Etalase Pemanas / Bain Marie</label>
+                            <input type="text" id="tfEquipWarmer" placeholder="Contoh: 1 unit etalase food warmer listrik" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Alat Lainnya</label>
+                        <input type="text" id="tfEquipOther" placeholder="Rice cooker, dispenser, cooler box, freezer, blender, dll." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Meja, Kursi, Rak / Etalase Sendiri</label>
+                            <input type="text" id="tfFurnOwn" placeholder="Jumlah &amp; perkiraan ukuran" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Banner / Display Media</label>
+                            <input type="text" id="tfDisplayMedia" placeholder="X-banner / roll banner / backdrop &amp; ukuran" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                        <span class="block text-xs font-bold text-slate-800">Kebutuhan Fasilitas dari Panitia:</span>
+                        <div class="flex flex-wrap gap-3 text-xs font-semibold">
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="tfNeedCommittee" value="Tenda 3x3 m" class="w-4 h-4"> Tenda 3×3 m</label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="tfNeedCommittee" value="Meja" class="w-4 h-4"> Meja</label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="tfNeedCommittee" value="Kursi" class="w-4 h-4"> Kursi</label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="tfNeedCommittee" value="Penerangan Lampu Booth" class="w-4 h-4"> Lampu Booth</label>
+                        </div>
+                        <input type="text" id="tfNeedOtherNote" placeholder="Kebutuhan fasilitas lainnya (opsional)" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+                    </div>
+                </div>
+
+                <!-- D. KEBUTUHAN LISTRIK & UTILITAS -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2 gap-2">
+                        <h2 class="text-xs font-black uppercase tracking-wider text-cyan-700">D. Kebutuhan Listrik &amp; Utilitas</h2>
+                        <button type="button" id="btnAddElecRow" class="px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-[11px] font-black cursor-pointer">
+                            + Tambah Alat
+                        </button>
+                    </div>
+
+                    <p class="text-[11px] text-slate-500">Sebutkan setiap alat listrik dan daya (Watt) agar MCB venue tidak trip.</p>
+                    <div id="electricalRows" class="space-y-2"></div>
+
+                    <div class="bg-slate-900 text-white rounded-xl p-3 flex items-center justify-between">
+                        <span class="text-xs font-bold">Total Estimasi Daya Listrik</span>
+                        <span id="tfTotalWattDisplay" class="text-base font-black text-amber-300">0 Watt</span>
+                    </div>
+                    <div id="tfWattWarning" class="hidden p-2.5 rounded-xl text-[11px] font-bold border"></div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                            <span class="block text-xs font-bold text-slate-800">Bawa Kabel Rol / Stop Kontak Sendiri?</span>
+                            <div class="flex gap-4 text-xs font-bold">
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfBringCable" value="Ya" checked class="w-4 h-4"> Ya</label>
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfBringCable" value="Tidak" class="w-4 h-4"> Tidak</label>
+                            </div>
+                            <div id="wrapCableLen">
+                                <input type="number" id="tfCableLenM" min="1" placeholder="Panjang kabel rol (meter), mis. 15" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                            <span class="block text-xs font-bold text-slate-800">Kebutuhan Air Bersih / Pembuangan?</span>
+                            <div class="flex gap-4 text-xs font-bold">
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfNeedWater" value="Tidak perlu" checked class="w-4 h-4"> Tidak perlu</label>
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfNeedWater" value="Perlu" class="w-4 h-4"> Perlu</label>
+                            </div>
+                            <div id="wrapWaterNote" class="hidden">
+                                <input type="text" id="tfWaterNote" placeholder="Jelaskan kebutuhan air/pembuangan" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-500"><em>Catatan:</em> apabila total daya melebihi batas standar booth dari venue, dapat dikenakan penyesuaian daya/biaya tambahan sesuai kebijakan panitia.</p>
+                </div>
+
+                <!-- E. TEKNIS LOADING H-1 & MASUK VENUE HARI H -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-cyan-700 border-b border-slate-100 pb-2">E. Teknis Loading H-1 &amp; Masuk Venue Hari H</h2>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-800">Bersedia Loading H-1 (<span id="tfLabelHMinusOne">H-1</span>)?</span>
+                            <div class="flex gap-4 text-xs font-bold">
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfLoadingH1" value="Ya" checked class="w-4 h-4"> Ya</label>
+                                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="tfLoadingH1" value="Tidak" class="w-4 h-4"> Tidak (Semua Hari H)</label>
+                            </div>
+                        </div>
+                        <div id="wrapLoadingH1Details" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-200">
+                            <input type="text" id="tfLoadingH1Time" placeholder="Estimasi jam tiba H-1 (mis. 16.00 WIB)" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+                            <input type="text" id="tfOvernightItems" placeholder="Barang yang ditinggal menginap di venue" class="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kendaraan &amp; Plat Nomor (Izin Gate)</label>
+                            <input type="text" id="tfVehiclePlate" placeholder="Contoh: Gran Max Pick Up - W 1234 AB" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Estimasi Jam Tiba Hari H (<span id="tfLabelHDay">Hari H</span>)</label>
+                            <input type="text" id="tfHdayArrival" placeholder="Contoh: 05.45 / 06.00 WIB" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Nama &amp; WA Kru Pertama Masuk Lokasi</label>
+                            <input type="text" id="tfHdayFirstCrew" placeholder="Nama - 08xxxxxxxxxx" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Kendaraan Perlu Masuk Area Loading Lagi Hari H?</label>
+                            <select id="tfHdayVehicleEnter" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none">
+                                <option value="Tidak">Tidak</option>
+                                <option value="Ya">Ya (wajib keluar sebelum acara dimulai)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Siap Jualan (Open Booth) Paling Lambat</label>
+                            <input type="text" id="tfOpenBoothTime" placeholder="Contoh: 06.30 atau 07.00 WIB" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Estimasi Jam Beres-Beres / Unloading</label>
+                            <input type="text" id="tfUnloadingTime" placeholder="Contoh: 16.30 WIB (setelah acara selesai)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- F. OPERASIONAL, KEBERSIHAN & KEAMANAN AREA KERING -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-cyan-700 border-b border-slate-100 pb-2">F. Operasional, Kebersihan &amp; Keamanan Area Kering</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Metode Pembayaran di Booth</label>
+                            <select id="tfPaymentMethod" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none">
+                                <option value="Keduanya (Tunai & QRIS)">Keduanya (Tunai &amp; QRIS)</option>
+                                <option value="Tunai">Tunai saja</option>
+                                <option value="QRIS">QRIS saja</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Status Keamanan Pangan &amp; Halal</label>
+                            <input type="text" id="tfHalalInfo" placeholder="Contoh: Produk higienis, bersertifikat Halal MUI / BPJPH" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                    </div>
+                    <div class="space-y-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <label class="flex items-start gap-2 cursor-pointer">
+                            <input type="checkbox" id="tfFloorProtection" class="w-4 h-4 mt-0.5 shrink-0">
+                            <span>Membawa alas / terpal / plastik pelindung lantai di bawah area saji (mencegah tumpahan minyak/kuah).</span>
+                        </label>
+                        <label class="flex items-start gap-2 cursor-pointer">
+                            <input type="checkbox" id="tfTrashBag" class="w-4 h-4 mt-0.5 shrink-0">
+                            <span>Membawa kantong sampah besar sendiri &amp; tidak membuang limbah/minyak ke saluran air atau area kolam.</span>
+                        </label>
+                        <label class="flex items-start gap-2 cursor-pointer">
+                            <input type="checkbox" id="tfHasApar" class="w-4 h-4 mt-0.5 shrink-0">
+                            <span>Membawa APAR kecil (wajib dicentang apabila membawa kompor, tabung gas, atau minyak panas).</span>
+                        </label>
+                        <p id="tfAparWarn" class="hidden text-[11px] font-bold text-red-700 pl-6">⚠️ Anda mengisi kolom kompor/gas — pastikan membawa APAR kecil dan disetujui panitia.</p>
+                    </div>
+                </div>
+
+                <!-- G. ADMINISTRASI & PERSETUJUAN -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-cyan-700 border-b border-slate-100 pb-2">G. Administrasi &amp; Persetujuan</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Skema Pembayaran (Wajib Lunas Sebelum Loading H-1)</label>
+                            <select id="tfPayScheme" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none">
+                                <option value="Lunas sebelum H-1">Lunas sebelum Loading H-1</option>
+                                <option value="DP + Pelunasan sebelum H-1">DP + Pelunasan sebelum Loading H-1</option>
+                                <option value="Barter / Sponsorship (sesuai kesepakatan)">Barter / Sponsorship (sesuai kesepakatan)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap Penanda Tangan / PIC *</label>
+                            <input type="text" id="tfSignName" required placeholder="Ketik nama lengkap PIC" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                    </div>
+
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 space-y-2">
+                        <label class="flex items-start gap-2 cursor-pointer font-semibold leading-relaxed">
+                            <input type="checkbox" id="tfAgreeRules" required class="w-4 h-4 mt-0.5 shrink-0">
+                            <span><strong>SETUJU:</strong> Saya memahami dan menyetujui tata tertib area kering: dilarang merokok di area kering/dekat kolam, dilarang memindahtangankan booth ke pihak lain, dilarang membongkar booth sebelum acara resmi selesai, barang elektronik/berharga/mudah basi yang ditinggal H-1 menjadi tanggung jawab tenant, dan bersedia bertanggung jawab atas kerusakan fasilitas venue.</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" id="btnSubmitTenantForm" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition cursor-pointer">
+                        📤 Kirim Formulir Tenant
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- MODE 3: BUKTI SUBMIT -->
+        <section id="tfSuccessSection" class="hidden bg-white rounded-2xl border-2 border-emerald-400 shadow-sm p-6 text-center space-y-3">
+            <div class="text-4xl">✅</div>
+            <h2 class="text-lg font-black text-slate-900">Formulir Berhasil Terkirim!</h2>
+            <p id="tfSuccessRef" class="font-mono text-sm font-black text-emerald-700 bg-emerald-50 inline-block px-3 py-1 rounded-lg border border-emerald-200"></p>
+            <p id="tfSuccessDetail" class="text-xs text-slate-600 max-w-md mx-auto"></p>
+            <div class="flex flex-wrap justify-center gap-2 pt-2">
+                <button type="button" id="btnDownloadSubmittedPdf" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer">
+                    📄 Download PDF Formulir Saya
+                </button>
+                <a id="btnConfirmWaCommittee" href="#" target="_blank" rel="noopener" class="hidden px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">
+                    💬 Konfirmasi via WA Panitia
+                </a>
+            </div>
+        </section>
+
+        <!-- MODE 4: PANEL PANITIA (?admin=1) -->
+        <section id="tfAdminSection" class="hidden space-y-4">
+            <div class="bg-slate-900 text-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <span class="text-[10px] font-black text-cyan-400 uppercase tracking-wider">Panel Panitia</span>
+                    <h2 class="text-base font-black">Rekap Kuesioner, Listrik &amp; Loading Tenant</h2>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" id="btnAdminBlankPdf" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer">
+                        🖨️ PDF Kosong
+                    </button>
+                    <button type="button" id="btnAdminRecapPdf" class="px-3 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black cursor-pointer">
+                        📊 PDF Rekap Listrik &amp; Loading
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPI Gabungan -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="bg-white border border-slate-200 rounded-2xl p-3">
+                    <p class="text-[10px] font-black text-slate-400 uppercase">Total Tenant Masuk</p>
+                    <p id="kpiTotalForms" class="text-xl font-black text-slate-900 mt-0.5">0</p>
+                    <p id="kpiTotalAcc" class="text-[10px] font-bold text-emerald-700">0 ACC</p>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-3">
+                    <p class="text-[10px] font-black text-slate-400 uppercase">Total Beban Listrik</p>
+                    <p id="kpiTotalWatt" class="text-xl font-black text-amber-600 mt-0.5">0 W</p>
+                    <p id="kpiTotalKw" class="text-[10px] font-bold text-slate-500">0.00 kW gabungan</p>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-3">
+                    <p class="text-[10px] font-black text-slate-400 uppercase">Total Kru Tenant</p>
+                    <p id="kpiTotalCrew" class="text-xl font-black text-slate-900 mt-0.5">0</p>
+                    <p class="text-[10px] font-bold text-slate-500">orang di lokasi</p>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-3">
+                    <p class="text-[10px] font-black text-slate-400 uppercase">Loading H-1 / Api</p>
+                    <p id="kpiH1Count" class="text-xl font-black text-cyan-700 mt-0.5">0</p>
+                    <p id="kpiStoveCount" class="text-[10px] font-bold text-red-600">0 bawa kompor/gas</p>
+                </div>
+            </div>
+
+            <!-- Generator Link WA -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                <h3 class="text-xs font-black uppercase text-slate-900">🔗 Bagikan Link Kuesioner ke Tenant</h3>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="adminGenBrandInput" placeholder="Ketik nama brand (opsional, mis: Ayam Guling Enakko)" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none">
+                    <button type="button" id="btnCopyWaLink" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shrink-0 cursor-pointer">
+                        📋 Salin Pesan WA + Link
+                    </button>
+                    <button type="button" id="btnCopyOnlyLink" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer">
+                        Link Saja
+                    </button>
+                </div>
+                <p id="adminGenUrlPreview" class="text-[11px] font-mono text-cyan-700 break-all bg-cyan-50 border border-cyan-100 rounded-lg px-3 py-2"></p>
+                <div id="adminStallLinksWrap" class="hidden pt-2 border-t border-slate-100 space-y-1.5">
+                    <p class="text-[10px] font-black text-slate-500 uppercase">Link Khusus Stall / Tenant Terdaftar:</p>
+                    <div id="adminStallLinksList" class="flex flex-wrap gap-1.5"></div>
+                </div>
+            </div>
+
+            <!-- Filter & List Jawaban -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-xs font-black uppercase text-slate-800">Daftar Formulir Masuk</h3>
+                <select id="adminFilterStatus" class="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none">
+                    <option value="ALL">Semua Status</option>
+                    <option value="Pending">Menunggu Review</option>
+                    <option value="ACC">✅ ACC</option>
+                    <option value="Revisi">✏️ Perlu Revisi</option>
+                </select>
+            </div>
+            <div id="adminFormsList" class="space-y-3"></div>
+        </section>
+    </main>
+
+    
+</body>
+</html>
