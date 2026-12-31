@@ -26,7 +26,8 @@ let medalIndividuList = [];
 let resultSelectedEventNumber = 'ALL';
 let cachedBuiltEvents = [];
 
-const TIER_RANK = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+const ALL_TIERS_LIST = ['main', 'platinum', 'gold', 'silver', 'bronze'];
+const TIER_RANK = { all: 0, main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
 const TAB_CONFIG = [
     { key: 'book', label: '📘 Buku Acara' },
     { key: 'handbook', label: '📖 Handbook' },
@@ -50,7 +51,20 @@ function isValidHttpUrl(url) {
 
 function normalizeTier(raw) {
     const t = String(raw || '').trim().toLowerCase();
-    return TIER_RANK[t] ? t : 'silver';
+    return Object.prototype.hasOwnProperty.call(TIER_RANK, t) ? t : 'silver';
+}
+
+function expandSponsorsForAllTiers(sponsors) {
+    if (!Array.isArray(sponsors)) return [];
+    const out = [];
+    sponsors.forEach((sp) => {
+        if (sp && sp._tier === 'all') {
+            ALL_TIERS_LIST.forEach((t) => out.push({ ...sp, _tier: t, _isAllTier: true }));
+        } else if (sp) {
+            out.push(sp);
+        }
+    });
+    return out;
 }
 
 function normalizeClubKey(name) {
@@ -162,8 +176,9 @@ function getMedalIcon(rank) {
 }
 
 // ==================== SHARED STICKY SPONSOR BAR ====================
-function buildStickySponsorBarHtml(sponsors) {
-    if (!Array.isArray(sponsors) || sponsors.length === 0) return '';
+function buildStickySponsorBarHtml(rawSponsors) {
+    if (!Array.isArray(rawSponsors) || rawSponsors.length === 0) return '';
+    const sponsors = expandSponsorsForAllTiers(rawSponsors);
 
     const mains = sponsors.filter((sp) => sp._tier === 'main');
     const others = sponsors.filter((sp) => sp._tier !== 'main');
@@ -480,9 +495,10 @@ function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
     el('bookCoverLocation').textContent = lokasiText;
     el('bookCoverLanes').textContent = `Dokumen Resmi Turnamen • ${lanesMax} Lintasan`;
 
-    const mainList = sponsors.filter((s) => s._tier === 'main');
-    const specialList = sponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
-    const bronzeList = sponsors.filter((s) => s._tier === 'bronze');
+    const expandedSponsors = expandSponsorsForAllTiers(sponsors);
+    const mainList = expandedSponsors.filter((s) => s._tier === 'main');
+    const specialList = expandedSponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
+    const bronzeList = expandedSponsors.filter((s) => s._tier === 'bronze');
 
     const mainBox = el('bookCoverMainSponsor');
     if (mainList.length > 0) {
@@ -568,7 +584,7 @@ function renderBookPreview(builtEvents, sponsors, jadwalText, lokasiText) {
         groupedBySesi[sName].push(ev);
     });
 
-    const topTierSesiSponsors = sponsors.filter((s) => s._tier === 'main' || s._tier === 'platinum');
+    const topTierSesiSponsors = expandedSponsors.filter((s) => s._tier === 'main' || s._tier === 'platinum');
     const hasSesiSponsor = topTierSesiSponsors.length > 0;
     const sesiSponsorStrip = hasSesiSponsor
         ? `<div class="bg-amber-50/80 border border-amber-200 px-2.5 sm:px-3 py-1.5 mb-3 rounded-b-md flex flex-wrap items-center justify-between gap-2">
@@ -687,7 +703,7 @@ function computeBookPageNumbers(heats, sponsors = []) {
     });
 
     const MAX_MM_PER_PAGE = 248;
-    const hasSessionSponsor = Array.isArray(sponsors) && sponsors.some((s) => s._tier === 'main' || s._tier === 'platinum');
+    const hasSessionSponsor = Array.isArray(sponsors) && sponsors.some((s) => s._tier === 'all' || s._tier === 'main' || s._tier === 'platinum');
     const sesiMm = hasSessionSponsor ? 23 : 12;
 
     let currentPage = 2;
@@ -873,9 +889,10 @@ function renderHandbookPreview(regs, builtEvents, sponsors) {
 
     const sponsorBlockHtml = (() => {
         if (!sponsors || sponsors.length === 0) return '';
-        const mains = sponsors.filter((s) => s._tier === 'main');
-        const others = sponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
-        const bronzes = sponsors.filter((s) => s._tier === 'bronze');
+        const expandedSponsors = expandSponsorsForAllTiers(sponsors);
+        const mains = expandedSponsors.filter((s) => s._tier === 'main');
+        const others = expandedSponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
+        const bronzes = expandedSponsors.filter((s) => s._tier === 'bronze');
         return `
             <div class="w-full max-w-lg mx-auto space-y-2.5 pt-2">
                 ${mains.length > 0 ? `
@@ -1479,8 +1496,9 @@ function renderMedalPreview(regs, sponsors) {
 }
 
 // ==================== VIEW 4: LIVE RESULT ====================
-function buildHeatSponsorHeaderHtml(ev, sponsors) {
-    if (!sponsors || sponsors.length === 0) return '';
+function buildHeatSponsorHeaderHtml(ev, rawSponsors) {
+    if (!rawSponsors || rawSponsors.length === 0) return '';
+    const sponsors = expandSponsorsForAllTiers(rawSponsors);
 
     const heatGender = String(ev.gender || '').toUpperCase();
     const heatKU = String(ev.ku || '').toUpperCase();

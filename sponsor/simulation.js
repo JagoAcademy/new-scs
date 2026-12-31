@@ -37,8 +37,10 @@ let cachedActiveSponsors = [];
 let savedSimulations = [];
 let lastSavedPreview = null;
 
-const TIER_RANK = { main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
+const ALL_TIERS_LIST = ['main', 'platinum', 'gold', 'silver', 'bronze'];
+const TIER_RANK = { all: 0, main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
 const TIER_LABELS = {
+    all: '🌟 Semua Tier',
     main: '👑 Main',
     platinum: '💎 Platinum',
     gold: '🥇 Gold',
@@ -68,7 +70,20 @@ function isValidHttpUrl(url) {
 
 function normalizeTier(raw) {
     const t = String(raw || '').trim().toLowerCase();
-    return TIER_RANK[t] ? t : 'silver';
+    return Object.prototype.hasOwnProperty.call(TIER_RANK, t) ? t : 'silver';
+}
+
+function expandSponsorsForAllTiers(sponsors) {
+    if (!Array.isArray(sponsors)) return [];
+    const out = [];
+    sponsors.forEach((sp) => {
+        if (sp && sp._tier === 'all') {
+            ALL_TIERS_LIST.forEach((t) => out.push({ ...sp, _tier: t, _isAllTier: true }));
+        } else if (sp) {
+            out.push(sp);
+        }
+    });
+    return out;
 }
 
 function normalizeClubKey(name) {
@@ -250,8 +265,9 @@ function getMedalIcon(rank) {
 }
 
 // ==================== SHARED STICKY SPONSOR BAR ====================
-function buildStickySponsorBarHtml(sponsors) {
-    if (!Array.isArray(sponsors) || sponsors.length === 0) return '';
+function buildStickySponsorBarHtml(rawSponsors) {
+    if (!Array.isArray(rawSponsors) || rawSponsors.length === 0) return '';
+    const sponsors = expandSponsorsForAllTiers(rawSponsors);
 
     const mains = sponsors.filter((sp) => sp._tier === 'main');
     const others = sponsors.filter((sp) => sp._tier !== 'main');
@@ -576,7 +592,7 @@ function renderSponsorChecklist() {
                 .join('');
 
             return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl border transition ${
-                checked ? 'bg-blue-50/70 border-blue-400' : 'bg-white border-slate-200 hover:bg-slate-100'
+                checked ? (currentTier === 'all' ? 'bg-amber-50/90 border-amber-400' : 'bg-blue-50/70 border-blue-400') : 'bg-white border-slate-200 hover:bg-slate-100'
             }">
                 <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
                     <input type="checkbox" data-sim-sp-id="${escapeHtml(sid)}" ${checked ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
@@ -1111,9 +1127,10 @@ function renderBookSimulation(builtEvents, activeSponsors, jadwalText, lokasiTex
     el('bookCoverLocation').textContent = lokasiText;
     el('bookCoverLanes').textContent = `Dokumen Resmi Turnamen • ${lanesMax} Lintasan`;
 
-    const mainList = activeSponsors.filter((s) => s._tier === 'main');
-    const specialList = activeSponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
-    const bronzeList = activeSponsors.filter((s) => s._tier === 'bronze');
+    const expandedSponsors = expandSponsorsForAllTiers(activeSponsors);
+    const mainList = expandedSponsors.filter((s) => s._tier === 'main');
+    const specialList = expandedSponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
+    const bronzeList = expandedSponsors.filter((s) => s._tier === 'bronze');
 
     const mainBox = el('bookCoverMainSponsor');
     if (mainList.length > 0) {
@@ -1199,7 +1216,7 @@ function renderBookSimulation(builtEvents, activeSponsors, jadwalText, lokasiTex
         groupedBySesi[sName].push(ev);
     });
 
-    const topTierSesiSponsors = activeSponsors.filter((s) => s._tier === 'main' || s._tier === 'platinum');
+    const topTierSesiSponsors = expandedSponsors.filter((s) => s._tier === 'main' || s._tier === 'platinum');
     const hasSesiSponsor = topTierSesiSponsors.length > 0;
     const sesiSponsorStrip = hasSesiSponsor
         ? `<div class="bg-amber-50/80 border border-amber-200 px-2.5 sm:px-3 py-1.5 mb-3 rounded-b-md flex flex-wrap items-center justify-between gap-2">
@@ -1318,7 +1335,7 @@ function computeBookPageNumbers(heats, sponsors = []) {
     });
 
     const MAX_MM_PER_PAGE = 248;
-    const hasSessionSponsor = Array.isArray(sponsors) && sponsors.some((s) => s._tier === 'main' || s._tier === 'platinum');
+    const hasSessionSponsor = Array.isArray(sponsors) && sponsors.some((s) => s._tier === 'all' || s._tier === 'main' || s._tier === 'platinum');
     const sesiMm = hasSessionSponsor ? 23 : 12;
 
     let currentPage = 2;
@@ -1505,9 +1522,10 @@ function renderHandbookSimulation(scopedRegs, builtEvents, activeSponsors) {
 
     const sponsorBlockHtml = (() => {
         if (hideSponsor || !activeSponsors || activeSponsors.length === 0) return '';
-        const mains = activeSponsors.filter((s) => s._tier === 'main');
-        const others = activeSponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
-        const bronzes = activeSponsors.filter((s) => s._tier === 'bronze');
+        const expandedSponsors = expandSponsorsForAllTiers(activeSponsors);
+        const mains = expandedSponsors.filter((s) => s._tier === 'main');
+        const others = expandedSponsors.filter((s) => ['platinum', 'gold', 'silver'].includes(s._tier));
+        const bronzes = expandedSponsors.filter((s) => s._tier === 'bronze');
         return `
             <div class="w-full max-w-lg mx-auto space-y-2.5 pt-2">
                 ${mains.length > 0 ? `
@@ -2115,8 +2133,9 @@ function renderMedalSimulation(scopedRegs, activeSponsors) {
 }
 
 // ==================== VIEW 4: LIVE RESULT ====================
-function buildHeatSponsorHeaderHtml(ev, activeSponsors) {
-    if (!activeSponsors || activeSponsors.length === 0) return '';
+function buildHeatSponsorHeaderHtml(ev, rawActiveSponsors) {
+    if (!rawActiveSponsors || rawActiveSponsors.length === 0) return '';
+    const activeSponsors = expandSponsorsForAllTiers(rawActiveSponsors);
 
     const heatGender = String(ev.gender || '').toUpperCase();
     const heatKU = String(ev.ku || '').toUpperCase();
