@@ -1,4 +1,9 @@
 import { supabaseClient } from '../src/supabase.js';
+import {
+    createDefaultVenueConfig,
+    normalizeVenueConfig,
+    renderVenuePlacementPanel
+} from './venue-placement.js';
 
 let currentAdminEmail = '';
 let eventsList = [];
@@ -36,6 +41,7 @@ let cachedActiveSponsors = [];
 // State Saved Simulations
 let savedSimulations = [];
 let lastSavedPreview = null;
+let venueConfig = createDefaultVenueConfig();
 
 const ALL_TIERS_LIST = ['main', 'platinum', 'gold', 'silver', 'bronze'];
 const TIER_RANK = { all: 0, main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
@@ -51,7 +57,8 @@ const TAB_LABELS = {
     book: 'Buku',
     handbook: 'Handbook',
     medal: 'Medal',
-    result: 'Result'
+    result: 'Result',
+    venue: 'Venue'
 };
 
 const el = (id) => document.getElementById(id);
@@ -514,6 +521,7 @@ async function loadSelectedEventData(eventId) {
     shadowMedals = [];
     selectedHandbookClubKey = '';
     resultSelectedEventNumber = 'ALL';
+    venueConfig = createDefaultVenueConfig();
     el('btnResetShadowMedals').classList.add('hidden');
     if (el('chkShareIncludeShadow')) el('chkShareIncludeShadow').checked = false;
     if (el('inpShareTitle')) el('inpShareTitle').value = selectedEvent.event_name || '';
@@ -648,6 +656,7 @@ function getSelectedShareTabs() {
     if (el('chkShareTabHandbook')?.checked) tabs.push('handbook');
     if (el('chkShareTabMedal')?.checked) tabs.push('medal');
     if (el('chkShareTabResult')?.checked) tabs.push('result');
+    if (el('chkShareTabVenue')?.checked) tabs.push('venue');
     return tabs;
 }
 
@@ -725,7 +734,8 @@ function buildSharePayload(includeShadow) {
                 results: Object.fromEntries(shadowResultsMap.entries()),
                 medals: shadowMedals
             }
-            : { enabled: false, results: {}, medals: [] }
+            : { enabled: false, results: {}, medals: [] },
+        venue: normalizeVenueConfig(venueConfig)
     };
 }
 
@@ -743,7 +753,7 @@ async function handleSaveSimulation() {
 
     const enabledTabs = getSelectedShareTabs();
     if (enabledTabs.length === 0) {
-        showShareFeedback('Minimal 1 tampilan preview (Buku / Handbook / Medal / Result) harus dicentang.', 'error');
+        showShareFeedback('Minimal 1 tampilan preview (Buku / Handbook / Medal / Result / Venue) harus dicentang.', 'error');
         return;
     }
 
@@ -1079,6 +1089,7 @@ function renderAllSimulationViews() {
     renderHandbookSimulation(scopedRegs, builtEvents, activeSponsors);
     renderMedalSimulation(scopedRegs, activeSponsors);
     renderResultSimulation(builtEvents, activeSponsors);
+    renderVenueSimulation(activeSponsors);
 }
 
 // ==================== VIEW 1: BUKU ACARA ====================
@@ -2377,6 +2388,7 @@ function switchMainSimTab(tabName) {
     el('simPanelHandbook').classList.toggle('hidden', activeViewTab !== 'handbook');
     el('simPanelMedal').classList.toggle('hidden', activeViewTab !== 'medal');
     el('simPanelResult').classList.toggle('hidden', activeViewTab !== 'result');
+    el('simPanelVenue')?.classList.toggle('hidden', activeViewTab !== 'venue');
 
     const printBtnLbl = el('lblFloatingPrintTab');
     if (printBtnLbl) {
@@ -2384,7 +2396,8 @@ function switchMainSimTab(tabName) {
             book: 'Cetak Buku Acara',
             handbook: 'Cetak Handbook',
             medal: 'Cetak Medal Tally',
-            result: 'Cetak Live Result'
+            result: 'Cetak Live Result',
+            venue: 'Cetak Venue Placement'
         };
         printBtnLbl.textContent = labels[activeViewTab] || 'Cetak Tab';
     }
@@ -2394,7 +2407,8 @@ const PRINT_TAB_TITLES = {
     book: 'Buku_Acara',
     handbook: 'Handbook_Klub',
     medal: 'Medal_Tally',
-    result: 'Live_Result'
+    result: 'Live_Result',
+    venue: 'Venue_Placement'
 };
 
 function sanitizeFilenamePart(str) {
@@ -2783,4 +2797,34 @@ function buildSimBookClosingFooterChunk(sponsors) {
     const mm = 18 + (mainRows * 16) + (otherRows * 13) + (mains.length > 0 && others.length > 0 ? 4 : 0);
 
     return { html, mm };
+}
+
+
+// ==================== VIEW 5: VENUE PLACEMENT ====================
+function renderVenueSimulation(activeSponsors = cachedActiveSponsors) {
+    const container = el('simPanelVenue');
+    if (!container || !selectedEvent) return;
+    const cfg = selectedEvent.config || {};
+    const lokasi = [cfg.nama_kolam || '', [selectedEvent.kota, selectedEvent.provinsi].filter(Boolean).join(', ')]
+        .filter(Boolean)
+        .join(' - ') || 'Lokasi belum dikonfirmasi';
+    const jadwal = formatDateId(selectedEvent.start_date || selectedEvent.event_date || selectedEvent.tanggal);
+
+    renderVenuePlacementPanel({
+        container,
+        mode: 'admin',
+        eventMeta: {
+            event_name: selectedEvent.event_name || 'EVENT TANPA NAMA',
+            lokasi,
+            jadwal
+        },
+        sponsors: activeSponsors,
+        venueConfig,
+        supabaseClient,
+        storageBucket: 'sponsor-ads',
+        storagePrefix: 'venue-placement',
+        onConfigChange: (nextCfg) => {
+            venueConfig = normalizeVenueConfig(nextCfg);
+        }
+    });
 }

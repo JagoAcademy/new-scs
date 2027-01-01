@@ -1,4 +1,9 @@
 import { supabaseClient } from '../src/supabase.js';
+import {
+    createDefaultVenueConfig,
+    normalizeVenueConfig,
+    renderVenuePlacementPanel
+} from './venue-placement.js';
 
 let selectedEvent = null;
 let allRegistrations = [];
@@ -25,6 +30,7 @@ let medalIndividuList = [];
 // State Live Result
 let resultSelectedEventNumber = 'ALL';
 let cachedBuiltEvents = [];
+let venueConfig = createDefaultVenueConfig();
 
 const ALL_TIERS_LIST = ['main', 'platinum', 'gold', 'silver', 'bronze'];
 const TIER_RANK = { all: 0, main: 1, platinum: 2, gold: 3, silver: 4, bronze: 5 };
@@ -32,7 +38,8 @@ const TAB_CONFIG = [
     { key: 'book', label: '📘 Buku Acara' },
     { key: 'handbook', label: '📖 Handbook' },
     { key: 'medal', label: '🏅 Medal Tally' },
-    { key: 'result', label: '⏱️ Live Result' }
+    { key: 'result', label: '⏱️ Live Result' },
+    { key: 'venue', label: '🏟️ Venue' }
 ];
 
 const el = (id) => document.getElementById(id);
@@ -1756,6 +1763,7 @@ function switchPreviewTab(tabName) {
     el('previewPanelHandbook').classList.toggle('hidden', activeViewTab !== 'handbook');
     el('previewPanelMedal').classList.toggle('hidden', activeViewTab !== 'medal');
     el('previewPanelResult').classList.toggle('hidden', activeViewTab !== 'result');
+    el('previewPanelVenue')?.classList.toggle('hidden', activeViewTab !== 'venue');
 }
 
 function showPreviewError(title, desc) {
@@ -1826,6 +1834,7 @@ async function initPreview() {
     allRegistrations = Array.isArray(payload.registrations) ? payload.registrations : [];
     savedHeatsOrder = Array.isArray(payload.heats_order) ? payload.heats_order : [];
     lanesMax = Number(payload.lanes_max) || 8;
+    venueConfig = normalizeVenueConfig(payload.venue || null);
     selectedHandbookClubKey = String(payload.handbook_default_club || '').trim().toUpperCase();
 
     clubLogoMap.clear();
@@ -1888,6 +1897,7 @@ async function initPreview() {
     renderHandbookPreview(allRegistrations, cachedBuiltEvents, activeSponsors);
     renderMedalPreview(allRegistrations, activeSponsors);
     renderResultPreview(cachedBuiltEvents, activeSponsors);
+    renderVenuePreview(activeSponsors);
 
     el('previewLoadingState').classList.add('hidden');
     el('previewMainContent').classList.remove('hidden');
@@ -2034,4 +2044,28 @@ function buildSimBookClosingFooterChunk(sponsors) {
     const mm = 18 + (mainRows * 16) + (otherRows * 13) + (mains.length > 0 && others.length > 0 ? 4 : 0);
 
     return { html, mm };
+}
+
+
+// ==================== VIEW 5: VENUE PLACEMENT ====================
+function renderVenuePreview(sponsors) {
+    const container = el('previewPanelVenue');
+    if (!container || !selectedEvent) return;
+    const cfg = selectedEvent.config || {};
+    const lokasi = [cfg.nama_kolam || '', [selectedEvent.kota, selectedEvent.provinsi].filter(Boolean).join(', ')]
+        .filter(Boolean)
+        .join(' - ') || 'Lokasi belum dikonfirmasi';
+    const jadwal = formatDateId(selectedEvent.start_date || selectedEvent.event_date || selectedEvent.tanggal);
+
+    renderVenuePlacementPanel({
+        container,
+        mode: 'preview',
+        eventMeta: {
+            event_name: selectedEvent.event_name || 'EVENT TANPA NAMA',
+            lokasi,
+            jadwal
+        },
+        sponsors,
+        venueConfig
+    });
 }
