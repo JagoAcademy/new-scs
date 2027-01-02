@@ -93,7 +93,7 @@ async function uploadStoreImage(file, prefix = 'store') {
     const path = `${prefix}_${currentEventId}_${Date.now()}_${Math.floor(Math.random() * 1000)}.jpg`;
     const { error } = await supabaseClient.storage
         .from('bukti-transaksi')
-        .upload(path, compressed, { upsert: true });
+        .upload(path, compressed, { upsert: false });
     if (error) throw error;
     const { data } = supabaseClient.storage.from('bukti-transaksi').getPublicUrl(path);
     return data.publicUrl;
