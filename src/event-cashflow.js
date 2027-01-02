@@ -10,6 +10,588 @@ let allRegistrations = [];
 let clubSummaries = [];
 let expandedClubKeys = new Set();
 let totalRegistrasiLunasRp = 0;
+let totalRefundRp = 0;
+let unlinkedRefundRp = 0;
+let refundSummariesByRegId = new Map();
+let expandedRefundRegIds = new Set();
+let currentRefundModalReg = null;
+const REFUND_TAG_RE = /\[REFUND_REG:([^\]]+)\]/i;
+
+function getTodayLocalIso() {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+}
+
+function extractRefundRegId(item) {
+    const m = String(item?.keterangan || '').match(REFUND_TAG_RE);
+    return m ? m[1].trim() : null;
+}
+
+function stripRefundTag(text) {
+    return String(text || '').replace(REFUND_TAG_RE, '').trim();
+}
+
+function getRegRefundInfo(regId) {
+    return refundSummariesByRegId.get(String(regId)) || { totalRefund: 0, entries: [] };
+}
+
+function getLunasRegistrations() {
+    return allRegistrations
+        .filter((r) => String(r.status_pembayaran || '').trim() === 'Lunas')
+        .sort((a, b) => {
+            const nameCmp = String(a.nama_peserta || '').localeCompare(String(b.nama_peserta || ''), 'id', { sensitivity: 'base' });
+            if (nameCmp !== 0) return nameCmp;
+            return String(a.klub_asal || '').localeCompare(String(b.klub_asal || ''), 'id', { sensitivity: 'base' });
+        });
+}
+
+function computeRefundIndex() {
+    refundSummariesByRegId = new Map();
+    totalRefundRp = 0;
+    unlinkedRefundRp = 0;
+
+    const lunasIdSet = new Set(getLunasRegistrations().map((r) => String(r.id)));
+
+    (allCashflows || []).forEach((item) => {
+        if (String(item.tipe || '').trim() !== 'KELUAR') return;
+        const nominal = Number(item.nominal) || 0;
+        const linkedId = extractRefundRegId(item);
+        const isRefundCat = String(item.kategori || '').trim().toLowerCase() === 'refund peserta';
+
+        if (linkedId) {
+            const key = String(linkedId);
+            if (!refundSummariesByRegId.has(key)) {
+                refundSummariesByRegId.set(key, { totalRefund: 0, entries: [] });
+            }
+            const bucket = refundSummariesByRegId.get(key);
+            bucket.totalRefund += nominal;
+            bucket.entries.push(item);
+            totalRefundRp += nominal;
+            if (!lunasIdSet.has(key)) {
+                unlinkedRefundRp += nominal;
+            }
+        } else if (isRefundCat) {
+            totalRefundRp += nominal;
+            unlinkedRefundRp += nominal;
+        }
+    });
+}
+
+function getRefundStatusInfo(biaya, refundedRp) {
+    if (refundedRp <= 0) {
+        return {
+            key: 'BELUM',
+            label: 'Belum Refund',
+            badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600">Belum Refund</span>`
+        };
+    }
+    if (biaya <= 0 || refundedRp > biaya) {
+        return {
+            key: 'FULL',
+            label: 'Over Refund',
+            badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">Over Refund</span>`
+        };
+    }
+    if (refundedRp >= biaya) {
+        return {
+            key: 'FULL',
+            label: 'Sudah Refund',
+            badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">Sudah Refund</span>`
+        };
+    }
+    return {
+        key: 'SEBAGIAN',
+        label: 'Refund Sebagian',
+        badgeHtml: `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">Refund Sebagian</span>`
+    };
+}
+
+function populateRefundClubFilter() {
+    const sel = document.getElementById('filterRefundClub');
+    if (!sel) return;
+    const prevVal = sel.value || 'ALL';
+    const clubs = new Set();
+    getLunasRegistrations().forEach((r) => {
+        clubs.add(String(r.klub_asal || '').trim() || 'Tanpa Nama Klub');
+    });
+    const sorted = Array.from(clubs).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+
+    sel.innerHTML = `<option value="ALL">Semua Klub (${sorted.length})</option>` +
+        sorted.map((club) => `<option value="${escapeHtml(club)}">${escapeHtml(club)}</option>`).join('');
+
+    if (prevVal === 'ALL' || sorted.includes(prevVal)) {
+        sel.value = prevVal;
+    } else {
+        sel.value = 'ALL';
+    }
+}
+
+function getFilteredRefundRegistrations() {
+    const statusFilter = document.getElementById('filterRefundStatus')?.value || 'ALL';
+    const clubFilter = document.getElementById('filterRefundClub')?.value || 'ALL';
+    const keyword = (document.getElementById('searchRefundName')?.value || '').toLowerCase().trim();
+
+    return getLunasRegistrations().filter((r) => {
+        const biaya = Number(r.total_biaya) || 0;
+        const rf = getRegRefundInfo(r.id);
+        const stKey = getRefundStatusInfo(biaya, rf.totalRefund).key;
+        const klub = String(r.klub_asal || '').trim() || 'Tanpa Nama Klub';
+
+        if (statusFilter === 'BELUM' && stKey !== 'BELUM') return false;
+        if (statusFilter === 'SUDAH_ADA' && rf.totalRefund <= 0) return false;
+        if (statusFilter === 'SEBAGIAN' && stKey !== 'SEBAGIAN') return false;
+        if (statusFilter === 'FULL' && stKey !== 'FULL') return false;
+        if (clubFilter !== 'ALL' && klub !== clubFilter) return false;
+
+        if (keyword) {
+            const matchName = String(r.nama_peserta || '').toLowerCase().includes(keyword);
+            const matchClub = klub.toLowerCase().includes(keyword);
+            const matchF1 = String(r.f1_id || '').toLowerCase().includes(keyword);
+            if (!matchName && !matchClub && !matchF1) return false;
+        }
+        return true;
+    });
+}
+
+window.toggleRefundDetail = function(encodedRegId) {
+    const regId = decodeURIComponent(encodedRegId);
+    if (expandedRefundRegIds.has(regId)) {
+        expandedRefundRegIds.delete(regId);
+    } else {
+        expandedRefundRegIds.add(regId);
+    }
+    renderRefundLunasTable();
+};
+
+function renderRefundLunasTable() {
+    const tbody = document.getElementById('refundLunasTableBody');
+    const tfoot = document.getElementById('refundLunasTableFoot');
+    const badge = document.getElementById('refundSummaryBadge');
+    if (!tbody || !tfoot) return;
+
+    const allLunas = getLunasRegistrations();
+    let globalBiayaLunas = 0;
+    let globalLinkedRefund = 0;
+    let globalCountFull = 0;
+    let globalCountPartial = 0;
+
+    allLunas.forEach((r) => {
+        const biaya = Number(r.total_biaya) || 0;
+        const rf = getRegRefundInfo(r.id);
+        const stKey = getRefundStatusInfo(biaya, rf.totalRefund).key;
+        globalBiayaLunas += biaya;
+        globalLinkedRefund += rf.totalRefund;
+        if (stKey === 'FULL') globalCountFull++;
+        if (stKey === 'SEBAGIAN') globalCountPartial++;
+    });
+
+    const lunasRpEl = document.getElementById('refundStatTotalLunasRp');
+    const lunasSubEl = document.getElementById('refundStatTotalLunasSub');
+    const refundRpEl = document.getElementById('refundStatTotalRefundRp');
+    const refundSubEl = document.getElementById('refundStatTotalRefundSub');
+    const netRpEl = document.getElementById('refundStatNetLunasRp');
+    const netSubEl = document.getElementById('refundStatNetLunasSub');
+
+    if (lunasRpEl) lunasRpEl.innerText = formatRupiah(globalBiayaLunas);
+    if (lunasSubEl) lunasSubEl.innerText = `${allLunas.length} registrasi lunas`;
+    if (refundRpEl) refundRpEl.innerText = formatRupiah(totalRefundRp);
+    if (refundSubEl) {
+        let sub = `${globalCountFull} full • ${globalCountPartial} sebagian`;
+        if (unlinkedRefundRp > 0) sub += ` (+ ${formatRupiah(unlinkedRefundRp)} tanpa tautan nama)`;
+        refundSubEl.innerText = sub;
+    }
+    if (netRpEl) netRpEl.innerText = formatRupiah(globalBiayaLunas - totalRefundRp);
+    if (netSubEl) netSubEl.innerText = `Lunas (${formatRupiah(globalBiayaLunas)}) - Refund`;
+
+    const filtered = getFilteredRefundRegistrations();
+    if (badge) badge.innerText = `${filtered.length} Nama`;
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-slate-400 font-bold">Belum ada peserta berstatus Lunas yang sesuai filter.</td></tr>`;
+        tfoot.innerHTML = '';
+        return;
+    }
+
+    let sumBiaya = 0;
+    let sumRefund = 0;
+    let sumNet = 0;
+    let countFull = 0;
+    let countPartial = 0;
+
+    let html = '';
+    filtered.forEach((r, idx) => {
+        const biaya = Number(r.total_biaya) || 0;
+        const rf = getRegRefundInfo(r.id);
+        const refunded = rf.totalRefund;
+        const sisa = Math.max(0, biaya - refunded);
+        const net = biaya - refunded;
+        const stInfo = getRefundStatusInfo(biaya, refunded);
+        const klub = String(r.klub_asal || '').trim() || 'Tanpa Nama Klub';
+        const nomorList = formatNomorLombaList(r.nomor_lomba);
+        const safeId = encodeKeySafe(String(r.id));
+        const hasHistory = rf.entries.length > 0;
+        const isExpanded = expandedRefundRegIds.has(String(r.id));
+
+        sumBiaya += biaya;
+        sumRefund += refunded;
+        sumNet += net;
+        if (stInfo.key === 'FULL') countFull++;
+        if (stInfo.key === 'SEBAGIAN') countPartial++;
+
+        const histBtnHtml = hasHistory
+            ? `<button type="button" onclick="window.toggleRefundDetail('${safeId}')" class="mt-1 inline-block text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30 px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-800 cursor-pointer">${isExpanded ? 'Tutup Log ▲' : `Log (${rf.entries.length}) ▾`}</button>`
+            : '';
+
+        let actionParts = [];
+        if (isEventMaker && sisa > 0) {
+            actionParts.push(`<button type="button" onclick="window.openRefundModal('${safeId}')" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black transition cursor-pointer">💸 Refund</button>`);
+        } else if (sisa <= 0 && refunded > 0) {
+            actionParts.push(`<span class="inline-block px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300 text-[10px] font-black border border-rose-200 dark:border-rose-800">Selesai</span>`);
+        } else if (!isEventMaker && !hasHistory) {
+            actionParts.push(`<span class="text-[11px] text-slate-400">${biaya <= 0 ? 'Rp 0' : 'Read-only'}</span>`);
+        } else if (biaya <= 0 && !hasHistory) {
+            actionParts.push(`<span class="text-[11px] text-slate-400">Rp 0</span>`);
+        }
+        if (hasHistory) {
+            actionParts.push(`<button type="button" onclick="window.copyRefundWa('${safeId}')" class="px-2 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-black cursor-pointer" title="Salin konfirmasi WA">📋 WA</button>`);
+        }
+
+        html += `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors">
+                <td class="p-4 text-xs font-mono font-bold text-slate-400">${idx + 1}</td>
+                <td class="p-4">
+                    <div class="text-xs font-black text-slate-800 dark:text-slate-100 uppercase">${escapeHtml(r.nama_peserta)}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300">${escapeHtml(r.f1_id || 'TAMU')}</span>
+                        ${histBtnHtml}
+                    </div>
+                </td>
+                <td class="p-4 text-xs font-bold text-slate-700 dark:text-slate-200">${escapeHtml(klub)}</td>
+                <td class="p-4 whitespace-normal max-w-[220px]">
+                    <div class="text-[11px] font-bold text-slate-700 dark:text-slate-200">${escapeHtml(r.kelompok_umur || '-')} • ${escapeHtml(r.gender || '-')}</div>
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">${escapeHtml(nomorList)}</div>
+                </td>
+                <td class="p-4 text-right font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">${formatRupiah(biaya)}</td>
+                <td class="p-4 text-right font-mono text-xs font-black ${refunded > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}">${refunded > 0 ? '-' : ''}${formatRupiah(refunded)}</td>
+                <td class="p-4 text-right font-mono text-xs font-black ${net < 0 ? 'text-purple-600 dark:text-purple-400' : 'text-slate-800 dark:text-slate-100'}">${formatRupiah(net)}</td>
+                <td class="p-4 text-center">${stInfo.badgeHtml}</td>
+                <td class="p-4 text-center">
+                    <div class="flex items-center justify-center gap-1.5">${actionParts.join('')}</div>
+                </td>
+            </tr>
+        `;
+
+        if (isExpanded && hasHistory) {
+            const logRowsHtml = rf.entries.map((entry) => {
+                const cleanKet = stripRefundTag(entry.keterangan);
+                const buktiHtml = entry.bukti_url
+                    ? `<a href="${escapeHtml(entry.bukti_url)}" target="_blank" class="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 rounded text-[10px] font-bold hover:bg-blue-600 hover:text-white transition">📄 Bukti</a>`
+                    : `<span class="text-[10px] text-slate-400">-</span>`;
+                const safeEntryId = escapeHtml(String(entry.id));
+                const aksiEntry = isEventMaker
+                    ? `<td class="py-2 px-3 text-center space-x-1">
+                            <button type="button" onclick="window.editCashflow('${safeEntryId}')" class="px-2 py-0.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 rounded text-[10px] font-bold cursor-pointer">✏️</button>
+                            <button type="button" onclick="window.deleteCashflow('${safeEntryId}')" class="px-2 py-0.5 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 rounded text-[10px] font-bold cursor-pointer">🗑️</button>
+                       </td>`
+                    : '';
+                return `
+                    <tr class="border-b border-slate-200/60 dark:border-slate-700/60 last:border-0 text-[11px]">
+                        <td class="py-2 px-3 font-mono font-bold text-slate-600 dark:text-slate-300">${escapeHtml(entry.tanggal)}</td>
+                        <td class="py-2 px-3 text-slate-700 dark:text-slate-200 whitespace-normal max-w-md">${escapeHtml(cleanKet)}</td>
+                        <td class="py-2 px-3 text-slate-600 dark:text-slate-300 font-bold">${escapeHtml(entry.metode || '-')}</td>
+                        <td class="py-2 px-3 text-center">${buktiHtml}</td>
+                        <td class="py-2 px-3 text-right font-mono font-black text-rose-600 dark:text-rose-400">-${formatRupiah(entry.nominal)}</td>
+                        ${aksiEntry}
+                    </tr>
+                `;
+            }).join('');
+
+            html += `
+                <tr class="bg-rose-50/40 dark:bg-slate-900/60">
+                    <td colspan="9" class="p-3 sm:p-4">
+                        <div class="text-[10px] font-black uppercase tracking-wider text-rose-700 dark:text-rose-300 mb-2">
+                            Riwayat Transaksi Refund — ${escapeHtml(r.nama_peserta)} (${rf.entries.length} transaksi)
+                        </div>
+                        <div class="rounded-xl border border-rose-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-x-auto">
+                            <table class="w-full text-left">
+                                <thead class="bg-slate-100/80 dark:bg-slate-900/70 text-[10px] uppercase tracking-wider text-slate-500">
+                                    <tr>
+                                        <th class="py-2 px-3 font-bold">Tanggal</th>
+                                        <th class="py-2 px-3 font-bold">Keterangan</th>
+                                        <th class="py-2 px-3 font-bold">Metode</th>
+                                        <th class="py-2 px-3 font-bold text-center">Bukti</th>
+                                        <th class="py-2 px-3 font-bold text-right">Nominal</th>
+                                        ${isEventMaker ? '<th class="py-2 px-3 font-bold text-center">Aksi</th>' : ''}
+                                    </tr>
+                                </thead>
+                                <tbody>${logRowsHtml}</tbody>
+                            </table>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+    });
+
+    tbody.innerHTML = html;
+    tfoot.innerHTML = `
+        <tr>
+            <td colspan="4" class="p-4 text-slate-700 dark:text-slate-200 uppercase tracking-wider">Total (${filtered.length} Nama Lunas)</td>
+            <td class="p-4 text-right font-mono text-xs text-emerald-600 dark:text-emerald-400">${formatRupiah(sumBiaya)}</td>
+            <td class="p-4 text-right font-mono text-xs text-rose-600 dark:text-rose-400">${sumRefund > 0 ? '-' : ''}${formatRupiah(sumRefund)}</td>
+            <td class="p-4 text-right font-mono text-xs text-slate-900 dark:text-white">${formatRupiah(sumNet)}</td>
+            <td colspan="2" class="p-4 text-center text-[11px] text-slate-600 dark:text-slate-300">${countFull} Full • ${countPartial} Sebagian</td>
+        </tr>
+    `;
+}
+
+window.openRefundModal = function(encodedRegId) {
+    if (!isEventMaker) {
+        alert("Hanya pembuat event (Event Maker) yang dapat memproses refund.");
+        return;
+    }
+    const regId = decodeURIComponent(encodedRegId);
+    const reg = allRegistrations.find((r) => String(r.id) === String(regId));
+    if (!reg || String(reg.status_pembayaran || '').trim() !== 'Lunas') {
+        alert("Data pendaftaran berstatus Lunas tidak ditemukan.");
+        return;
+    }
+
+    const biaya = Number(reg.total_biaya) || 0;
+    const rf = getRegRefundInfo(reg.id);
+    const sisa = Math.max(0, biaya - rf.totalRefund);
+    if (sisa <= 0) {
+        alert("Pendaftaran ini sudah direfund penuh (sisa Rp 0).");
+        return;
+    }
+
+    currentRefundModalReg = { reg, biaya, refunded: rf.totalRefund, sisa };
+
+    document.getElementById('refundRegId').value = reg.id;
+    document.getElementById('refundInfoNama').innerText = reg.nama_peserta || '-';
+    document.getElementById('refundInfoMeta').innerText = `${reg.klub_asal || 'Tanpa Nama Klub'} • ID: ${reg.f1_id || 'TAMU'} • ${reg.kelompok_umur || '-'} (${reg.gender || '-'})`;
+    document.getElementById('refundInfoBiaya').innerText = formatRupiah(biaya);
+    document.getElementById('refundInfoSudah').innerText = formatRupiah(rf.totalRefund);
+    document.getElementById('refundInfoSisa').innerText = formatRupiah(sisa);
+    document.getElementById('refundTanggal').value = getTodayLocalIso();
+    document.getElementById('refundMetode').value = 'Transfer Bank';
+
+    const nomInput = document.getElementById('refundNominal');
+    nomInput.value = sisa;
+    nomInput.max = sisa;
+    document.getElementById('refundNominalHint').innerText = `Maksimal refund: ${formatRupiah(sisa)}`;
+    document.getElementById('refundRekening').value = '';
+    document.getElementById('refundAlasan').value = '';
+    document.getElementById('refundBuktiFile').value = '';
+
+    document.getElementById('refundModal').classList.remove('hidden');
+};
+
+function closeRefundModal() {
+    document.getElementById('refundModal')?.classList.add('hidden');
+    currentRefundModalReg = null;
+}
+
+function setupRefundModalEvents() {
+    const modal = document.getElementById('refundModal');
+    const form = document.getElementById('formRefund');
+    if (!modal || !form) return;
+
+    document.getElementById('btnCloseRefundModal')?.addEventListener('click', closeRefundModal);
+    document.getElementById('btnCancelRefundModal')?.addEventListener('click', closeRefundModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeRefundModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            closeRefundModal();
+        }
+    });
+
+    document.getElementById('btnRefundPresetFull')?.addEventListener('click', () => {
+        if (!currentRefundModalReg) return;
+        document.getElementById('refundNominal').value = currentRefundModalReg.sisa;
+    });
+
+    document.getElementById('btnRefundPresetHalf')?.addEventListener('click', () => {
+        if (!currentRefundModalReg) return;
+        document.getElementById('refundNominal').value = Math.max(1, Math.round(currentRefundModalReg.sisa / 2));
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!isEventMaker) {
+            alert("Hanya pembuat event yang dapat menyimpan refund.");
+            return;
+        }
+        if (!currentRefundModalReg) return;
+
+        const { reg, sisa } = currentRefundModalReg;
+        const tanggal = document.getElementById('refundTanggal').value;
+        const metode = document.getElementById('refundMetode').value;
+        const nominal = parseFloat(document.getElementById('refundNominal').value);
+        const rekening = document.getElementById('refundRekening').value.trim();
+        const alasan = document.getElementById('refundAlasan').value.trim();
+        const fileInput = document.getElementById('refundBuktiFile').files[0];
+
+        if (!tanggal || !alasan || isNaN(nominal) || nominal <= 0) {
+            alert("Lengkapi tanggal, nominal valid, dan alasan refund.");
+            return;
+        }
+        if (nominal > sisa) {
+            alert(`Nominal refund melebihi sisa yang bisa direfund (${formatRupiah(sisa)}).`);
+            return;
+        }
+        if (fileInput && fileInput.size > 2 * 1024 * 1024) {
+            alert("Ukuran file bukti maksimal 2MB.");
+            return;
+        }
+
+        const btnSubmit = document.getElementById('btnSubmitRefund');
+        btnSubmit.disabled = true;
+        btnSubmit.innerText = '⏳ Menyimpan...';
+
+        try {
+            let buktiUrl = null;
+            if (fileInput) {
+                const fileExt = (fileInput.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                const safeRegPart = String(reg.id).replace(/[^a-zA-Z0-9_-]/g, '');
+                const fileName = `refund_${currentEventId}_${safeRegPart}_${Date.now()}.${fileExt}`;
+                const { error: upErr } = await supabaseClient.storage.from('bukti-transaksi').upload(fileName, fileInput);
+                if (upErr) throw upErr;
+                const { data: urlData } = supabaseClient.storage.from('bukti-transaksi').getPublicUrl(fileName);
+                buktiUrl = urlData.publicUrl;
+            }
+
+            const klub = String(reg.klub_asal || '').trim() || 'Tanpa Nama Klub';
+            const parts = [`[REFUND_REG:${reg.id}] Refund ${reg.nama_peserta} (${klub})`];
+            if (rekening) parts.push(`Tujuan: ${rekening}`);
+            parts.push(`Alasan: ${alasan}`);
+
+            const payload = {
+                event_id: currentEventId,
+                tanggal,
+                tipe: 'KELUAR',
+                kategori: 'Refund Peserta',
+                keterangan: parts.join(' | '),
+                nominal,
+                metode,
+                bukti_url: buktiUrl,
+                created_by: currentUserId
+            };
+
+            const { error: insErr } = await supabaseClient
+                .from('event_cashflows')
+                .insert([payload]);
+            if (insErr) throw insErr;
+
+            expandedRefundRegIds.add(String(reg.id));
+            closeRefundModal();
+            await loadCashflows();
+            alert(`Refund ${formatRupiah(nominal)} untuk ${reg.nama_peserta} berhasil dicatat.`);
+        } catch (err) {
+            alert("Gagal menyimpan refund: " + err.message);
+        } finally {
+            btnSubmit.disabled = false;
+            btnSubmit.innerText = '💾 Simpan Refund';
+        }
+    });
+}
+
+window.copyRefundWa = async function(encodedRegId) {
+    const regId = decodeURIComponent(encodedRegId);
+    const reg = allRegistrations.find((r) => String(r.id) === String(regId));
+    if (!reg) return;
+
+    const biaya = Number(reg.total_biaya) || 0;
+    const rf = getRegRefundInfo(reg.id);
+    const stInfo = getRefundStatusInfo(biaya, rf.totalRefund);
+    const issuerName = (document.getElementById('invoiceCustomIssuer')?.value || '').trim() || `Panitia ${eventTitle || 'Event'}`;
+
+    const lines = [
+        `*KONFIRMASI REFUND PESERTA*`,
+        `Event: *${eventTitle}*`,
+        `Nama Atlet: *${reg.nama_peserta}* (ID: ${reg.f1_id || 'TAMU'})`,
+        `Klub: ${reg.klub_asal || 'Tanpa Nama Klub'}`,
+        `KU / Gender: ${reg.kelompok_umur || '-'} • ${reg.gender || '-'}`,
+        `Nomor Lomba: ${formatNomorLombaList(reg.nomor_lomba)}`,
+        ``,
+        `• Biaya Lunas: ${formatRupiah(biaya)}`,
+        `• Total Refund: *${formatRupiah(rf.totalRefund)}*`,
+        `• Sisa Bersih: ${formatRupiah(biaya - rf.totalRefund)}`,
+        `• Status: ${stInfo.label}`
+    ];
+
+    if (rf.entries.length > 0) {
+        lines.push(``);
+        lines.push(`*Rincian Transaksi Refund:*`);
+        rf.entries.forEach((entry, i) => {
+            lines.push(`${i + 1}. ${entry.tanggal} — ${formatRupiah(entry.nominal)} (${entry.metode || '-'}) | ${stripRefundTag(entry.keterangan)}`);
+        });
+    }
+
+    lines.push(``);
+    lines.push(`Salam,\n${issuerName}`);
+
+    const ok = await copyTextToClipboard(lines.join('\n'));
+    if (ok) {
+        alert(`Konfirmasi refund "${reg.nama_peserta}" berhasil disalin untuk WhatsApp.`);
+    } else {
+        alert('Gagal menyalin otomatis ke clipboard.');
+    }
+};
+
+function setupExportRefundExcel() {
+    const btn = document.getElementById('btnExportRefundExcel');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+        const list = getLunasRegistrations();
+        if (list.length === 0) {
+            alert('Belum ada peserta berstatus Lunas untuk di-export.');
+            return;
+        }
+        const wb = XLSX.utils.book_new();
+        const refundRows = list.map((r, idx) => {
+            const biaya = Number(r.total_biaya) || 0;
+            const rf = getRegRefundInfo(r.id);
+            const st = getRefundStatusInfo(biaya, rf.totalRefund).label;
+            return {
+                'No': idx + 1,
+                'Nama Atlet': r.nama_peserta || '-',
+                'F1 ID': r.f1_id || 'TAMU',
+                'Klub': r.klub_asal || 'Tanpa Nama Klub',
+                'KU': r.kelompok_umur || '-',
+                'Gender': r.gender || '-',
+                'Nomor Lomba': formatNomorLombaList(r.nomor_lomba),
+                'Biaya Lunas (Rp)': biaya,
+                'Total Refund (Rp)': rf.totalRefund,
+                'Sisa Bersih (Rp)': biaya - rf.totalRefund,
+                'Status Refund': st,
+                'Jml Transaksi Refund': rf.entries.length,
+                'Rincian Refund': rf.entries.map((e) => `${e.tanggal} ${formatRupiah(e.nominal)} (${e.metode || '-'}): ${stripRefundTag(e.keterangan)}`).join(' || ') || '-'
+            };
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(refundRows), 'Refund_Per_Nama_Lunas');
+
+        const logRows = (allCashflows || [])
+            .filter((item) => item.tipe === 'KELUAR' && (extractRefundRegId(item) || String(item.kategori || '').trim().toLowerCase() === 'refund peserta'))
+            .map((item, idx) => ({
+                'No': idx + 1,
+                'Tanggal': item.tanggal,
+                'ID Registrasi': extractRefundRegId(item) || '-',
+                'Keterangan': stripRefundTag(item.keterangan),
+                'Metode': item.metode || '-',
+                'Nominal Refund (Rp)': Number(item.nominal) || 0,
+                'Link Bukti': item.bukti_url || '-'
+            }));
+        if (logRows.length > 0) {
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows), 'Log_Transaksi_Refund');
+        }
+
+        const safeTitle = (eventTitle || `Event_${currentEventId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+        XLSX.writeFile(wb, `Refund_Lunas_${safeTitle}.xlsx`);
+    });
+}
 
 // State Modal Nota / Invoice
 let invoiceModalContext = {
@@ -378,6 +960,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('filterClubRevenueStatus').addEventListener('change', renderClubRevenueTable);
         document.getElementById('searchClubRevenue').addEventListener('input', renderClubRevenueTable);
 
+        // Setup Filter, Search, Modal & Export Refund Per Nama (Status Lunas)
+        document.getElementById('filterRefundStatus')?.addEventListener('change', renderRefundLunasTable);
+        document.getElementById('filterRefundClub')?.addEventListener('change', renderRefundLunasTable);
+        document.getElementById('searchRefundName')?.addEventListener('input', renderRefundLunasTable);
+        setupRefundModalEvents();
+        setupExportRefundExcel();
+
         // Setup Modal Nota / Invoice
         setupInvoiceModalEvents();
 
@@ -412,8 +1001,11 @@ async function loadRegistrationAnalytics() {
 
         allRegistrations = data || [];
         computeQuotaAndClubStats();
+        computeRefundIndex();
         updateSummaryCards();
         renderClubRevenueTable();
+        populateRefundClubFilter();
+        renderRefundLunasTable();
     } catch (e) {
         console.error('Gagal memuat analitik pendaftaran:', e);
         if (tbodyClub) {
@@ -677,6 +1269,17 @@ function renderClubRevenueTable() {
             const athleteRowsHtml = c.registrations.map((r) => {
                 const stMeta = getRegistrationStatusMeta(r.status_pembayaran);
                 const nomorList = formatNomorLombaList(r.nomor_lomba);
+                const isLunasRow = String(r.status_pembayaran || '').trim() === 'Lunas';
+                const rf = getRegRefundInfo(r.id);
+                const biayaRow = Number(r.total_biaya) || 0;
+                const sisaRow = Math.max(0, biayaRow - rf.totalRefund);
+                const safeRegId = encodeKeySafe(String(r.id));
+                const refundTagHtml = rf.totalRefund > 0
+                    ? `<div class="mt-1 text-[9px] font-black text-rose-600 dark:text-rose-400">Refund: -${formatRupiah(rf.totalRefund)}</div>`
+                    : '';
+                const refundBtnHtml = (isEventMaker && isLunasRow && sisaRow > 0)
+                    ? `<button type="button" onclick="event.stopPropagation(); window.openRefundModal('${safeRegId}')" class="mt-1 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[9px] font-black cursor-pointer">💸 Refund</button>`
+                    : '';
 
                 return `
                     <tr class="border-b border-slate-200/60 dark:border-slate-700/60 last:border-0">
@@ -686,7 +1289,7 @@ function renderClubRevenueTable() {
                         </td>
                         <td class="py-2 px-3 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(r.kelompok_umur || '-')} • ${escapeHtml(r.gender || '-')}</td>
                         <td class="py-2 px-3 text-[11px] text-slate-600 dark:text-slate-300 whitespace-normal max-w-xs">${escapeHtml(nomorList)}</td>
-                        <td class="py-2 px-3 text-center">${stMeta.darkBadgeHtml}</td>
+                        <td class="py-2 px-3 text-center">${stMeta.darkBadgeHtml}${refundTagHtml}${refundBtnHtml}</td>
                         <td class="py-2 px-3 text-right font-mono text-xs font-black text-slate-700 dark:text-slate-200">${formatRupiah(r.total_biaya)}</td>
                     </tr>
                 `;
@@ -1338,7 +1941,11 @@ async function loadCashflows() {
         if (error) throw error;
 
         allCashflows = data || [];
+        computeRefundIndex();
         updateSummaryCards();
+        renderClubRevenueTable();
+        populateRefundClubFilter();
+        renderRefundLunasTable();
         renderCashflowTable();
     } catch (err) {
         tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500 font-bold">Gagal memuat data cashflow: ${escapeHtml(err.message)}</td></tr>`;
@@ -1368,7 +1975,9 @@ function updateSummaryCards() {
     }
 
     document.getElementById('statTotalKeluar').innerText = formatRupiah(totalKeluar);
-    document.getElementById('statJumlahTransaksi').innerText = `${allCashflows.length} transaksi tercatat`;
+    document.getElementById('statJumlahTransaksi').innerText = totalRefundRp > 0
+        ? `${allCashflows.length} transaksi • Termasuk Refund: ${formatRupiah(totalRefundRp)}`
+        : `${allCashflows.length} transaksi tercatat`;
 
     const saldoEl = document.getElementById('statSaldoBersih');
     saldoEl.innerText = formatRupiah(saldo);
@@ -1612,7 +2221,9 @@ function setupExportExcel() {
             { 'Komponen Cashflow': 'Pemasukan Manual (Input Cashflow)', 'Nominal (Rp)': totalMasukManual },
             { 'Komponen Cashflow': 'TOTAL PEMASUKAN', 'Nominal (Rp)': totalMasuk },
             { 'Komponen Cashflow': 'TOTAL PENGELUARAN', 'Nominal (Rp)': totalKeluar },
-            { 'Komponen Cashflow': 'SALDO AKHIR (NET)', 'Nominal (Rp)': saldoAkhir }
+            { 'Komponen Cashflow': 'SALDO AKHIR (NET)', 'Nominal (Rp)': saldoAkhir },
+            { 'Komponen Cashflow': 'Info: Total Refund Peserta (dalam Pengeluaran)', 'Nominal (Rp)': totalRefundRp },
+            { 'Komponen Cashflow': 'Info: Net Pendaftaran Lunas (Lunas - Refund)', 'Nominal (Rp)': totalRegistrasiLunasRp - totalRefundRp }
         ];
         const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
         XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan_Arus_Kas");
@@ -1661,6 +2272,28 @@ function setupExportExcel() {
             }));
             const wsDetail = XLSX.utils.json_to_sheet(athleteDetailRows);
             XLSX.utils.book_append_sheet(wb, wsDetail, "Detail_Register_Atlet");
+        }
+
+        const lunasExportRows = getLunasRegistrations().map((r, idx) => {
+            const biaya = Number(r.total_biaya) || 0;
+            const rf = getRegRefundInfo(r.id);
+            return {
+                'No': idx + 1,
+                'Nama Atlet': r.nama_peserta || '-',
+                'F1 ID': r.f1_id || 'TAMU',
+                'Klub': r.klub_asal || 'Tanpa Nama Klub',
+                'KU': r.kelompok_umur || '-',
+                'Gender': r.gender || '-',
+                'Nomor Lomba': formatNomorLombaList(r.nomor_lomba),
+                'Biaya Lunas (Rp)': biaya,
+                'Total Refund (Rp)': rf.totalRefund,
+                'Sisa Bersih (Rp)': biaya - rf.totalRefund,
+                'Status Refund': getRefundStatusInfo(biaya, rf.totalRefund).label
+            };
+        });
+        if (lunasExportRows.length > 0) {
+            const wsRefund = XLSX.utils.json_to_sheet(lunasExportRows);
+            XLSX.utils.book_append_sheet(wb, wsRefund, "Refund_Per_Nama_Lunas");
         }
 
         const safeTitle = (eventTitle || `Event_${currentEventId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
