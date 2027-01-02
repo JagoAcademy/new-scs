@@ -1641,6 +1641,46 @@ function buildGodRegDedupKey(r) {
     return `GUEST|${nama}|${klub}|${dob}|${ku}|${gender}|${nomorKey}`;
 }
 
+function getPaymentStatusRank(status) {
+    const s = String(status ?? '').trim().toLowerCase();
+    if (!s) return 0;
+    if (s === 'lunas' || s === 'paid' || s === 'approved' || s === 'verified') return 3;
+    if (s.includes('menunggu') || s.includes('konfirmasi') || s.includes('pending') || s.includes('review')) return 2;
+    if (s.includes('belum') || s.includes('unpaid') || s.includes('tolak') || s.includes('reject') || s.includes('gagal')) return 1;
+    return 2;
+}
+
+function buildGodRegSyncPatch(srcRow, tgtRow) {
+    const patch = {};
+    const fields = [];
+
+    const srcStatus = String(srcRow?.status_pembayaran ?? '').trim();
+    const tgtStatus = String(tgtRow?.status_pembayaran ?? '').trim();
+    const srcRank = getPaymentStatusRank(srcStatus);
+    const tgtRank = getPaymentStatusRank(tgtStatus);
+    if (srcStatus && srcStatus !== tgtStatus && srcRank > tgtRank) {
+        patch.status_pembayaran = srcStatus;
+        fields.push('status');
+    }
+
+    const srcStruk = String(srcRow?.bukti_transfer_url ?? '').trim();
+    const tgtStruk = String(tgtRow?.bukti_transfer_url ?? '').trim();
+    const targetIsFinalWithStruk = tgtRank >= 3 && srcRank < tgtRank && Boolean(tgtStruk);
+    if (srcStruk && srcStruk !== tgtStruk && !targetIsFinalWithStruk) {
+        patch.bukti_transfer_url = srcStruk;
+        fields.push('struk');
+    }
+
+    const srcAkta = String(srcRow?.akta_url ?? '').trim();
+    const tgtAkta = String(tgtRow?.akta_url ?? '').trim();
+    if (srcAkta && srcAkta !== tgtAkta) {
+        patch.akta_url = srcAkta;
+        fields.push('akta');
+    }
+
+    return { patch, fields };
+}
+
 function countActiveJarak(configGaya) {
     if (!Array.isArray(configGaya)) return 0;
     return configGaya.reduce((sum, g) => {
@@ -1652,7 +1692,9 @@ function countActiveJarak(configGaya) {
 async function fetchAllRegsForImport(eventId, mode = 'full') {
     const cols = mode === 'dedup'
         ? 'id, f1_id, klub_asal, nama_peserta, tanggal_lahir, gender, kelompok_umur, nomor_lomba'
-        : 'id, f1_id, klub_asal, nama_peserta, tanggal_lahir, gender, kelompok_umur, nomor_lomba, akta_url, total_biaya, status_pembayaran, bukti_transfer_url, whatsapp_tamu, created_at';
+        : mode === 'sync'
+            ? 'id, f1_id, klub_asal, nama_peserta, tanggal_lahir, gender, kelompok_umur, nomor_lomba, akta_url, status_pembayaran, bukti_transfer_url'
+            : 'id, f1_id, klub_asal, nama_peserta, tanggal_lahir, gender, kelompok_umur, nomor_lomba, akta_url, total_biaya, status_pembayaran, bukti_transfer_url, whatsapp_tamu, created_at';
     const pageSize = 200;
     let lastId = null;
     let allRows = [];
@@ -1810,6 +1852,8 @@ window.openGodImportEventModal = async (targetEventId) => {
     document.getElementById('godImportCopyRegs').checked = true;
     const chkSkip = document.getElementById('godImportSkipDup');
     if (chkSkip) { chkSkip.disabled = false; chkSkip.checked = true; }
+    const chkSync = document.getElementById('godImportSyncDocs');
+    if (chkSync) { chkSync.disabled = false; chkSync.checked = false; }
     document.getElementById('godImportResetPayment').checked = false;
     document.getElementById('godImportReplaceRegs').checked = false;
 
@@ -1922,8 +1966,10 @@ window.executeGodImportEvent = async () => {
     const copyLomba = document.getElementById('godImportCopyLomba').checked;
     const copyRegs = document.getElementById('godImportCopyRegs').checked;
     const skipDup = document.getElementById('godImportSkipDup').checked;
+    const syncDocs = Boolean(document.getElementById('godImportSyncDocs')?.checked);
     const resetPayment = document.getElementById('godImportResetPayment').checked;
     const replaceRegs = document.getElementById('godImportReplaceRegs').checked;
+    const effectiveSyncDocs = copyRegs && skipDup && !replaceRegs && !resetPayment && syncDocs;
 
     if (!Number.isInteger(sourceId) || sourceId <= 0) {
         return alert('Pilih event sumber terlebih dahulu.');
@@ -1938,7 +1984,7 @@ window.executeGodImportEvent = async () => {
     const bagianList = [
         copyKu ? '• Blok KU (config_ku)' : null,
         copyLomba ? '• Nomor Lomba & Estafet (config_gaya & config_estafet)' : null,
-        copyRegs ? `• Data Peserta (event_registrations)${replaceRegs ? ' [REPLACE]' : (skipDup ? ' [Skip Duplikat]' : '')}${resetPayment ? ' [Reset ke Belum Bayar]' : ''}` : null
+        copyRegs ? `• Data Peserta (event_registrations)${replaceRegs ? ' [REPLACE]' : (skipDup ? (effectiveSyncDocs ? ' [Skip Duplikat + Sync Bayar/Akta/Struk]' : ' [Skip Duplikat]') : '')}${resetPayment ? ' [Reset ke Belum Bayar]' : ''}` : null
     ].filter(Boolean).join('\n');
 
     if (!confirm(`Salin data dari Event #${sourceId} ke:\n👉 ${targetName} (#${targetId} • ${targetSub}.f1swimming.com)\n\nYang disalin:\n${bagianList}\n\nIdentitas, banner, config, form origin & sertifikat tujuan TETAP aman.\n\nLanjutkan?`)) {
@@ -2008,6 +2054,11 @@ window.executeGodImportEvent = async () => {
 
         let insertedCount = 0;
         let skippedCount = 0;
+        let syncedCount = 0;
+        let syncedStatusCount = 0;
+        let syncedStrukCount = 0;
+        let syncedAktaCount = 0;
+        const syncUpdates = [];
 
         if (copyRegs) {
             let rowsToInsert = srcRegs;
@@ -2029,22 +2080,41 @@ window.executeGodImportEvent = async () => {
                     25
                 );
             } else if (skipDup && srcRegs.length > 0) {
-                currentStep = 'Cek duplikat tujuan';
-                setGodImportStatus(`Memeriksa duplikat di Event #${targetId}...`);
-                const existingRows = await fetchAllRegsForImport(targetId, 'dedup');
-                const existingCounts = new Map();
+                currentStep = effectiveSyncDocs ? 'Cek duplikat & diff sync' : 'Cek duplikat tujuan';
+                setGodImportStatus(`Memeriksa duplikat${effectiveSyncDocs ? ' & perubahan bayar/akta/struk' : ''} di Event #${targetId}...`);
+                const existingRows = await fetchAllRegsForImport(targetId, effectiveSyncDocs ? 'sync' : 'dedup');
+                const existingBuckets = new Map();
                 existingRows.forEach(row => {
                     const k = buildGodRegDedupKey(row);
-                    existingCounts.set(k, (existingCounts.get(k) || 0) + 1);
+                    if (!existingBuckets.has(k)) existingBuckets.set(k, []);
+                    existingBuckets.get(k).push(row);
                 });
 
                 rowsToInsert = [];
                 srcRegs.forEach(row => {
                     const k = buildGodRegDedupKey(row);
-                    const rem = existingCounts.get(k) || 0;
-                    if (rem > 0) {
-                        existingCounts.set(k, rem - 1);
-                        skippedCount++;
+                    const bucket = existingBuckets.get(k);
+                    if (bucket && bucket.length > 0) {
+                        if (effectiveSyncDocs) {
+                            let matchIdx = bucket.length > 1
+                                ? bucket.findIndex(t =>
+                                    String(t.status_pembayaran || '').trim() === String(row.status_pembayaran || '').trim() &&
+                                    String(t.bukti_transfer_url || '').trim() === String(row.bukti_transfer_url || '').trim() &&
+                                    String(t.akta_url || '').trim() === String(row.akta_url || '').trim()
+                                )
+                                : 0;
+                            if (matchIdx < 0) matchIdx = 0;
+                            const [targetRow] = bucket.splice(matchIdx, 1);
+                            const { patch, fields } = buildGodRegSyncPatch(row, targetRow);
+                            if (fields.length > 0) {
+                                syncUpdates.push({ id: targetRow.id, patch, fields });
+                            } else {
+                                skippedCount++;
+                            }
+                        } else {
+                            bucket.shift();
+                            skippedCount++;
+                        }
                     } else {
                         rowsToInsert.push(row);
                     }
@@ -2086,13 +2156,56 @@ window.executeGodImportEvent = async () => {
                 }
                 insertedCount += batch.length;
             }
+
+            if (effectiveSyncDocs && syncUpdates.length > 0) {
+                currentStep = 'Sync status bayar, akta & struk';
+                const syncBatchSize = 5;
+                const totalSyncBatch = Math.ceil(syncUpdates.length / syncBatchSize);
+                for (let i = 0; i < syncUpdates.length; i += syncBatchSize) {
+                    const chunk = syncUpdates.slice(i, i + syncBatchSize);
+                    const batchNo = Math.floor(i / syncBatchSize) + 1;
+                    setGodImportStatus(`Menyinkronkan bayar/akta/struk batch ${batchNo}/${totalSyncBatch} (${Math.min(i + syncBatchSize, syncUpdates.length)}/${syncUpdates.length})...`);
+                    const results = await Promise.allSettled(chunk.map(async (item) => {
+                        const { data: updatedRow, error: errSync } = await supabaseClient
+                            .from('event_registrations')
+                            .update(item.patch)
+                            .eq('event_id', targetId)
+                            .eq('id', item.id)
+                            .select('id');
+                        if (errSync) {
+                            throw new Error(`#${item.id}: ${errSync.message}`);
+                        }
+                        if (!updatedRow || updatedRow.length === 0) {
+                            throw new Error(`#${item.id}: 0 baris terubah (cek RLS policy UPDATE event_registrations)`);
+                        }
+                        return item;
+                    }));
+
+                    const firstFail = results.find(r => r.status === 'rejected');
+                    results.forEach(r => {
+                        if (r.status === 'fulfilled') {
+                            syncedCount++;
+                            if (r.value.fields.includes('status')) syncedStatusCount++;
+                            if (r.value.fields.includes('struk')) syncedStrukCount++;
+                            if (r.value.fields.includes('akta')) syncedAktaCount++;
+                        }
+                    });
+                    if (firstFail) {
+                        throw new Error(`Gagal sync batch ${batchNo} (${syncedCount} baris sebelumnya sudah tersync): ${firstFail.reason?.message || firstFail.reason}`);
+                    }
+                }
+            }
         }
 
         const ringkasan = [
             `✅ Import selesai dari Event #${sourceId} ke ${targetName} (#${targetId})`,
             copyKu ? `• Blok KU: tersalin (${Array.isArray(srcEvent.config_ku) ? srcEvent.config_ku.length : 0})` : null,
             copyLomba ? `• Nomor Lomba: tersalin (${Array.isArray(srcEvent.config_gaya) ? srcEvent.config_gaya.length : 0} gaya, ${Array.isArray(srcEvent.config_estafet) ? srcEvent.config_estafet.length : 0} estafet)` : null,
-            copyRegs ? `• Peserta: ${replaceRegs ? `${deletedCount} lama dihapus, ` : ''}${insertedCount} ditambahkan, ${skippedCount} dilewati (duplikat)` : null
+            copyRegs ? (
+                effectiveSyncDocs
+                    ? `• Peserta: ${insertedCount} ditambahkan, ${syncedCount} di-sync (Status: ${syncedStatusCount}, Struk: ${syncedStrukCount}, Akta: ${syncedAktaCount}), ${skippedCount} dilewati (sudah sama)`
+                    : `• Peserta: ${replaceRegs ? `${deletedCount} lama dihapus, ` : ''}${insertedCount} ditambahkan, ${skippedCount} dilewati (duplikat)`
+            ) : null
         ].filter(Boolean).join('\n');
 
         setGodImportStatus(ringkasan, 'ok');
@@ -2119,6 +2232,19 @@ function bindGodImportUiToggles() {
     const regOpts = document.getElementById('godImportRegOptions');
     const chkReplace = document.getElementById('godImportReplaceRegs');
     const chkSkipDup = document.getElementById('godImportSkipDup');
+    const chkSyncDocs = document.getElementById('godImportSyncDocs');
+    const chkResetPay = document.getElementById('godImportResetPayment');
+
+    const syncUiState = () => {
+        if (!chkSyncDocs) return;
+        const blocked = Boolean(chkReplace?.checked || chkResetPay?.checked);
+        if (blocked || (chkSkipDup && !chkSkipDup.checked)) {
+            chkSyncDocs.checked = false;
+            chkSyncDocs.disabled = true;
+        } else {
+            chkSyncDocs.disabled = false;
+        }
+    };
 
     if (chkCopyRegs && regOpts && !chkCopyRegs.dataset.bound) {
         chkCopyRegs.dataset.bound = '1';
@@ -2136,8 +2262,18 @@ function bindGodImportUiToggles() {
                 chkSkipDup.disabled = false;
                 chkSkipDup.checked = true;
             }
+            syncUiState();
         });
     }
+    if (chkSkipDup && !chkSkipDup.dataset.boundSync) {
+        chkSkipDup.dataset.boundSync = '1';
+        chkSkipDup.addEventListener('change', syncUiState);
+    }
+    if (chkResetPay && !chkResetPay.dataset.boundSync) {
+        chkResetPay.dataset.boundSync = '1';
+        chkResetPay.addEventListener('change', syncUiState);
+    }
+    syncUiState();
 }
 
 if (document.readyState === 'loading') {
